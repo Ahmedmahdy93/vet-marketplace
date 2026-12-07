@@ -28,9 +28,17 @@ export class RequestValidationPipe implements PipeTransform {
   async transform(value: unknown, metadata: ArgumentMetadata): Promise<unknown> {
     const schema = metadata.schema;
     if (!schema) return value;
-    const input = normalizeDeep(value);
+    const input = normalizeDeep(metadata.type === 'query' ? withoutLanguageParam(value) : value);
     const result = await schema['~standard'].validate(input);
     if (result.issues) throw new RequestValidationError(result.issues, input);
     return result.value;
   }
+}
+
+/** `lang` belongs to every route (it picks the response language), so no strict query schema sees it. */
+function withoutLanguageParam(value: unknown): unknown {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value;
+  const rest: Record<string, unknown> = { ...value };
+  delete rest.lang;
+  return rest;
 }
