@@ -7,3 +7,6 @@ databaseChangeLog:
   - include:
       file: changes/202612071956_users_sessions.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/202612072030_external_logins.sql
+      relativeToChangelogFile: true

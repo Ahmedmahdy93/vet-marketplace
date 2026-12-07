@@ -16,4 +16,8 @@ export const identity = {
   invalid_identifier: def(422),
   /** Changing the password needs the current one. */
   current_password_wrong: def(422),
+  /** Google or Apple vouch for no email address, so no account can be made or linked. */
+  email_not_verified: def(422),
+  /** Google's or Apple's signing keys could not be fetched. Sent with `Retry-After`. */
+  sign_in_unavailable: def<{ retryAfterSeconds: number }>(503),
 } as const;

@@ -6,12 +6,19 @@ import { ModuleDatabase } from '../../shared/database/module-database.js';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/database/unit-of-work.js';
 import { EventsModule } from '../../shared/events/events.module.js';
 import { ModuleOutbox } from '../../shared/events/module-outbox.js';
+import { FeatureSwitches, PlatformModule } from '../platform/index.js';
 import { AuthController } from './api/auth.controller.js';
 import { MeController } from './api/me.controller.js';
 import { Account } from './application/account.js';
 import {
   EVENT_PUBLISHER,
   type EventPublisher,
+  EXTERNAL_LOGINS_REPOSITORY,
+  type ExternalLoginsRepository,
+  FEATURE_SWITCHES,
+  type FeatureSwitchReader,
+  IDENTITY_TOKEN_VERIFIER,
+  type IdentityTokenVerifier,
   LOCKOUTS_REPOSITORY,
   type LockoutsRepository,
   PASSWORD_HASHER,
@@ -27,15 +34,23 @@ import {
 } from './application/ports.js';
 import { RefreshSession } from './application/refresh-session.js';
 import { SessionOpener } from './application/sessions.js';
+import { SignInWithProvider } from './application/sign-in-with-provider.js';
 import { SignIn } from './application/sign-in.js';
 import { SignUp } from './application/sign-up.js';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher.js';
 import type { DB } from './infrastructure/database.types.js';
 import {
+  KyselyExternalLoginsRepository,
   KyselyLockoutsRepository,
   KyselySessionsRepository,
   KyselyUsersRepository,
 } from './infrastructure/identity.repositories.js';
+import { OpenIdTokenVerifier } from './infrastructure/openid-token-verifier.js';
+import {
+  SOCIAL_SIGN_IN_CONFIG,
+  type SocialSignInConfig,
+  socialSignInConfig,
+} from './infrastructure/social-sign-in.config.js';
 
 /**
  * Identity: users, credentials, sessions, staff roles (see "Modules and boundaries" in the
@@ -43,7 +58,11 @@ import {
  * of the framework.
  */
 @Module({
-  imports: [DatabaseModule.forModule('identity'), EventsModule.forModule('identity')],
+  imports: [
+    DatabaseModule.forModule('identity'),
+    EventsModule.forModule('identity'),
+    PlatformModule,
+  ],
   controllers: [AuthController, MeController],
   providers: [
     {
@@ -61,7 +80,19 @@ import {
       useFactory: (db: ModuleDatabase<DB>) => new KyselyLockoutsRepository(db),
       inject: [ModuleDatabase],
     },
+    {
+      provide: EXTERNAL_LOGINS_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyExternalLoginsRepository(db),
+      inject: [ModuleDatabase],
+    },
     { provide: PASSWORD_HASHER, useClass: Argon2PasswordHasher },
+    { provide: SOCIAL_SIGN_IN_CONFIG, useFactory: () => socialSignInConfig() },
+    {
+      provide: IDENTITY_TOKEN_VERIFIER,
+      useFactory: (config: SocialSignInConfig) => new OpenIdTokenVerifier(config),
+      inject: [SOCIAL_SIGN_IN_CONFIG],
+    },
+    { provide: FEATURE_SWITCHES, useExisting: FeatureSwitches },
     { provide: TOKEN_ISSUER, useExisting: AccessTokens },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
     {
@@ -103,6 +134,27 @@ import {
         opener: SessionOpener,
       ) => new SignIn(users, lockouts, hasher, uow, opener),
       inject: [USERS_REPOSITORY, LOCKOUTS_REPOSITORY, PASSWORD_HASHER, UNIT_OF_WORK, SessionOpener],
+    },
+    {
+      provide: SignInWithProvider,
+      useFactory: (
+        users: UsersRepository,
+        externalLogins: ExternalLoginsRepository,
+        verifier: IdentityTokenVerifier,
+        features: FeatureSwitchReader,
+        uow: UnitOfWork,
+        events: EventPublisher,
+        opener: SessionOpener,
+      ) => new SignInWithProvider(users, externalLogins, verifier, features, uow, events, opener),
+      inject: [
+        USERS_REPOSITORY,
+        EXTERNAL_LOGINS_REPOSITORY,
+        IDENTITY_TOKEN_VERIFIER,
+        FEATURE_SWITCHES,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+        SessionOpener,
+      ],
     },
     {
       provide: RefreshSession,

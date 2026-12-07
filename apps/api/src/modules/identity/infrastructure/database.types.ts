@@ -28,6 +28,14 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface ExternalLogins {
+  createdAt: Generated<Timestamp>;
+  lastSignedInAt: Generated<Timestamp>;
+  provider: string;
+  subject: string;
+  userId: string;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -99,6 +107,7 @@ export interface Users {
 }
 
 export interface DB {
+  externalLogins: ExternalLogins;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
   refreshTokens: RefreshTokens;

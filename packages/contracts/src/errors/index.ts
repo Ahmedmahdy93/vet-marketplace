@@ -1,6 +1,7 @@
 import type { Catalog, CodesOf, ErrorDefinition, ErrorParams, ParamsOf } from './catalog.js';
 import { common } from './common.js';
 import { identity } from './identity.js';
+import { platform } from './platform.js';
 
 /**
  * Every catalog, keyed by its prefix. A module adds its own file next to common.ts and one
@@ -9,6 +10,7 @@ import { identity } from './identity.js';
 export const catalogs = {
   common,
   identity,
+  platform,
 } as const satisfies Record<string, Catalog>;
 
 export type CatalogPrefix = keyof typeof catalogs;
