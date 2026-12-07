@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   DatabaseModule,
+  DatabaseQueryError,
   type DatabaseTransactionHost,
   DatabaseUnavailableError,
   type ModuleDatabase,
@@ -275,6 +276,18 @@ describe('unit of work', () => {
     await expect(failed).rejects.not.toBeInstanceOf(DatabaseUnavailableError);
     expect(attempts).toBe(1);
     expect(await count(orders, id)).toBe(0);
+
+    // What the log would see: the SQLSTATE, table and constraint, never the row's values.
+    const error = await failed.catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(DatabaseQueryError);
+    expect(error).toMatchObject({
+      sqlState: '23505',
+      schema: 'orders',
+      table: 'outbox_events',
+      constraint: 'outbox_events_aggregate_sequence_key',
+    });
+    expect((error as Error).message).not.toContain(id);
+    expect(error).not.toHaveProperty('detail');
   });
 
   it('answers 503 when PostgreSQL cannot be reached', async () => {

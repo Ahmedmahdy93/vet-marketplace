@@ -71,14 +71,17 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     if (Object.keys(classified.params).length > 0) body.params = classified.params;
     if (classified.errors) body.errors = classified.errors;
 
-    if (classified.level === 'error') {
-      this.logger.error(
-        `${String(status)} ${classified.code} request ${requestId}`,
-        exception instanceof Error ? exception.stack : String(exception),
-      );
-    } else {
-      this.logger.warn(`${String(status)} ${classified.code} request ${requestId}`);
+    // pino adds the request id to the line. A 500 logs the exception; so does a DomainError that
+    // wraps a cause, such as the database error behind a 503.
+    const line: Record<string, unknown> = { msg: 'request failed', status, code: classified.code };
+    if (
+      classified.level === 'error' ||
+      (exception instanceof Error && exception.cause !== undefined)
+    ) {
+      line.err = exception;
     }
+    if (classified.level === 'error') this.logger.error(line);
+    else this.logger.warn(line);
 
     if (status === 401) res.setHeader('WWW-Authenticate', 'Bearer');
     const retryAfter = classified.params.retryAfterSeconds;

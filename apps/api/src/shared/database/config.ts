@@ -29,6 +29,11 @@ export interface DatabaseConfig {
   readonly lockTimeoutMs: number;
   /** A transaction left idle this long is closed, so a hung request cannot keep its locks. */
   readonly idleInTransactionTimeoutMs: number;
+  /**
+   * Whether a DatabaseQueryError keeps the driver's error as its `cause`. Off in production, where
+   * PostgreSQL's detail line (which can hold a whole row) must never reach a log or Sentry.
+   */
+  readonly keepDriverErrors: boolean;
 }
 
 type Timeouts = Pick<
@@ -59,6 +64,7 @@ export function databaseConfig(
     password: parsed.DB_APP_PASSWORD,
     poolMax: parsed.DB_POOL_MAX,
     applicationName: role,
+    keepDriverErrors: env.NODE_ENV !== 'production',
     ...TIMEOUTS[role],
   };
 }

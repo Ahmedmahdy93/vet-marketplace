@@ -4,11 +4,13 @@ import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { BUSINESS_MODULES } from './modules/index.js';
 import { DatabaseModule } from './shared/database/index.js';
 import { HealthController } from './shared/health/health.controller.js';
+import { LoggingModule } from './shared/logging/index.js';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter.js';
 import { RequestValidationPipe } from './shared/http/request-validation.pipe.js';
 
 @Module({
   imports: [
+    LoggingModule.forRoot({ process: 'api' }),
     DatabaseModule.forRoot({ connection: 'api' }),
     // Default rate limit for every route: 100 requests a minute per client.
     // Sign-in and other sensitive routes will set stricter limits.
