@@ -10,6 +10,7 @@ import { HealthController } from './shared/health/health.controller.js';
 import { JobsModule } from './shared/jobs/index.js';
 import { LoggingModule } from './shared/logging/index.js';
 import { SentryModule } from './shared/sentry/index.js';
+import { StorageModule, UploadsController } from './shared/storage/index.js';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter.js';
 import { RequestValidationPipe } from './shared/http/request-validation.pipe.js';
 
@@ -22,12 +23,13 @@ import { RequestValidationPipe } from './shared/http/request-validation.pipe.js'
     DatabaseModule.forRoot({ connection: 'api' }),
     JobsModule.forRoot(),
     EventsModule.forRoot({ process: 'api' }),
+    StorageModule.forRoot(),
     // Default rate limit for every route: 100 requests a minute per client.
     // Sign-in and other sensitive routes will set stricter limits.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
     ...BUSINESS_MODULES,
   ],
-  controllers: [HealthController],
+  controllers: [HealthController, UploadsController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     // After the rate limit: every route needs a bearer token unless it is @Public().

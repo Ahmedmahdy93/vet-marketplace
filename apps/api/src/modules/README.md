@@ -64,6 +64,22 @@ the `FeatureSwitches` class from `platform/index.ts` in its module file (see
 (403) when the switch is off. A new switch is a line in `platform/domain/feature-switch.ts` and
 a changeset that inserts its row with `ON CONFLICT DO NOTHING`.
 
+## Files
+
+Files never pass through the API (see "Security", Files, in the architecture doc). A client first
+calls `POST /v1/uploads` with the upload kind, content type and size and gets a signed S3 POST
+policy, valid 15 minutes, that pins the key and content type and caps the size; the kinds, their
+prefixes, accepted types and caps are in `shared/storage/upload-kinds.ts`. The client uploads
+straight to the bucket, then sends the key to the route of the module that owns the file, such as
+`POST /v1/organizations/:organizationId/documents`. That module declares a port of its own (for
+example `DOCUMENT_STORAGE`) bound to `OBJECT_STORAGE` from `shared/storage`, checks with `head()`
+that the object exists (422 `organizations.document_upload_missing` otherwise), accepts only keys
+under its own prefix (`uploadKeyPattern(kind)` in its request schema), stores the key and never a
+URL, and serves private files through `signedDownloadUrl()` (5 minutes). Removing a document
+deletes the object first, then the row, so a failure leaves a row the client can retry rather than
+an orphaned row. The bucket comes from `S3_BUCKET_UPLOADS` and `AWS_REGION`; unset, every upload
+answers 503 `uploads.storage_unavailable`.
+
 ## Events
 
 A module publishes its events through its outbox and reacts to other modules' events with

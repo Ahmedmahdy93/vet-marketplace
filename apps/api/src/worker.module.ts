@@ -6,6 +6,7 @@ import { EventsModule } from './shared/events/index.js';
 import { JobsModule } from './shared/jobs/index.js';
 import { LoggingModule } from './shared/logging/index.js';
 import { SentryModule } from './shared/sentry/index.js';
+import { StorageModule } from './shared/storage/index.js';
 
 /**
  * The worker runs the same modules without HTTP: the outbox relay, the event consumers, and the
@@ -20,6 +21,7 @@ import { SentryModule } from './shared/sentry/index.js';
     DatabaseModule.forRoot({ connection: 'worker' }),
     JobsModule.forRoot(),
     EventsModule.forRoot({ process: 'worker' }),
+    StorageModule.forRoot(),
     ...BUSINESS_MODULES,
   ],
 })

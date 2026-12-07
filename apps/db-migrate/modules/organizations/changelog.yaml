@@ -7,3 +7,6 @@ databaseChangeLog:
   - include:
       file: changes/202612072130_organizations.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/202612072230_verification_documents.sql
+      relativeToChangelogFile: true
