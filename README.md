@@ -42,16 +42,16 @@ curl http://localhost:3000/v1/health   # {"status":"ok"}
 
 ## Everyday commands
 
-| Command                                      | What it does                                                                                 |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `pnpm check`                                 | Everything CI runs: lint, type check, tests and build, across all workspaces.                |
-| `pnpm lint` / `pnpm typecheck` / `pnpm test` | One kind of check. Turborepo caches results, so unchanged packages are skipped.              |
-| `pnpm format`                                | Rewrites files with Prettier. CI fails on unformatted files.                                 |
-| `pnpm db:up` / `pnpm db:down`                | Start or stop the local database and Redis.                                                  |
-| `pnpm db:migrate`                            | Apply the Liquibase changelogs to the local database (see `apps/db-migrate/README.md`).      |
-| `pnpm --filter @vet/api db:types`            | Regenerate each module's table types from the migrated database. CI fails if they are stale. |
-| `pnpm --filter @vet/api test:db`             | The query layer tests, on a throwaway copy of your migrated local database.                  |
-| `pnpm openapi`                               | Regenerate `apps/api/openapi.json` from the route schemas. A test fails while it is stale.   |
+| Command                                      | What it does                                                                                               |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `pnpm check`                                 | Everything CI runs: lint, type check, tests and build, across all workspaces.                              |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | One kind of check. Turborepo caches results, so unchanged packages are skipped.                            |
+| `pnpm format`                                | Rewrites files with Prettier. CI fails on unformatted files.                                               |
+| `pnpm db:up` / `pnpm db:down`                | Start or stop the local database and Redis.                                                                |
+| `pnpm db:migrate`                            | Apply the Liquibase changelogs to the local database (see `apps/db-migrate/README.md`).                    |
+| `pnpm --filter @vet/api db:types`            | Regenerate each module's table types from the migrated database. CI fails if they are stale.               |
+| `pnpm --filter @vet/api test:db`             | The query layer and event tests, on a throwaway copy of your migrated local database and your local Redis. |
+| `pnpm openapi`                               | Regenerate `apps/api/openapi.json` from the route schemas. A test fails while it is stale.                 |
 
 ## How the code is kept clean
 

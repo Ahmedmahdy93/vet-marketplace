@@ -23,6 +23,50 @@ by reacting to its events. The ESLint boundary rule (`tools/eslint/module-bounda
 the build on anything else, and `domain/` and `application/` may not import NestJS or database
 packages.
 
+## Events
+
+A module publishes its events through its outbox and reacts to other modules' events with
+handlers; the shared code is in `apps/api/src/shared/events`.
+
+**Publishing.** Import `EventsModule.forModule('<module>')` and inject `ModuleOutbox`. Call
+`publish` inside the use case's `UnitOfWork.run()`, after the aggregate's own rows:
+
+```ts
+await this.outbox.publish({
+  type: 'orders.OrderPlaced', // always <module>.<EventName>, the module's own
+  aggregateType: 'order',
+  aggregateId: order.id,
+  sequenceNumber: order.version, // grows with every change of the aggregate
+  payload: { orderId: order.id, sellerId: order.sellerId, total: order.total.toString() },
+});
+```
+
+The row lands in `<module>.outbox_events` in the same transaction as the change. The worker's
+relay moves it to one BullMQ job per consumer (`<eventId>-<consumer>`) and sets `published_at`.
+Payloads carry ids, codes, amounts and the names of products, categories and sellers that read
+copies need, never people's names, phones, emails, addresses or document images. Events that
+change no data, such as `search.SearchPerformed`, go through `TransientPublisher` instead: no
+outbox row, and dropped with a warning while Redis is down.
+
+**Consuming.** A handler is a provider of the consuming module decorated with `@Subscribes`:
+
+```ts
+@Injectable()
+@Subscribes({ consumer: 'payments', events: ['orders.OrderPlaced'] })
+export class OpenPaymentForOrder implements EventHandler<OrderPlacedPayload> {
+  async handle(event: DomainEvent<OrderPlacedPayload>): Promise<void> { ... }
+}
+```
+
+The worker runs one queue per consumer. Each delivery runs in one transaction with a row of the
+consumer's `processed_events`, so a redelivered event is a no-op and a handler that throws is
+retried (10 attempts over about 40 minutes) with nothing half-done. A handler must therefore be
+safe to rerun, and must throw `UnrecoverableError` for a failure retrying cannot fix. A module
+that keeps a copy of another module's data applies an event only when its `sequenceNumber` is
+higher than the one it holds. `events: '*'` subscribes to everything (Analytics' archive).
+Inside a handler the request context of the original request is current, so logs and any
+events it publishes carry the same `requestId`.
+
 ## Modules
 
 | Module          | Owns                                                                                                                                                       | Publishes events                                                                                                          |
