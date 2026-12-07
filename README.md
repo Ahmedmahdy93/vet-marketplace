@@ -95,6 +95,14 @@ are never logged, and a failed query reaches the log as a `DatabaseQueryError` w
 SQLSTATE, table and constraint. In a terminal the lines are coloured; set `LOG_LEVEL` and
 `LOG_PRETTY` in `.env` to change that.
 
+**Sentry sees failures, not people.** A 500, a statement timeout, a job that failed for good or
+a process crash goes to Sentry (`apps/api/src/shared/sentry`) with the request id and the error
+code as tags, and with every kind of personal data collection switched off: no user info,
+cookies, headers, bodies, query strings, database query data or stack-frame variables. A
+`DomainError` the client can act on is only logged. Nothing is sent unless `SENTRY_DSN` is set,
+so local runs and tests never report. On an uncaught exception the process logs at fatal level,
+gives Sentry two seconds to send, and exits so ECS starts a fresh task.
+
 **TypeScript is strict**, with the extra checks in `tsconfig.base.json` (for example
 `noUncheckedIndexedAccess`, so reading `list[0]` forces you to handle "nothing there", much
 like a Swift optional).
