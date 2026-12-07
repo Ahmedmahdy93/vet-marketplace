@@ -6,4 +6,6 @@
 - Module rules live in `apps/api/src/modules/README.md` and are enforced by `tools/eslint/module-boundaries.js` plus `no-restricted-imports` in `eslint.config.js`. Never weaken them to make code pass; restructure instead.
 - Money: never JavaScript numbers or floats. Exact decimals via `packages/money` (big.js), decimal strings in JSON.
 - Egypt only, Egyptian pounds only, Arabic first (RTL). No country or currency layer.
+- Errors: throw `DomainError(code, params)` from `@vet/contracts`; add codes to `packages/contracts/src/errors/<module>.ts` and their `title`/`detail` ICU messages to both `packages/i18n/src/messages/*.json` (a test enforces it). Never throw NestJS HttpExceptions from business code. Request schemas are `z.strictObject` passed as `@Body({ schema })`.
+- Every API response is Arabic unless `?lang=` or `Accept-Language` says English. Counts in messages go through ICU `plural` (Arabic has six forms).
 - Source of truth for design: the architecture doc and implementation plan linked in README.md.

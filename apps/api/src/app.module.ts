@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
-import { HealthController } from './shared/health/health.controller.js';
 import { BUSINESS_MODULES } from './modules/index.js';
+import { HealthController } from './shared/health/health.controller.js';
+import { ProblemDetailsFilter } from './shared/http/problem-details.filter.js';
+import { RequestValidationPipe } from './shared/http/request-validation.pipe.js';
 
 @Module({
   imports: [
@@ -12,6 +14,11 @@ import { BUSINESS_MODULES } from './modules/index.js';
     ...BUSINESS_MODULES,
   ],
   controllers: [HealthController],
-  providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // Every parameter declared with a schema is validated; every error becomes problem details.
+    { provide: APP_PIPE, useClass: RequestValidationPipe },
+    { provide: APP_FILTER, useClass: ProblemDetailsFilter },
+  ],
 })
 export class AppModule {}
