@@ -1,4 +1,4 @@
-# Local services for development. Start with: pnpm db:up
+# Local services for development. Start with: pnpm db:up (PostgreSQL 18, Redis, S3 stand-in)
 services:
   postgres:
     image: postgres:18
@@ -27,5 +27,28 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+  # S3 stand-in for product images and documents (LocalStack's free S3). Buckets are created on first use.
+  s3:
+    image: localstack/localstack:4
+    environment:
+      SERVICES: s3
+    ports:
+      - '4566:4566'
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:4566/_localstack/health | grep -q s3']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  # Migration runner, only with: docker compose --profile tools run --rm liquibase ...
+  # bin/db.js uses it when DB_RUNNER=docker, so nothing needs Java on your machine.
+  liquibase:
+    profiles: [tools]
+    build: apps/db-migrate
+    volumes:
+      - ./apps/db-migrate/bootstrap:/changelogs/bootstrap:ro
+      - ./apps/db-migrate/modules:/changelogs/modules:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 volumes:
   pgdata:

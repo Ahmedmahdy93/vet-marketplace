@@ -1,0 +1,12 @@
+{
+  "name": "@vet/db-migrate",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Liquibase changelogs (bootstrap + one per module), the runner that applies them in order, and the changelog lint.",
+  "type": "module",
+  "scripts": {
+    "db": "node bin/db.js",
+    "lint": "eslint . && node bin/lint.js",
+    "test": "vitest run"
+  }
+}

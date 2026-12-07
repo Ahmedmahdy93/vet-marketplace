@@ -30,7 +30,9 @@ Corepack, which ships with Node and installs the right pnpm version for you.
 ```bash
 corepack enable          # once per machine
 pnpm install             # install every workspace
-pnpm db:up               # start PostgreSQL 18 and Redis in Docker
+cp .env.example .env     # local database passwords and ports
+pnpm db:up               # start PostgreSQL 18, Redis and the S3 stand-in in Docker
+DB_RUNNER=docker pnpm db:migrate   # create roles, schemas and tables (or install Liquibase and drop DB_RUNNER)
 pnpm build               # compile everything
 pnpm --filter @vet/api start
 curl http://localhost:3000/v1/health   # {"status":"ok"}

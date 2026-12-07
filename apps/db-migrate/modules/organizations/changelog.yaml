@@ -1,0 +1,6 @@
+# organizations module. Run as migrator; tracking tables live in the `organizations` schema so a split-out service keeps its history.
+# List files in apply order. Add one with: pnpm db:new organizations <slug>
+databaseChangeLog:
+  - include:
+      file: changes/202612071710_outbox.sql
+      relativeToChangelogFile: true

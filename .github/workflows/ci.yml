@@ -32,16 +32,87 @@ jobs:
       - run: pnpm test
       - run: pnpm build
 
+  database:
+    name: Migrations apply and roll back on PostgreSQL 18
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: vet
+          POSTGRES_PASSWORD: vet
+          POSTGRES_DB: vet
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vet -d vet" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DB_HOST: localhost
+      DB_PORT: '5432'
+      DB_NAME: vet
+      DB_MASTER_USER: vet
+      DB_MASTER_PASSWORD: vet
+      DB_MIGRATOR_PASSWORD: migrator-ci
+      DB_APP_PASSWORD: app-ci
+      LIQUIBASE_VERSION: 5.0.4
+      PGJDBC_VERSION: 42.7.15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the proof compares against main, and the merged-files check diffs it
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Liquibase and the PostgreSQL driver
+        run: |
+          curl -sSL -o /tmp/liquibase.tar.gz "https://github.com/liquibase/liquibase/releases/download/v${LIQUIBASE_VERSION}/liquibase-${LIQUIBASE_VERSION}.tar.gz"
+          mkdir -p "$HOME/liquibase" && tar -xzf /tmp/liquibase.tar.gz -C "$HOME/liquibase"
+          curl -sSL -o "$HOME/liquibase/lib/postgresql.jar" "https://repo1.maven.org/maven2/org/postgresql/postgresql/${PGJDBC_VERSION}/postgresql-${PGJDBC_VERSION}.jar"
+          echo "LIQUIBASE_HOME=$HOME/liquibase" >> "$GITHUB_ENV"
+      - name: Merged changeset files are never edited
+        if: github.event_name == 'pull_request'
+        run: |
+          changed="$(git diff --diff-filter=MDR --name-only "origin/${{ github.base_ref }}...HEAD" -- 'apps/db-migrate/**/changes/*.sql')"
+          if [ -n "$changed" ]; then
+            echo "These changeset files exist on main and were modified, renamed or deleted. Add a new changeset instead:" >&2
+            echo "$changed" >&2
+            exit 1
+          fi
+      - name: Changelog lint
+        run: node apps/db-migrate/bin/lint.js
+      - name: Migrate, roll back, compare, migrate
+        env:
+          BASE_REF: origin/${{ github.base_ref || 'main' }}
+          # pg_dump must match the server's major version; use the one inside the service container.
+          PG_DUMP: docker exec -e PGPASSWORD=vet ${{ job.services.postgres.id }} pg_dump -U vet -d vet
+        run: bash apps/db-migrate/bin/ci-proof.sh
+      - name: SQL that this branch would run
+        if: always()
+        run: |
+          echo '## Migration SQL' >> "$GITHUB_STEP_SUMMARY"
+          echo '```sql' >> "$GITHUB_STEP_SUMMARY"
+          node apps/db-migrate/bin/db.js update-sql 2>/dev/null | head -400 >> "$GITHUB_STEP_SUMMARY" || true
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
   local-services:
     name: Local Docker services start
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - run: docker compose up -d --wait
+      - run: docker compose up -d --wait postgres redis s3
       - name: PostgreSQL 18 answers and has uuidv7()
         run: docker compose exec -T postgres psql -U vet -d vet -c "select version(), uuidv7();"
       - name: Redis keeps queued jobs (noeviction)
         run: docker compose exec -T redis redis-cli config get maxmemory-policy | grep -q noeviction
+      - name: S3 stand-in answers
+        run: curl -sf http://localhost:4566/_localstack/health | grep -q '"s3"'
+      - name: Migration runner image builds
+        run: docker compose --profile tools build liquibase
       - if: always()
         run: docker compose down -v
