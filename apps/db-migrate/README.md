@@ -26,6 +26,7 @@ Dockerfile                 Liquibase 5 + PostgreSQL driver + changelogs, for dep
 | ------------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `pnpm db:up`                    | Start PostgreSQL 18, Redis and the S3 stand-in in Docker.                                                 |
 | `pnpm db:migrate`               | Bootstrap as the master, set the `migrator` and `app` passwords, then update every module. Safe to rerun. |
+| `pnpm db migrate-modules`       | Update every module only, as `migrator`: what the deploy's `db-migrate` task runs after `bootstrap`.      |
 | `pnpm db:status`                | List pending changesets per module.                                                                       |
 | `pnpm db:rollback <module> <n>` | Roll back the last n changesets of one module.                                                            |
 | `pnpm db:reset`                 | Drop everything in every module schema and migrate again (bootstrap stays).                               |

@@ -53,6 +53,14 @@ curl http://localhost:3000/v1/health   # {"status":"ok"}
 | `pnpm --filter @vet/api test:db`             | The query layer and event tests, on a throwaway copy of your migrated local database and your local Redis. |
 | `pnpm openapi`                               | Regenerate `apps/api/openapi.json` from the route schemas. A test fails while it is stale.                 |
 
+## Deploying
+
+Merging to `main` deploys to staging and a `v*` tag deploys to production, from the CI workflow:
+it builds the API and migration images, runs the database migrations as one-off tasks, then
+updates the services, which the ECS circuit breaker rolls back if they fail their health check.
+The AWS stacks are CDK code in `apps/infra`; its README has the one-time account setup, how a
+deploy runs, and the everyday commands (logs, a shell in a task, stopping staging).
+
 ## How the code is kept clean
 
 **Modules own their data.** Each module in `apps/api/src/modules` owns one PostgreSQL schema.

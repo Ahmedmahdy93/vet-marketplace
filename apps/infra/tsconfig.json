@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    "types": ["node"],
+    // aws-cdk-lib's declarations predate this flag: its own interfaces (IVpc, ISecret, ...)
+    // are not assignable from their classes when it is on.
+    "exactOptionalPropertyTypes": false
+  },
+  "include": ["bin", "src", "test", "vitest.config.ts"]
+}

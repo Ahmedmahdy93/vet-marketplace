@@ -28,6 +28,7 @@ export function createDatabase(config: DatabaseConfig): Database {
     application_name: config.applicationName,
     connectionTimeoutMillis: 5_000,
     idleTimeoutMillis: 30_000,
+    ...(config.tls === undefined ? {} : { ssl: { ca: config.tls.ca, rejectUnauthorized: true } }),
     // Sent with the startup packet, so no connection runs a query without these limits.
     options: [
       `-c statement_timeout=${String(config.statementTimeoutMs)}`,

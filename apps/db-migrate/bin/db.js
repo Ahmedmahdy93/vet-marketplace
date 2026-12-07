@@ -4,6 +4,7 @@
  * Runs Liquibase for the bootstrap changelog and every module changelog, in a fixed order.
  *
  *   node bin/db.js migrate                 bootstrap (as master) then update every module (as migrator)
+ *   node bin/db.js migrate-modules         update every module only (the deploy's db-migrate task)
  *   node bin/db.js status                  pending changesets per module
  *   node bin/db.js update-sql              the SQL that migrate would run, for review
  *   node bin/db.js tag <name>              tag every module's current state
@@ -16,6 +17,7 @@
  *
  * Connection comes from the environment (see ../README.md): DB_HOST, DB_PORT, DB_NAME,
  * DB_MASTER_USER, DB_MASTER_PASSWORD (bootstrap only), DB_MIGRATOR_PASSWORD, DB_APP_PASSWORD.
+ * DB_SSL_MODE (such as verify-full) and DB_SSL_ROOT_CERT (a CA bundle) turn TLS on, as on AWS.
  * Liquibase is found through LIQUIBASE_HOME or on PATH; with DB_RUNNER=docker it runs in the
  * compose image instead (docker compose --profile tools run liquibase). DB_DRY_RUN=1 prints the
  * commands without running them.
@@ -35,6 +37,10 @@ const env = process.env;
 const host = env.DB_HOST ?? 'localhost';
 const port = env.DB_PORT ?? '5432';
 const name = env.DB_NAME ?? 'vet';
+/** JDBC URL parameters for TLS: none locally, verify-full against the RDS bundle on AWS. */
+const urlParameters = env.DB_SSL_MODE
+  ? `?sslmode=${env.DB_SSL_MODE}${env.DB_SSL_ROOT_CERT ? `&sslrootcert=${env.DB_SSL_ROOT_CERT}` : ''}`
+  : '';
 
 /** @param {string} key */
 function required(key) {
@@ -88,7 +94,7 @@ function liquibase(target, args) {
     ...run.prefix,
     '--show-banner=false',
     `--log-level=${env.LIQUIBASE_LOG_LEVEL ?? 'warning'}`,
-    `--url=jdbc:postgresql://${run.host}:${run.port}/${name}`,
+    `--url=jdbc:postgresql://${run.host}:${run.port}/${name}${urlParameters}`,
     `--username=${target.user}`,
     `--changelog-file=${target.changelog}`,
     `--liquibase-schema-name=${target.trackingSchema}`,
@@ -233,6 +239,9 @@ if (isMain)
       break;
     case 'bootstrap':
       bootstrap();
+      break;
+    case 'migrate-modules':
+      eachModule(['update']);
       break;
     case 'status':
       eachModule(['status', '--verbose']);
