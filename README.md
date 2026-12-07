@@ -11,13 +11,14 @@ design live in three documents: the
 
 ## What's inside
 
-| Path                       | What it is                                                                                                                                                          |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/api`                 | NestJS backend: the `/v1` REST API (`src/main.ts`) and the background worker (`src/worker.ts`). One **modular monolith** with 15 business modules in `src/modules`. |
-| `packages/contracts`       | Shared API contracts. Today: the RFC 9457 error shape with `<module>.<reason>` codes. Later: the Zod request schemas the web and mobile apps share.                 |
-| `tools/eslint`             | Our own ESLint rule that keeps modules apart (see below).                                                                                                           |
-| `docker-compose.yml`       | PostgreSQL 18 and Redis for local development.                                                                                                                      |
-| `.github/workflows/ci.yml` | The checks every pull request must pass.                                                                                                                            |
+| Path                       | What it is                                                                                                                                                                                                               |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/api`                 | NestJS backend: the `/v1` REST API (`src/main.ts`) and the background worker (`src/worker.ts`). One **modular monolith** with 15 business modules in `src/modules`.                                                      |
+| `packages/contracts`       | Shared API contracts: the error catalog (`<module>.<reason>` codes with statuses and typed params), `DomainError`, and the RFC 9457 problem details shape. Later: the Zod request schemas the web and mobile apps share. |
+| `packages/i18n`            | Languages (Arabic default, English), per-request language resolution, Arabic digit normalisation, and the ICU message files for error and UI text in both languages.                                                     |
+| `tools/eslint`             | Our own ESLint rule that keeps modules apart (see below).                                                                                                                                                                |
+| `docker-compose.yml`       | PostgreSQL 18 and Redis for local development.                                                                                                                                                                           |
+| `.github/workflows/ci.yml` | The checks every pull request must pass.                                                                                                                                                                                 |
 
 Coming in later milestones: `packages/money` (exact decimal money, plan week 3), Liquibase
 migrations in `apps/db-migrate`, and the Next.js web app in `apps/web` (Phase 3).
@@ -58,6 +59,14 @@ of modules are in [`apps/api/src/modules/README.md`](apps/api/src/modules/README
 - a layer points outwards (for example `domain/` importing `infrastructure/`);
 - `domain/` or `application/` imports NestJS, Kysely, `pg`, Redis or BullMQ;
 - anything calls `parseFloat` (money will never be a JavaScript float).
+
+**Errors and languages are one contract.** Business code throws `new DomainError('offers.insufficient_stock', { available: 12 })`;
+the API answers every error as RFC 9457 problem details (`application/problem+json`) with a
+stable `code`, a `title` and `detail` in the request's language, the `requestId` as the support
+code, and one `errors[]` entry per invalid field. The language comes from `?lang=`, then
+`Accept-Language`, then Arabic. Request text is normalised first, so Arabic-Indic digits
+validate like ASCII ones. Messages live in `packages/i18n/src/messages/{ar,en}.json`; a test
+fails if a code has no message in either language.
 
 **TypeScript is strict**, with the extra checks in `tsconfig.base.json` (for example
 `noUncheckedIndexedAccess`, so reading `list[0]` forces you to handle "nothing there", much

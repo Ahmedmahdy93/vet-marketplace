@@ -61,7 +61,7 @@ export default tseslint.config(
   {
     // NestJS decorators need the runtime import of injected classes, so type-only
     // imports would break dependency injection there.
-    files: ['apps/api/src/**/*.ts'],
+    files: ['apps/api/**/*.ts'],
     rules: {
       '@typescript-eslint/consistent-type-imports': 'off',
       // NestJS types many option objects as classes; plain object literals are how its docs use them.
