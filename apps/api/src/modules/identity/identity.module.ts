@@ -10,6 +10,7 @@ import { FeatureSwitches, PlatformModule } from '../platform/index.js';
 import { AuthController } from './api/auth.controller.js';
 import { MeController } from './api/me.controller.js';
 import { Account } from './application/account.js';
+import { RequestOtp, VerifyOtp } from './application/otp-sign-in.js';
 import {
   EVENT_PUBLISHER,
   type EventPublisher,
@@ -21,12 +22,16 @@ import {
   type IdentityTokenVerifier,
   LOCKOUTS_REPOSITORY,
   type LockoutsRepository,
+  OTP_CODES_REPOSITORY,
+  type OtpCodesRepository,
   PASSWORD_HASHER,
   type PasswordHasher,
   SESSION_SETTINGS,
   type SessionSettings,
   SESSIONS_REPOSITORY,
   type SessionsRepository,
+  SMS_SENDER,
+  type SmsSender,
   TOKEN_ISSUER,
   type TokenIssuer,
   USERS_REPOSITORY,
@@ -39,12 +44,15 @@ import { SignIn } from './application/sign-in.js';
 import { SignUp } from './application/sign-up.js';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher.js';
 import type { DB } from './infrastructure/database.types.js';
+import { IdentityMaintenance } from './infrastructure/identity-maintenance.js';
 import {
   KyselyExternalLoginsRepository,
   KyselyLockoutsRepository,
+  KyselyOtpCodesRepository,
   KyselySessionsRepository,
   KyselyUsersRepository,
 } from './infrastructure/identity.repositories.js';
+import { smsSenderFromEnv } from './infrastructure/sms-sender.js';
 import { OpenIdTokenVerifier } from './infrastructure/openid-token-verifier.js';
 import {
   SOCIAL_SIGN_IN_CONFIG,
@@ -85,7 +93,13 @@ import {
       useFactory: (db: ModuleDatabase<DB>) => new KyselyExternalLoginsRepository(db),
       inject: [ModuleDatabase],
     },
+    {
+      provide: OTP_CODES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyOtpCodesRepository(db),
+      inject: [ModuleDatabase],
+    },
     { provide: PASSWORD_HASHER, useClass: Argon2PasswordHasher },
+    { provide: SMS_SENDER, useFactory: () => smsSenderFromEnv() },
     { provide: SOCIAL_SIGN_IN_CONFIG, useFactory: () => socialSignInConfig() },
     {
       provide: IDENTITY_TOKEN_VERIFIER,
@@ -156,6 +170,36 @@ import {
         SessionOpener,
       ],
     },
+    {
+      provide: RequestOtp,
+      useFactory: (
+        codes: OtpCodesRepository,
+        sms: SmsSender,
+        features: FeatureSwitchReader,
+        uow: UnitOfWork,
+      ) => new RequestOtp(codes, sms, features, uow),
+      inject: [OTP_CODES_REPOSITORY, SMS_SENDER, FEATURE_SWITCHES, UNIT_OF_WORK],
+    },
+    {
+      provide: VerifyOtp,
+      useFactory: (
+        users: UsersRepository,
+        codes: OtpCodesRepository,
+        features: FeatureSwitchReader,
+        uow: UnitOfWork,
+        events: EventPublisher,
+        opener: SessionOpener,
+      ) => new VerifyOtp(users, codes, features, uow, events, opener),
+      inject: [
+        USERS_REPOSITORY,
+        OTP_CODES_REPOSITORY,
+        FEATURE_SWITCHES,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+        SessionOpener,
+      ],
+    },
+    IdentityMaintenance,
     {
       provide: RefreshSession,
       useFactory: (

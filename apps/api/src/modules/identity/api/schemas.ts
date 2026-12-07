@@ -18,6 +18,30 @@ export const SignInRequest = z.strictObject({ identifier, password: z.string().m
 
 export const RefreshRequest = z.strictObject({ refreshToken: z.string().min(20).max(200) });
 
+const phone = z.string().trim().min(8).max(20).meta({
+  description: 'A phone number such as 01012345678 or +201012345678.',
+});
+
+export const OtpRequest = z.strictObject({ phone });
+
+export const OtpVerifyRequest = z.strictObject({
+  phone,
+  code: z
+    .string()
+    .regex(/^[0-9]{6}$/)
+    .meta({ description: 'The six digits from the SMS.' }),
+});
+
+export const OtpRequestedResponse = z
+  .object({
+    resendAfterSeconds: z
+      .number()
+      .int()
+      .meta({ description: 'Wait this long before asking for another code.' }),
+    expiresInSeconds: z.number().int(),
+  })
+  .meta({ id: 'OtpRequested' });
+
 export const ProviderSignInRequest = z.strictObject({
   idToken: z
     .string()

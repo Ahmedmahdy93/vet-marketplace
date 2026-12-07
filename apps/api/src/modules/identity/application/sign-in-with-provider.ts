@@ -94,6 +94,7 @@ export class SignInWithProvider {
       name: name === '' ? null : name,
       preferredLanguage: requestLanguage,
       emailVerifiedAt: now,
+      phoneVerifiedAt: null,
     });
     await this.events.publish({
       type: 'identity.UserRegistered',

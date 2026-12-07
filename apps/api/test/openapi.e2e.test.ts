@@ -154,6 +154,7 @@ describe('OpenAPI from the route schemas', () => {
       'Features',
       'FeatureSwitch',
       'Money',
+      'OtpRequested',
       'ProblemDetails',
       'ProblemError',
       'Profile',

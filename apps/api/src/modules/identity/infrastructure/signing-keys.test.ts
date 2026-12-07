@@ -42,7 +42,7 @@ describe('SigningKeys', () => {
   const header = { alg: 'RS256', kid: 'k1' };
   const compact = (token: string) => {
     const [h = '', p = '', s = ''] = token.split('.');
-    return { header: h, payload: p, signature: s };
+    return { protected: h, payload: p, signature: s };
   };
 
   it('fetches the set on first use and keeps it for later tokens', async () => {

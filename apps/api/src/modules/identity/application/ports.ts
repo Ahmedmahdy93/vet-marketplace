@@ -5,6 +5,7 @@ import type { FeatureSwitchKey } from '../../platform/index.js';
 import type { SocialProvider, VerifiedIdentity } from '../domain/external-login.js';
 import type { Identifier } from '../domain/identifier.js';
 import type { Lockout } from '../domain/lockout.js';
+import type { OtpCode } from '../domain/otp.js';
 import type { SessionRevokedReason, User } from '../domain/user.js';
 
 /** Argon2id behind a port, so use cases stay testable without hashing. */
@@ -24,6 +25,8 @@ export interface NewUser {
   readonly preferredLanguage: Language;
   /** Set when a provider vouched for the email at sign-up. */
   readonly emailVerifiedAt: Date | null;
+  /** Set when the account was opened with an SMS code. */
+  readonly phoneVerifiedAt: Date | null;
 }
 
 export interface ProfileChanges {
@@ -44,6 +47,8 @@ export interface UsersRepository {
   setPasswordHash(id: string, passwordHash: string): Promise<void>;
   /** A no-op when the email is already verified. */
   markEmailVerified(id: string, now: Date): Promise<void>;
+  /** A no-op when the phone is already verified. */
+  markPhoneVerified(id: string, now: Date): Promise<void>;
   staffRoleOf(userId: string): Promise<StaffRole | undefined>;
 }
 export const USERS_REPOSITORY = Symbol('UsersRepository');
@@ -117,8 +122,44 @@ export interface LockoutsRepository {
   find(identifierHash: string): Promise<Lockout | undefined>;
   save(identifierHash: string, lockout: Lockout): Promise<void>;
   clear(identifierHash: string): Promise<void>;
+  /** Rows whose last failure is older than `cutoff`; returns how many went. */
+  deleteStaleBefore(cutoff: Date): Promise<number>;
 }
 export const LOCKOUTS_REPOSITORY = Symbol('LockoutsRepository');
+
+export interface NewOtpCode {
+  readonly id: string;
+  readonly identifierHash: string;
+  readonly codeHash: string;
+  readonly createdAt: Date;
+  readonly expiresAt: Date;
+}
+
+export interface OtpCodesRepository {
+  /** When codes were sent to this identifier since `since`, for the request limits. */
+  sentAtSince(identifierHash: string, since: Date): Promise<readonly Date[]>;
+  insert(code: NewOtpCode): Promise<void>;
+  /** The newest code for the identifier, whatever its state. */
+  findLatest(identifierHash: string): Promise<OtpCode | undefined>;
+  recordWrongAttempt(id: string): Promise<void>;
+  markUsed(id: string, now: Date): Promise<void>;
+  delete(id: string): Promise<void>;
+  /** Codes that expired before `cutoff`; returns how many went. */
+  deleteExpiredBefore(cutoff: Date): Promise<number>;
+}
+export const OTP_CODES_REPOSITORY = Symbol('OtpCodesRepository');
+
+export interface SmsMessage {
+  /** E.164. */
+  readonly to: string;
+  readonly text: string;
+}
+
+/** Sends one SMS, or throws. The caller gives up after 5 s and never retries. */
+export interface SmsSender {
+  send(message: SmsMessage): Promise<void>;
+}
+export const SMS_SENDER = Symbol('SmsSender');
 
 /** The shared AccessTokens service, behind a port. */
 export interface TokenIssuer {
