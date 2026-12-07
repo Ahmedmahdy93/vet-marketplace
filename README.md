@@ -51,6 +51,7 @@ curl http://localhost:3000/v1/health   # {"status":"ok"}
 | `pnpm db:migrate`                            | Apply the Liquibase changelogs to the local database (see `apps/db-migrate/README.md`).      |
 | `pnpm --filter @vet/api db:types`            | Regenerate each module's table types from the migrated database. CI fails if they are stale. |
 | `pnpm --filter @vet/api test:db`             | The query layer tests, on a throwaway copy of your migrated local database.                  |
+| `pnpm openapi`                               | Regenerate `apps/api/openapi.json` from the route schemas. A test fails while it is stale.   |
 
 ## How the code is kept clean
 
@@ -102,6 +103,15 @@ cookies, headers, bodies, query strings, database query data or stack-frame vari
 `DomainError` the client can act on is only logged. Nothing is sent unless `SENTRY_DSN` is set,
 so local runs and tests never report. On an uncaught exception the process logs at fatal level,
 gives Sentry two seconds to send, and exits so ECS starts a fresh task.
+
+**The API contract is generated from the code.** `apps/api/openapi.json` is the OpenAPI 3.1
+document for every route, built by `pnpm openapi` from the Zod schemas on the route decorators
+(`@Body({ schema })`, `@Query({ schema })`) and the response schemas on
+`@ApiOkResponse({ standardSchema })`; a test fails while the file is stale. Every operation gets
+the `lang` parameter and problem details for every error, amounts use the shared `Money` schema
+(a decimal string), and `ProblemDetails` is the error body. The typed clients of the web app and,
+later, the mobile apps are generated from this file, so a route exists for them the moment it is
+written.
 
 **TypeScript is strict**, with the extra checks in `tsconfig.base.json` (for example
 `noUncheckedIndexedAccess`, so reading `list[0]` forces you to handle "nothing there", much

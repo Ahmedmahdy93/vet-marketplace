@@ -1,0 +1,189 @@
+{
+  "openapi": "3.1.0",
+  "paths": {
+    "/v1/health": {
+      "get": {
+        "operationId": "health.check",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The API process is up.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": ["ok"]
+                    }
+                  },
+                  "required": ["status"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "tags": ["Health"]
+      }
+    }
+  },
+  "info": {
+    "title": "Vet supplies marketplace API",
+    "description": "The one API behind the web store, the seller dashboard, the admin panel and the mobile apps.\n\n- Every route lives under `/v1`. Responses are in Arabic unless `lang` or `Accept-Language` asks for English; `Content-Language` names the language used.\n- Every response carries `X-Request-Id`. Quote it when asking for support; it finds everything that happened.\n- Errors are RFC 9457 problem details (`application/problem+json`). Branch on `code`, show `detail`; both are stable, new codes may appear without an API version change.\n- Amounts are Egyptian pounds as decimal strings (the `Money` schema), never JSON numbers.",
+    "version": "1"
+  },
+  "components": {
+    "schemas": {
+      "Money": {
+        "type": "string",
+        "pattern": "^-?[0-9]{1,15}(\\.[0-9]{1,5})?$",
+        "description": "Egyptian pounds as a decimal string with up to 5 decimals, never a JSON number.",
+        "examples": ["150.75", "14.0462", "-20"]
+      },
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "description": "A URI reference for the code: /problems/<code>."
+          },
+          "title": {
+            "type": "string",
+            "description": "Short summary in the request's language."
+          },
+          "status": {
+            "type": "integer",
+            "minimum": 400,
+            "maximum": 599
+          },
+          "detail": {
+            "type": "string",
+            "description": "What happened and what to do, in the request's language."
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z_]+\\.[a-z][a-z0-9_]*$",
+            "description": "Stable <module>.<reason> code to branch on; new codes appear without an API version change."
+          },
+          "requestId": {
+            "type": "string",
+            "description": "Matches the X-Request-Id response header: the support code."
+          },
+          "params": {
+            "description": "Typed values the messages mention; never personal data.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": ["string", "number", "boolean"]
+            }
+          },
+          "errors": {
+            "description": "One entry per invalid field or affected record.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemError"
+            }
+          }
+        },
+        "required": ["type", "title", "status", "detail", "code", "requestId"],
+        "additionalProperties": {},
+        "description": "RFC 9457 problem details, sent as application/problem+json for every error. Show detail, branch on code."
+      },
+      "ProblemError": {
+        "type": "object",
+        "properties": {
+          "pointer": {
+            "description": "JSON pointer to the request field, such as /lines/0/quantity.",
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[a-z_]+\\.[a-z][a-z0-9_]*$",
+            "description": "A validation reason (validation.<reason>) or an error code."
+          },
+          "detail": {
+            "type": "string",
+            "description": "In the request's language."
+          },
+          "params": {
+            "description": "Ids and numbers the message mentions; never personal data.",
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": ["string", "number", "boolean"]
+            }
+          }
+        },
+        "required": ["code", "detail"],
+        "additionalProperties": {},
+        "description": "One invalid request field, or one stored record the problem is about. Other keys are record ids such as lineId."
+      }
+    }
+  }
+}

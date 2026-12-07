@@ -16,6 +16,7 @@
     "check": "turbo run lint typecheck test build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "openapi": "turbo run build --filter=@vet/api && pnpm --filter @vet/api openapi",
     "db:up": "docker compose up -d --wait postgres redis s3",
     "db:down": "docker compose down",
     "db:migrate": "pnpm --filter @vet/db-migrate db migrate",
