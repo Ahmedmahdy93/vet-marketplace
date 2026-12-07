@@ -118,7 +118,11 @@ describe('identity: sign-in with Google and Apple, feature switches', () => {
   afterAll(async () => {
     await app.close();
     await database.drop();
-    await new Promise<void>((resolve) => jwksServer.close(() => resolve()));
+    await new Promise<void>((resolve) => {
+      jwksServer.close(() => {
+        resolve();
+      });
+    });
   });
 
   it('tells clients which features are on, without a token', async () => {
