@@ -29,6 +29,8 @@ export interface OrganizationsRepository {
     expectedVersion: number,
     now: Date,
   ): Promise<Organization | undefined>;
+  /** Erasure of a consumer: the name, which is the person's, becomes a placeholder; `version` grows. */
+  anonymize(id: string, now: Date): Promise<void>;
 }
 export const ORGANIZATIONS_REPOSITORY = Symbol('OrganizationsRepository');
 
@@ -40,6 +42,9 @@ export interface MembersRepository {
   }): Promise<Membership>;
   find(organizationId: string, userId: string): Promise<Membership | undefined>;
   listForUser(userId: string): Promise<readonly Membership[]>;
+  count(organizationId: string): Promise<number>;
+  /** Erasure: the user's memberships go; returns what went. */
+  deleteForUser(userId: string): Promise<readonly Membership[]>;
 }
 export const MEMBERS_REPOSITORY = Symbol('MembersRepository');
 
@@ -77,6 +82,8 @@ export interface AddressesRepository {
   /** False when the address is not the organization's. */
   delete(organizationId: string, addressId: string): Promise<boolean>;
   clearDefault(organizationId: string): Promise<void>;
+  /** Erasure of a consumer: every address goes; returns how many. */
+  deleteAll(organizationId: string): Promise<number>;
 }
 export const ADDRESSES_REPOSITORY = Symbol('AddressesRepository');
 

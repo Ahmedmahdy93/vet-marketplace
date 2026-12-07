@@ -5,3 +5,6 @@
  * another module reaches into it.
  */
 export { IdentityModule } from './identity.module.js';
+/** Consent records: `isGranted(userId, purpose)` for the analytics sink; bind a port with `useExisting: Consents`. */
+export { type ConsentChoice, Consents } from './application/consents.js';
+export { CONSENT_PURPOSES, type ConsentPurpose } from './domain/consent.js';

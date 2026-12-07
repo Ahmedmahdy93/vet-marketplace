@@ -110,6 +110,10 @@ jobs:
             exit 1
           fi
       - run: pnpm install --frozen-lockfile
+      - name: Personal-data registry lists every column that looks personal
+        run: |
+          docker exec -i -e PGPASSWORD=vet ${{ job.services.postgres.id }} psql -U vet -d vet -At -v ON_ERROR_STOP=1 -f - < apps/db-migrate/lint/personal-data-columns.sql \
+            | node apps/db-migrate/bin/personal-data-check.js
       - name: Build the packages the API imports
         run: pnpm exec turbo run build --filter=@vet/api^...
       - name: Committed table types match the migrated database

@@ -13,3 +13,9 @@ databaseChangeLog:
   - include:
       file: changes/202612072100_otp_codes.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/202612080010_consent_records.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/202612080020_otp_purposes.sql
+      relativeToChangelogFile: true

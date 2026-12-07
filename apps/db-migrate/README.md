@@ -85,6 +85,20 @@ Rules the lint enforces:
 Zero-downtime rules (expand first, contract a release later, `NOT VALID` constraints, batched
 backfills) are in the architecture doc and are reviewed by hand for now.
 
+## Personal-data registry
+
+Each module lists every column whose name suggests personal data (name, phone, email, address,
+tax number, password, ...) in `modules/<module>/personal-data.yaml`, with what erasure does to
+it: `clear` (the value goes when the person's account is erased), `keep` (stays as long as tax
+law requires; say why in a `note`) or `none` (not about a person, such as a governorate's name;
+say so in a `note`). `lint/personal-data-columns.sql` finds such columns in the migrated database
+and `bin/personal-data-check.js` compares them with the files, so CI fails when a new column is
+not listed or a listed one is gone:
+
+```sh
+psql -At -f apps/db-migrate/lint/personal-data-columns.sql | node apps/db-migrate/bin/personal-data-check.js
+```
+
 ## What CI proves
 
 The `database` job starts PostgreSQL 18, migrates from empty with main's changelogs, tags,

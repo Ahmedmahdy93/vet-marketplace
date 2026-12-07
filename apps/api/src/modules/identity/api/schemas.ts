@@ -1,6 +1,7 @@
 import { LANGUAGES } from '@vet/i18n';
 import { z } from 'zod';
 import { STAFF_ROLES } from '../../../shared/auth/principal.js';
+import { CONSENT_PURPOSES, VISITOR_ID_PATTERN } from '../domain/consent.js';
 
 const identifier = z.string().trim().min(3).max(254).meta({
   description: 'An email address, or a phone number such as 01012345678 or +201012345678.',
@@ -24,13 +25,60 @@ const phone = z.string().trim().min(8).max(20).meta({
 
 export const OtpRequest = z.strictObject({ phone });
 
-export const OtpVerifyRequest = z.strictObject({
-  phone,
-  code: z
-    .string()
-    .regex(/^[0-9]{6}$/)
-    .meta({ description: 'The six digits from the SMS.' }),
+const code = z
+  .string()
+  .regex(/^[0-9]{6}$/)
+  .meta({ description: 'The six digits from the SMS or email.' });
+
+export const OtpVerifyRequest = z.strictObject({ phone, code });
+
+export const PasswordResetRequest = z.strictObject({ identifier });
+
+export const PasswordResetConfirmRequest = z.strictObject({
+  identifier,
+  code,
+  newPassword: password,
 });
+
+export const EraseAccountRequest = z.strictObject({
+  password: z.string().min(1).max(128).optional().meta({
+    description: 'The current password; required when the account has one.',
+  }),
+});
+
+const consentChoice = {
+  purpose: z.enum(CONSENT_PURPOSES),
+  granted: z.boolean(),
+  policyVersion: z
+    .string()
+    .trim()
+    .min(1)
+    .max(40)
+    .meta({ description: 'The version of the privacy notice the person saw.' }),
+};
+
+export const ConsentChoiceRequest = z.strictObject(consentChoice);
+
+export const VisitorConsentRequest = z.strictObject({
+  visitorId: z.string().regex(VISITOR_ID_PATTERN).meta({
+    description:
+      'The id the web app made for this device (8 to 64 URL-safe characters). Send it as X-Visitor-Id at sign-up and sign-in so the choice follows the person.',
+  }),
+  ...consentChoice,
+});
+
+export const ConsentsResponse = z
+  .object({
+    consents: z.array(
+      z.object({
+        purpose: z.enum(CONSENT_PURPOSES),
+        granted: z.boolean(),
+        policyVersion: z.string(),
+        recordedAt: z.iso.datetime({ offset: true }),
+      }),
+    ),
+  })
+  .meta({ id: 'Consents' });
 
 export const OtpRequestedResponse = z
   .object({

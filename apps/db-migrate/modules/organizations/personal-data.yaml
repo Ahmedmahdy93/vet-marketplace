@@ -1,0 +1,22 @@
+# Personal data in the organizations schema and what erasure does to each column (architecture
+# doc, "Data protection"). A consumer's organization is the person, so its name and addresses go
+# when the person's account is erased; a clinic, shop or farm is a business and stays.
+columns:
+  organizations.name:
+    erasure: clear
+    note: Replaced for a consumer's organization once its last member is erased; business names stay.
+  organizations.tax_number:
+    erasure: keep
+    note: A business's tax registration, kept as long as tax law requires. Always null for consumers.
+  addresses.contact_name:
+    erasure: clear
+    note: A consumer's addresses are deleted with the account; a business's addresses stay with it.
+  addresses.phone:
+    erasure: clear
+    note: As contact_name.
+  addresses.address_line:
+    erasure: clear
+    note: As contact_name.
+  addresses.city:
+    erasure: clear
+    note: As contact_name.

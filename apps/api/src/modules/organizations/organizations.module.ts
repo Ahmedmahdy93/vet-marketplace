@@ -13,6 +13,7 @@ import { OrganizationsController } from './api/organizations.controller.js';
 import { OrganizationAccess } from './application/access.js';
 import { Addresses } from './application/addresses.js';
 import { Documents } from './application/documents.js';
+import { UserErasure } from './application/erasure.js';
 import { Organizations } from './application/organizations.js';
 import {
   ADDRESSES_REPOSITORY,
@@ -31,6 +32,7 @@ import {
   type RegionCheck,
 } from './application/ports.js';
 import type { DB } from './infrastructure/database.types.js';
+import { OnUserErased } from './infrastructure/on-user-erased.js';
 import {
   KyselyAddressesRepository,
   KyselyDocumentsRepository,
@@ -41,7 +43,8 @@ import {
 /**
  * Organizations module. Owns the `organizations` database schema; no other module may read its
  * tables. Owns: buyer organizations (clinics, shops, farms, consumers), buyer type, members,
- * addresses, verification documents. Publishes: OrganizationCreated, BuyerVerified.
+ * addresses, verification documents. Publishes: OrganizationCreated, BuyerVerified. Consumes:
+ * identity.UserErased.
  */
 @Module({
   imports: [
@@ -101,6 +104,16 @@ import {
         new Documents(documents, storage, uow),
       inject: [DOCUMENTS_REPOSITORY, DOCUMENT_STORAGE, UNIT_OF_WORK],
     },
+    {
+      provide: UserErasure,
+      useFactory: (
+        members: MembersRepository,
+        organizations: OrganizationsRepository,
+        addresses: AddressesRepository,
+      ) => new UserErasure(members, organizations, addresses),
+      inject: [MEMBERS_REPOSITORY, ORGANIZATIONS_REPOSITORY, ADDRESSES_REPOSITORY],
+    },
+    OnUserErased,
     OrganizationScope,
   ],
 })

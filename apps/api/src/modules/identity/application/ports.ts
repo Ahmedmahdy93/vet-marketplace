@@ -5,7 +5,8 @@ import type { FeatureSwitchKey } from '../../platform/index.js';
 import type { SocialProvider, VerifiedIdentity } from '../domain/external-login.js';
 import type { Identifier } from '../domain/identifier.js';
 import type { Lockout } from '../domain/lockout.js';
-import type { OtpCode } from '../domain/otp.js';
+import type { ConsentPurpose, ConsentRecord, ConsentSubject } from '../domain/consent.js';
+import type { OtpCode, OtpPurpose } from '../domain/otp.js';
 import type { SessionRevokedReason, User } from '../domain/user.js';
 
 /** Argon2id behind a port, so use cases stay testable without hashing. */
@@ -45,6 +46,12 @@ export interface UsersRepository {
   /** Applies the changes and bumps `version`. */
   update(id: string, changes: ProfileChanges): Promise<User>;
   setPasswordHash(id: string, passwordHash: string): Promise<void>;
+  /**
+   * Erasure (architecture doc, "Data protection"): clears the email, phone, name, password hash
+   * and verification marks, sets the status to erased, drops any staff role and bumps `version`.
+   * The row stays for the orders that point at it.
+   */
+  erase(id: string, now: Date): Promise<User>;
   /** A no-op when the email is already verified. */
   markEmailVerified(id: string, now: Date): Promise<void>;
   /** A no-op when the phone is already verified. */
@@ -59,6 +66,8 @@ export interface ExternalLoginsRepository {
   link(provider: SocialProvider, subject: string, userId: string, now: Date): Promise<void>;
   /** Records a sign-in through the login. */
   touch(provider: SocialProvider, subject: string, now: Date): Promise<void>;
+  /** Erasure: the user's Google and Apple links go. */
+  deleteForUser(userId: string): Promise<void>;
 }
 export const EXTERNAL_LOGINS_REPOSITORY = Symbol('ExternalLoginsRepository');
 
@@ -115,6 +124,8 @@ export interface SessionsRepository {
     now: Date,
     exceptSessionId?: string,
   ): Promise<void>;
+  /** Erasure: the user's sessions and their refresh tokens are deleted, not just revoked. */
+  deleteUserSessions(userId: string): Promise<void>;
 }
 export const SESSIONS_REPOSITORY = Symbol('SessionsRepository');
 
@@ -130,17 +141,18 @@ export const LOCKOUTS_REPOSITORY = Symbol('LockoutsRepository');
 export interface NewOtpCode {
   readonly id: string;
   readonly identifierHash: string;
+  readonly purpose: OtpPurpose;
   readonly codeHash: string;
   readonly createdAt: Date;
   readonly expiresAt: Date;
 }
 
 export interface OtpCodesRepository {
-  /** When codes were sent to this identifier since `since`, for the request limits. */
-  sentAtSince(identifierHash: string, since: Date): Promise<readonly Date[]>;
+  /** When codes for this purpose were sent to this identifier since `since`, for the request limits. */
+  sentAtSince(identifierHash: string, purpose: OtpPurpose, since: Date): Promise<readonly Date[]>;
   insert(code: NewOtpCode): Promise<void>;
-  /** The newest code for the identifier, whatever its state. */
-  findLatest(identifierHash: string): Promise<OtpCode | undefined>;
+  /** The newest code of the purpose for the identifier, whatever its state. */
+  findLatest(identifierHash: string, purpose: OtpPurpose): Promise<OtpCode | undefined>;
   recordWrongAttempt(id: string): Promise<void>;
   markUsed(id: string, now: Date): Promise<void>;
   delete(id: string): Promise<void>;
@@ -160,6 +172,37 @@ export interface SmsSender {
   send(message: SmsMessage): Promise<void>;
 }
 export const SMS_SENDER = Symbol('SmsSender');
+
+export interface EmailMessage {
+  readonly to: string;
+  readonly subject: string;
+  readonly text: string;
+}
+
+/** Sends one email, or throws. As for SMS: 5 s, no retries. Amazon SES comes with the notifications work. */
+export interface EmailSender {
+  send(message: EmailMessage): Promise<void>;
+}
+export const EMAIL_SENDER = Symbol('EmailSender');
+
+export interface NewConsentRecord {
+  readonly subject: ConsentSubject;
+  readonly purpose: ConsentPurpose;
+  readonly granted: boolean;
+  readonly policyVersion: string;
+  readonly platform: Platform;
+  readonly recordedAt: Date;
+}
+
+/** Append-only consent records; see domain/consent.ts. */
+export interface ConsentsRepository {
+  insert(record: NewConsentRecord): Promise<void>;
+  /** The subject's latest record per purpose. */
+  current(subject: ConsentSubject): Promise<readonly ConsentRecord[]>;
+  /** Removes every record of the subjects whose last record is older than `cutoff`; returns how many rows went. */
+  deleteSubjectsInactiveBefore(cutoff: Date): Promise<number>;
+}
+export const CONSENTS_REPOSITORY = Symbol('ConsentsRepository');
 
 /** The shared AccessTokens service, behind a port. */
 export interface TokenIssuer {
@@ -187,8 +230,10 @@ export interface SessionSettings {
 }
 export const SESSION_SETTINGS = Symbol('SessionSettings');
 
-/** What the client told us about itself (X-Platform, X-App-Version). */
+/** What the client told us about itself (X-Platform, X-App-Version, X-Visitor-Id). */
 export interface ClientInfo {
   readonly platform: Platform;
   readonly appVersion: string | null;
+  /** The device's visitor id, whose consent choices become the user's at sign-in; null when not sent. */
+  readonly visitorId: string | null;
 }
