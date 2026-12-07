@@ -6,11 +6,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/create-app.js';
 import { LOG_DESTINATION, REDACTED } from '../src/shared/logging/index.js';
+import { Public } from '../src/shared/auth/index.js';
 
 type App = Parameters<typeof request>[0];
 type Line = Record<string, unknown> & { msg?: string; err?: Record<string, unknown> };
 
 /** Routes that exist only in this test. */
+@Public()
 @Controller('probe')
 class ProbeController {
   private readonly logger = new Logger(ProbeController.name);

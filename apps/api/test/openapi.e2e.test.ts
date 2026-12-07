@@ -19,6 +19,7 @@ import { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/create-app.js';
 import { OPENAPI_FILE, openApiDocument } from '../src/openapi/document.js';
+import { Public } from '../src/shared/auth/index.js';
 
 type App = Parameters<typeof request>[0];
 
@@ -33,6 +34,7 @@ const SearchQuery = z.strictObject({
 });
 
 /** Routes that exist only in this test: a body with an amount, and a strict query schema. */
+@Public()
 @Controller('probe')
 class ProbeController {
   @Post('quotes')
@@ -152,6 +154,8 @@ describe('OpenAPI from the route schemas', () => {
       'Money',
       'ProblemDetails',
       'ProblemError',
+      'Profile',
+      'Session',
     ]);
   });
 

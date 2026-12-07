@@ -12,10 +12,12 @@ import {
   type ErrorReportContext,
   type ErrorReporter,
 } from '../src/shared/sentry/index.js';
+import { Public } from '../src/shared/auth/index.js';
 
 type App = Parameters<typeof request>[0];
 
 /** Routes that exist only in this test. */
+@Public()
 @Controller('failures')
 class FailuresController {
   @Get('boom')

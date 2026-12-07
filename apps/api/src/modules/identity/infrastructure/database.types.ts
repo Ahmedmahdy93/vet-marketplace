@@ -48,7 +48,62 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface RefreshTokens {
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  sessionId: string;
+  tokenHash: string;
+  usedAt: Timestamp | null;
+}
+
+export interface Sessions {
+  appVersion: string | null;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  lastSeenAt: Generated<Timestamp>;
+  platform: Generated<string>;
+  revokedAt: Timestamp | null;
+  revokedReason: string | null;
+  userId: string;
+}
+
+export interface SignInLockouts {
+  failedAttempts: Generated<number>;
+  firstFailedAt: Generated<Timestamp>;
+  identifierHash: string;
+  lastFailedAt: Generated<Timestamp>;
+  lockedUntil: Timestamp | null;
+}
+
+export interface StaffRoles {
+  grantedAt: Generated<Timestamp>;
+  grantedBy: string | null;
+  role: string;
+  userId: string;
+}
+
+export interface Users {
+  createdAt: Generated<Timestamp>;
+  email: string | null;
+  emailVerifiedAt: Timestamp | null;
+  id: Generated<string>;
+  name: string | null;
+  passwordHash: string | null;
+  phone: string | null;
+  phoneVerifiedAt: Timestamp | null;
+  preferredLanguage: Generated<string>;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<Int8>;
+}
+
 export interface DB {
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  refreshTokens: RefreshTokens;
+  sessions: Sessions;
+  signInLockouts: SignInLockouts;
+  staffRoles: StaffRoles;
+  users: Users;
 }

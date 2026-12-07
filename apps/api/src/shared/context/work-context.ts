@@ -12,13 +12,27 @@ export interface WorkContext {
   readonly requestId: string;
   readonly language: Language;
   readonly organizationId?: string | undefined;
-  /** `web`, `ios` or `android`, from the client's User-Agent or app header, later. */
-  readonly platform?: string | undefined;
+  /** `web`, `ios` or `android`: the X-Platform header the clients send. */
+  readonly platform?: Platform | undefined;
+  /** The X-App-Version header of the native apps. */
   readonly appVersion?: string | undefined;
 }
 
-/** The key under which the context travels in the nestjs-cls store. */
+/** Who is acting: the signed-in user, or nobody when the system acts (a job, a provider callback). */
+export interface WorkActor {
+  readonly userId: string;
+}
+
+/** The keys under which the context and the actor travel in the nestjs-cls store. */
 export const WORK_CONTEXT = 'workContext';
+export const WORK_ACTOR = 'workActor';
+
+export const PLATFORMS = ['web', 'ios', 'android'] as const;
+export type Platform = (typeof PLATFORMS)[number];
+
+export function isPlatform(value: string): value is Platform {
+  return (PLATFORMS as readonly string[]).includes(value);
+}
 
 /**
  * The context of whatever is being handled right now. The HTTP middleware stores it (see
@@ -31,6 +45,16 @@ export class CurrentContext {
   get(): WorkContext | undefined {
     if (!this.cls.isActive()) return undefined;
     return this.cls.get<WorkContext | undefined>(WORK_CONTEXT);
+  }
+
+  /** The signed-in user of this request, once the AuthGuard has checked the token. */
+  actor(): WorkActor | undefined {
+    if (!this.cls.isActive()) return undefined;
+    return this.cls.get<WorkActor | undefined>(WORK_ACTOR);
+  }
+
+  setActor(actor: WorkActor): void {
+    this.cls.set(WORK_ACTOR, actor);
   }
 
   /** Runs `work` with `context` as the current one. The request id becomes the CLS id, so logs carry it. */

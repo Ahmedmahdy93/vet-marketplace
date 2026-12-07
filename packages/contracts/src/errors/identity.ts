@@ -1,0 +1,19 @@
+import { def } from './catalog.js';
+
+/** Errors of the Identity module: sign-up, sign-in, sessions and passwords. */
+export const identity = {
+  /** Wrong email, phone or password. The same answer whether or not the account exists. */
+  invalid_credentials: def(401),
+  /** The access token's 15 minutes are over: refresh the session. */
+  token_expired: def(401),
+  /** The refresh token is unknown, expired, already used or its session was signed out. */
+  session_expired: def(401),
+  /** Sign-in lockout after repeated failures for one identifier. Sent with `Retry-After`. */
+  too_many_attempts: def<{ retryAfterSeconds: number }>(429),
+  /** The account was suspended by staff. */
+  account_suspended: def(403),
+  /** Neither an email address nor a phone number in E.164 or Egyptian local form. */
+  invalid_identifier: def(422),
+  /** Changing the password needs the current one. */
+  current_password_wrong: def(422),
+} as const;
