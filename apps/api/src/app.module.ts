@@ -2,8 +2,11 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { BUSINESS_MODULES } from './modules/index.js';
+import { WorkContextModule } from './shared/context/index.js';
 import { DatabaseModule } from './shared/database/index.js';
+import { EventsModule } from './shared/events/index.js';
 import { HealthController } from './shared/health/health.controller.js';
+import { JobsModule } from './shared/jobs/index.js';
 import { LoggingModule } from './shared/logging/index.js';
 import { SentryModule } from './shared/sentry/index.js';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter.js';
@@ -13,7 +16,10 @@ import { RequestValidationPipe } from './shared/http/request-validation.pipe.js'
   imports: [
     LoggingModule.forRoot({ process: 'api' }),
     SentryModule.forRoot({ process: 'api' }),
+    WorkContextModule,
     DatabaseModule.forRoot({ connection: 'api' }),
+    JobsModule.forRoot(),
+    EventsModule.forRoot({ process: 'api' }),
     // Default rate limit for every route: 100 requests a minute per client.
     // Sign-in and other sensitive routes will set stricter limits.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
