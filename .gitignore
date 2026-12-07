@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.turbo/
+coverage/
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+*.tsbuildinfo
+
+# Editors (keep shared VS Code settings if we add them later)
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

@@ -1,3 +1,76 @@
 # Vet supplies marketplace (working name)
 
-The first online marketplace for veterinary supplies in Egypt.
+The first online marketplace for veterinary supplies in Egypt: clinics, farms, shops and pet
+owners buy from verified sellers and from our own stock, in Arabic first and in Egyptian pounds.
+
+This repository is one **monorepo** holding every app and shared package. The plan and the
+design live in three documents: the
+[architecture](https://claude.ai/artifact/748ccmEqMYRQTtaaHHfUpi), the
+[implementation plan](https://claude.ai/artifact/DDWDX3TLPBFG5F6bCGKSkF) and the
+[design system](https://claude.ai/artifact/62w72Dgkvwj6MQfPEQfD3t).
+
+## What's inside
+
+| Path                       | What it is                                                                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/api`                 | NestJS backend: the `/v1` REST API (`src/main.ts`) and the background worker (`src/worker.ts`). One **modular monolith** with 15 business modules in `src/modules`. |
+| `packages/contracts`       | Shared API contracts. Today: the RFC 9457 error shape with `<module>.<reason>` codes. Later: the Zod request schemas the web and mobile apps share.                 |
+| `tools/eslint`             | Our own ESLint rule that keeps modules apart (see below).                                                                                                           |
+| `docker-compose.yml`       | PostgreSQL 18 and Redis for local development.                                                                                                                      |
+| `.github/workflows/ci.yml` | The checks every pull request must pass.                                                                                                                            |
+
+Coming in later milestones: `packages/money` (exact decimal money, plan week 3), Liquibase
+migrations in `apps/db-migrate`, and the Next.js web app in `apps/web` (Phase 3).
+
+## Getting started
+
+You need Node.js 26 (the current long-term support line; `.nvmrc` pins it), Docker, and
+Corepack, which ships with Node and installs the right pnpm version for you.
+
+```bash
+corepack enable          # once per machine
+pnpm install             # install every workspace
+pnpm db:up               # start PostgreSQL 18 and Redis in Docker
+pnpm build               # compile everything
+pnpm --filter @vet/api start
+curl http://localhost:3000/v1/health   # {"status":"ok"}
+```
+
+## Everyday commands
+
+| Command                                      | What it does                                                                    |
+| -------------------------------------------- | ------------------------------------------------------------------------------- |
+| `pnpm check`                                 | Everything CI runs: lint, type check, tests and build, across all workspaces.   |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | One kind of check. Turborepo caches results, so unchanged packages are skipped. |
+| `pnpm format`                                | Rewrites files with Prettier. CI fails on unformatted files.                    |
+| `pnpm db:up` / `pnpm db:down`                | Start or stop the local database and Redis.                                     |
+
+## How the code is kept clean
+
+**Modules own their data.** Each module in `apps/api/src/modules` owns one PostgreSQL schema.
+Other code may use a module only through its `index.ts`, or by reacting to its events. This is
+what lets a module become its own service later without a rewrite. The full rules and the list
+of modules are in [`apps/api/src/modules/README.md`](apps/api/src/modules/README.md).
+
+**The build enforces it.** `pnpm lint` fails when:
+
+- code imports another module's internals instead of its `index.ts`;
+- a layer points outwards (for example `domain/` importing `infrastructure/`);
+- `domain/` or `application/` imports NestJS, Kysely, `pg`, Redis or BullMQ;
+- anything calls `parseFloat` (money will never be a JavaScript float).
+
+**TypeScript is strict**, with the extra checks in `tsconfig.base.json` (for example
+`noUncheckedIndexedAccess`, so reading `list[0]` forces you to handle "nothing there", much
+like a Swift optional).
+
+## Choices made in this scaffold
+
+- **Node.js 26** instead of 22: 26 is the active long-term support line, and 22 reaches end of
+  life on 30 April 2027, as the plan's decision table recommended.
+- **TypeScript 6.0**, not 7.0: TypeScript 7 (the new native compiler) is out, but the ESLint
+  type-aware rules do not support it yet. We move up once `typescript-eslint` does.
+- **Our own boundary lint rule** instead of `eslint-plugin-boundaries`: about 120 lines, tested,
+  and it says exactly what our architecture says, with error messages that name the fix.
+- **pnpm 12 + Turborepo**: pnpm keeps each package's dependencies strict and installs fast;
+  Turborepo runs tasks in the right order and caches them.
+- **Vitest** for tests: it runs TypeScript and ES modules without extra setup.

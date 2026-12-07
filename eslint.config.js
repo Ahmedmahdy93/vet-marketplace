@@ -1,0 +1,72 @@
+// @ts-check
+import js from '@eslint/js';
+import prettier from 'eslint-config-prettier';
+import globals from 'globals';
+import tseslint from 'typescript-eslint';
+import vetRules from '@vet/eslint-rules';
+
+/** Packages that must stay out of business rules and use cases. */
+const FRAMEWORK_AND_DB = [
+  {
+    group: ['@nestjs/*', '@nestjs-cls/*'],
+    message: 'domain/ and application/ stay framework-free. Use NestJS in api/ or infrastructure/.',
+  },
+  {
+    group: ['kysely', 'kysely/*', 'pg', 'pg-*', 'ioredis', 'bullmq'],
+    message: 'Database and queue access belongs in infrastructure/.',
+  },
+];
+
+export default tseslint.config(
+  { ignores: ['**/dist/**', '**/.turbo/**', '**/coverage/**', '**/node_modules/**'] },
+  js.configs.recommended,
+  {
+    files: ['**/*.ts'],
+    extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      // Nest modules are classes with decorators and no body.
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
+      '@typescript-eslint/consistent-type-imports': 'error',
+      // Money must never be a JavaScript float.
+      'no-restricted-globals': [
+        'error',
+        { name: 'parseFloat', message: 'Use Money from @vet/money for amounts.' },
+      ],
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Number',
+          property: 'parseFloat',
+          message: 'Use Money from @vet/money for amounts.',
+        },
+      ],
+    },
+  },
+  {
+    files: ['**/*.js'],
+    languageOptions: { globals: globals.node },
+  },
+  {
+    files: ['apps/api/src/**/*.ts'],
+    plugins: { vet: vetRules },
+    rules: { 'vet/module-boundaries': 'error' },
+  },
+  {
+    files: ['apps/api/src/modules/*/domain/**/*.ts', 'apps/api/src/modules/*/application/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: FRAMEWORK_AND_DB }] },
+  },
+  {
+    // NestJS decorators need the runtime import of injected classes, so type-only
+    // imports would break dependency injection there.
+    files: ['apps/api/src/**/*.ts'],
+    rules: {
+      '@typescript-eslint/consistent-type-imports': 'off',
+      // NestJS types many option objects as classes; plain object literals are how its docs use them.
+      '@typescript-eslint/no-unsafe-class-instance-assignment': 'off',
+    },
+  },
+  prettier,
+);
