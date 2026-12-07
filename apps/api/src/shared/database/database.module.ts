@@ -3,7 +3,7 @@ import { ClsPluginTransactional, TransactionHost } from '@nestjs-cls/transaction
 import { TransactionalAdapterKysely } from '@nestjs-cls/transactional-adapter-kysely';
 import type { Request } from 'express';
 import { ClsModule } from 'nestjs-cls';
-import { WORK_CONTEXT, type WorkContext } from '../context/work-context.js';
+import { isPlatform, WORK_CONTEXT, type WorkContext } from '../context/work-context.js';
 import { contextOf } from '../http/request-context.js';
 import { type ConnectionRole, databaseConfig } from './config.js';
 import { createDatabase, DATABASE, type Database } from './connection.js';
@@ -69,7 +69,14 @@ export class DatabaseModule {
             idGenerator: (req: Request) => contextOf(req).requestId,
             setup: (cls, req: Request) => {
               const { requestId, language } = contextOf(req);
-              const context: WorkContext = { requestId, language };
+              const platform = req.header('x-platform')?.toLowerCase();
+              const appVersion = req.header('x-app-version')?.slice(0, 32);
+              const context: WorkContext = {
+                requestId,
+                language,
+                ...(platform !== undefined && isPlatform(platform) ? { platform } : {}),
+                ...(appVersion !== undefined && appVersion !== '' ? { appVersion } : {}),
+              };
               cls.set(WORK_CONTEXT, context);
             },
           },

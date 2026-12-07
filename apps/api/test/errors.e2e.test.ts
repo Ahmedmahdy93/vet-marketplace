@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/create-app.js';
 import { UUID_V7_PATTERN } from '../src/shared/ids/uuidv7.js';
+import { Public } from '../src/shared/auth/index.js';
 
 type App = Parameters<typeof request>[0];
 
@@ -21,6 +22,7 @@ const CreateOrder = z.strictObject({
 });
 
 /** Routes that exist only in this test, to drive every branch of the error handling. */
+@Public()
 @Controller('examples')
 class ExamplesController {
   @Post('orders')

@@ -1,0 +1,256 @@
+import { isLanguage } from '@vet/i18n';
+import { type Selectable, sql } from 'kysely';
+import { isStaffRole, type StaffRole } from '../../../shared/auth/principal.js';
+import type { ModuleDatabase } from '../../../shared/database/module-database.js';
+import type { Identifier } from '../domain/identifier.js';
+import type { Lockout } from '../domain/lockout.js';
+import type { SessionRevokedReason, User, UserStatus } from '../domain/user.js';
+import type {
+  LockoutsRepository,
+  NewSession,
+  NewUser,
+  ProfileChanges,
+  RefreshTokenRecord,
+  SessionsRepository,
+  StoredRefreshToken,
+  UsersRepository,
+} from '../application/ports.js';
+import type { DB, Users } from './database.types.js';
+
+function toUser(row: Selectable<Users>): User {
+  return {
+    id: row.id,
+    email: row.email,
+    phone: row.phone,
+    name: row.name,
+    preferredLanguage: isLanguage(row.preferredLanguage) ? row.preferredLanguage : 'ar',
+    status: row.status as UserStatus,
+    version: Number(row.version),
+  };
+}
+
+export class KyselyUsersRepository implements UsersRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async findByIdentifier(
+    identifier: Identifier,
+  ): Promise<(User & { passwordHash: string | null }) | undefined> {
+    const row = await this.db.query
+      .selectFrom('users')
+      .selectAll()
+      .where(identifier.kind === 'email' ? 'email' : 'phone', '=', identifier.value)
+      .where('status', '!=', 'erased')
+      .executeTakeFirst();
+    return row === undefined ? undefined : { ...toUser(row), passwordHash: row.passwordHash };
+  }
+
+  async findById(id: string): Promise<User | undefined> {
+    const row = await this.db.query
+      .selectFrom('users')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return row === undefined ? undefined : toUser(row);
+  }
+
+  async findPasswordHash(id: string): Promise<string | null | undefined> {
+    const row = await this.db.query
+      .selectFrom('users')
+      .select('passwordHash')
+      .where('id', '=', id)
+      .where('status', '!=', 'erased')
+      .executeTakeFirst();
+    return row?.passwordHash;
+  }
+
+  async insert(user: NewUser): Promise<User> {
+    const row = await this.db.query
+      .insertInto('users')
+      .values({
+        email: user.identifier.kind === 'email' ? user.identifier.value : null,
+        phone: user.identifier.kind === 'phone' ? user.identifier.value : null,
+        name: user.name,
+        passwordHash: user.passwordHash,
+        preferredLanguage: user.preferredLanguage,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toUser(row);
+  }
+
+  async update(id: string, changes: ProfileChanges): Promise<User> {
+    const row = await this.db.query
+      .updateTable('users')
+      .set({
+        ...(changes.name === undefined ? {} : { name: changes.name }),
+        ...(changes.preferredLanguage === undefined
+          ? {}
+          : { preferredLanguage: changes.preferredLanguage }),
+        version: sql`version + 1`,
+        updatedAt: new Date(),
+      })
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toUser(row);
+  }
+
+  async setPasswordHash(id: string, passwordHash: string): Promise<void> {
+    await this.db.query
+      .updateTable('users')
+      .set({ passwordHash, version: sql`version + 1`, updatedAt: new Date() })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  async staffRoleOf(userId: string): Promise<StaffRole | undefined> {
+    const row = await this.db.query
+      .selectFrom('staffRoles')
+      .select('role')
+      .where('userId', '=', userId)
+      .executeTakeFirst();
+    return row !== undefined && isStaffRole(row.role) ? row.role : undefined;
+  }
+}
+
+export class KyselySessionsRepository implements SessionsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async create(session: NewSession, token: StoredRefreshToken): Promise<void> {
+    await this.db.query
+      .insertInto('sessions')
+      .values({
+        id: session.id,
+        userId: session.userId,
+        platform: session.platform,
+        appVersion: session.appVersion,
+        expiresAt: session.expiresAt,
+      })
+      .execute();
+    await this.db.query
+      .insertInto('refreshTokens')
+      .values({ tokenHash: token.hash, sessionId: session.id, expiresAt: token.expiresAt })
+      .execute();
+  }
+
+  async findRefreshToken(tokenHash: string): Promise<RefreshTokenRecord | undefined> {
+    const row = await this.db.query
+      .selectFrom('refreshTokens')
+      .innerJoin('sessions', 'sessions.id', 'refreshTokens.sessionId')
+      .select([
+        'refreshTokens.sessionId',
+        'sessions.userId',
+        'refreshTokens.expiresAt',
+        'refreshTokens.usedAt',
+        'sessions.expiresAt as sessionExpiresAt',
+        'sessions.revokedAt as sessionRevokedAt',
+      ])
+      .where('refreshTokens.tokenHash', '=', tokenHash)
+      .executeTakeFirst();
+    return row === undefined
+      ? undefined
+      : {
+          sessionId: row.sessionId,
+          userId: row.userId,
+          expiresAt: row.expiresAt,
+          usedAt: row.usedAt,
+          sessionExpiresAt: row.sessionExpiresAt,
+          sessionRevokedAt: row.sessionRevokedAt,
+        };
+  }
+
+  async claimRefreshToken(tokenHash: string, now: Date): Promise<boolean> {
+    const claimed = await this.db.query
+      .updateTable('refreshTokens')
+      .set({ usedAt: now })
+      .where('tokenHash', '=', tokenHash)
+      .where('usedAt', 'is', null)
+      .returning('tokenHash')
+      .executeTakeFirst();
+    return claimed !== undefined;
+  }
+
+  async addRefreshToken(sessionId: string, token: StoredRefreshToken, now: Date): Promise<void> {
+    await this.db.query
+      .insertInto('refreshTokens')
+      .values({ tokenHash: token.hash, sessionId, expiresAt: token.expiresAt })
+      .execute();
+    await this.db.query
+      .updateTable('sessions')
+      .set({ lastSeenAt: now })
+      .where('id', '=', sessionId)
+      .execute();
+  }
+
+  async revokeSession(sessionId: string, reason: SessionRevokedReason, now: Date): Promise<void> {
+    await this.db.query
+      .updateTable('sessions')
+      .set({ revokedAt: now, revokedReason: reason })
+      .where('id', '=', sessionId)
+      .where('revokedAt', 'is', null)
+      .execute();
+  }
+
+  async revokeUserSessions(
+    userId: string,
+    reason: SessionRevokedReason,
+    now: Date,
+    exceptSessionId?: string,
+  ): Promise<void> {
+    let query = this.db.query
+      .updateTable('sessions')
+      .set({ revokedAt: now, revokedReason: reason })
+      .where('userId', '=', userId)
+      .where('revokedAt', 'is', null);
+    if (exceptSessionId !== undefined) query = query.where('id', '!=', exceptSessionId);
+    await query.execute();
+  }
+}
+
+export class KyselyLockoutsRepository implements LockoutsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async find(identifierHash: string): Promise<Lockout | undefined> {
+    const row = await this.db.query
+      .selectFrom('signInLockouts')
+      .selectAll()
+      .where('identifierHash', '=', identifierHash)
+      .executeTakeFirst();
+    return row === undefined
+      ? undefined
+      : {
+          failedAttempts: row.failedAttempts,
+          firstFailedAt: row.firstFailedAt,
+          lastFailedAt: row.lastFailedAt,
+          lockedUntil: row.lockedUntil,
+        };
+  }
+
+  async save(identifierHash: string, lockout: Lockout): Promise<void> {
+    await this.db.query
+      .insertInto('signInLockouts')
+      .values({
+        identifierHash,
+        failedAttempts: lockout.failedAttempts,
+        firstFailedAt: lockout.firstFailedAt,
+        lastFailedAt: lockout.lastFailedAt,
+        lockedUntil: lockout.lockedUntil,
+      })
+      .onConflict((conflict) =>
+        conflict.column('identifierHash').doUpdateSet({
+          failedAttempts: lockout.failedAttempts,
+          firstFailedAt: lockout.firstFailedAt,
+          lastFailedAt: lockout.lastFailedAt,
+          lockedUntil: lockout.lockedUntil,
+        }),
+      )
+      .execute();
+  }
+
+  async clear(identifierHash: string): Promise<void> {
+    await this.db.query
+      .deleteFrom('signInLockouts')
+      .where('identifierHash', '=', identifierHash)
+      .execute();
+  }
+}

@@ -1,6 +1,6 @@
 import { LANGUAGES } from '@vet/i18n';
 import { z } from 'zod';
-import type { WorkContext } from '../context/work-context.js';
+import { PLATFORMS, type WorkContext } from '../context/work-context.js';
 
 /** `<module>.<EventName>`, such as `orders.OrderPlaced`: a module publishes only its own events. */
 export const EVENT_TYPE_PATTERN = /^[a-z]+\.[A-Z][A-Za-z0-9]*$/;
@@ -37,7 +37,7 @@ const requestContextSchema = z.object({
   requestId: z.string().min(1),
   language: z.enum(LANGUAGES),
   organizationId: z.string().min(1).optional(),
-  platform: z.string().min(1).optional(),
+  platform: z.enum(PLATFORMS).optional(),
   appVersion: z.string().min(1).optional(),
 });
 

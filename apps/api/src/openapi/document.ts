@@ -64,6 +64,12 @@ export function openApiDocument(app: INestApplication): OpenAPIObject {
     .setTitle('Vet supplies marketplace API')
     .setDescription(DESCRIPTION)
     .setVersion('1')
+    .addBearerAuth({
+      type: 'http',
+      scheme: 'bearer',
+      bearerFormat: 'JWT',
+      description: 'The access token from POST /v1/auth/sign-in or /v1/auth/refresh.',
+    })
     .addGlobalParameters({
       name: 'lang',
       in: 'query',

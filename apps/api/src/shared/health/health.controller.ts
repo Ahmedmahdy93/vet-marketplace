@@ -1,6 +1,7 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiOkResponse } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import { Public } from '../auth/decorators.js';
 import { z } from 'zod';
 
 const HealthStatus = z.object({ status: z.literal('ok') });
@@ -11,6 +12,7 @@ const HealthStatus = z.object({ status: z.literal('ok') });
  * not make AWS replace every running task.
  */
 @Controller('health')
+@Public()
 @SkipThrottle()
 export class HealthController {
   @Get()

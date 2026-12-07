@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { BUSINESS_MODULES } from './modules/index.js';
+import { AuthGuard, AuthModule } from './shared/auth/index.js';
 import { WorkContextModule } from './shared/context/index.js';
 import { DatabaseModule } from './shared/database/index.js';
 import { EventsModule } from './shared/events/index.js';
@@ -17,6 +18,7 @@ import { RequestValidationPipe } from './shared/http/request-validation.pipe.js'
     LoggingModule.forRoot({ process: 'api' }),
     SentryModule.forRoot({ process: 'api' }),
     WorkContextModule,
+    AuthModule,
     DatabaseModule.forRoot({ connection: 'api' }),
     JobsModule.forRoot(),
     EventsModule.forRoot({ process: 'api' }),
@@ -28,6 +30,8 @@ import { RequestValidationPipe } from './shared/http/request-validation.pipe.js'
   controllers: [HealthController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    // After the rate limit: every route needs a bearer token unless it is @Public().
+    { provide: APP_GUARD, useClass: AuthGuard },
     // Every parameter declared with a schema is validated; every error becomes problem details.
     { provide: APP_PIPE, useClass: RequestValidationPipe },
     { provide: APP_FILTER, useClass: ProblemDetailsFilter },
