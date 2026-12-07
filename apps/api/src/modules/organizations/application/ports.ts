@@ -1,0 +1,98 @@
+import type {
+  Address,
+  BuyerType,
+  MemberRole,
+  Membership,
+  Organization,
+} from '../domain/organization.js';
+
+export interface NewOrganization {
+  readonly name: string;
+  readonly buyerType: BuyerType;
+  readonly taxNumber: string | null;
+}
+
+export interface OrganizationChanges {
+  readonly name?: string | undefined;
+  readonly taxNumber?: string | null | undefined;
+}
+
+export interface OrganizationsRepository {
+  insert(organization: NewOrganization): Promise<Organization>;
+  findById(id: string): Promise<Organization | undefined>;
+  findByIds(ids: readonly string[]): Promise<readonly Organization[]>;
+  /** Applies the changes and bumps `version` when it still equals `expectedVersion`; undefined when it does not. */
+  update(
+    id: string,
+    changes: OrganizationChanges,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<Organization | undefined>;
+}
+export const ORGANIZATIONS_REPOSITORY = Symbol('OrganizationsRepository');
+
+export interface MembersRepository {
+  insert(membership: {
+    readonly organizationId: string;
+    readonly userId: string;
+    readonly role: MemberRole;
+  }): Promise<Membership>;
+  find(organizationId: string, userId: string): Promise<Membership | undefined>;
+  listForUser(userId: string): Promise<readonly Membership[]>;
+}
+export const MEMBERS_REPOSITORY = Symbol('MembersRepository');
+
+export interface NewAddress {
+  readonly organizationId: string;
+  readonly label: string | null;
+  readonly regionCode: string;
+  readonly city: string;
+  readonly addressLine: string;
+  readonly contactName: string;
+  readonly phone: string;
+  readonly isDefault: boolean;
+}
+
+export interface AddressChanges {
+  readonly label?: string | null | undefined;
+  readonly regionCode?: string | undefined;
+  readonly city?: string | undefined;
+  readonly addressLine?: string | undefined;
+  readonly contactName?: string | undefined;
+  readonly phone?: string | undefined;
+  readonly isDefault?: boolean | undefined;
+}
+
+export interface AddressesRepository {
+  list(organizationId: string): Promise<readonly Address[]>;
+  insert(address: NewAddress): Promise<Address>;
+  /** Undefined when the address is not the organization's. */
+  update(
+    organizationId: string,
+    addressId: string,
+    changes: AddressChanges,
+    now: Date,
+  ): Promise<Address | undefined>;
+  /** False when the address is not the organization's. */
+  delete(organizationId: string, addressId: string): Promise<boolean>;
+  clearDefault(organizationId: string): Promise<void>;
+}
+export const ADDRESSES_REPOSITORY = Symbol('AddressesRepository');
+
+/** Platform's governorates, behind a port. */
+export interface RegionCheck {
+  isActive(code: string): Promise<boolean>;
+}
+export const REGION_CHECK = Symbol('RegionCheck');
+
+/** The module's outbox, behind a port. */
+export interface EventPublisher {
+  publish(input: {
+    readonly type: string;
+    readonly aggregateType: string;
+    readonly aggregateId: string;
+    readonly sequenceNumber: number;
+    readonly payload: Record<string, unknown>;
+  }): Promise<string>;
+}
+export const EVENT_PUBLISHER = Symbol('EventPublisher');

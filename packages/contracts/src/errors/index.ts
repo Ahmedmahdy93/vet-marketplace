@@ -1,6 +1,7 @@
 import type { Catalog, CodesOf, ErrorDefinition, ErrorParams, ParamsOf } from './catalog.js';
 import { common } from './common.js';
 import { identity } from './identity.js';
+import { organizations } from './organizations.js';
 import { platform } from './platform.js';
 
 /**
@@ -10,6 +11,7 @@ import { platform } from './platform.js';
 export const catalogs = {
   common,
   identity,
+  organizations,
   platform,
 } as const satisfies Record<string, Catalog>;
 

@@ -44,7 +44,13 @@ Every route needs a bearer access token unless it is marked `@Public()` (`apps/a
 Staff routes carry `@Roles('ops')` or `@Roles('admin')`; `admin` satisfies `ops`. The signed-in user
 is also the default `actor` of every event published in the request. Ownership checks (a buyer sees
 only its organization, a seller only its own orders) belong to the module that owns the rows, and
-answer 404, not 403.
+answer 404, not 403. The Organizations module shows the shape: a route under
+`/v1/organizations/{organizationId}` first calls `OrganizationScope.enter(principal, organizationId,
+role?)` (`api/organization-scope.ts`), which runs the `OrganizationAccess` use case (404
+`common.not_found` for a non-member, 403 `common.forbidden` for a member without the role), then
+records the organization in the work context, so events carry it, and adds `orgId` to the request's
+log lines. A write that clients can race carries the `version` the client read; a stale one answers
+409 `common.version_conflict` and the client reads again.
 
 ## Feature switches
 

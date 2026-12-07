@@ -1,0 +1,81 @@
+import { z } from 'zod';
+import { BUYER_TYPES, MEMBER_ROLES, VERIFICATION_STATUSES } from '../domain/organization.js';
+
+const name = z.string().trim().min(1).max(160);
+const taxNumber = z
+  .string()
+  .trim()
+  .min(9)
+  .max(11)
+  .meta({ description: 'Nine digits, with or without dashes. Not for consumers.' });
+
+export const OrganizationIdParam = z.uuid();
+export const AddressIdParam = z.uuid();
+
+export const CreateOrganizationRequest = z.strictObject({
+  name,
+  buyerType: z.enum(BUYER_TYPES),
+  taxNumber: taxNumber.optional(),
+});
+
+export const UpdateOrganizationRequest = z.strictObject({
+  name: name.optional(),
+  taxNumber: taxNumber.nullable().optional().meta({ description: 'Null clears it.' }),
+  version: z
+    .number()
+    .int()
+    .min(1)
+    .meta({ description: 'The version you read; 409 when it changed since.' }),
+});
+
+export const OrganizationResponse = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    buyerType: z.enum(BUYER_TYPES),
+    taxNumber: z.string().nullable(),
+    verificationStatus: z.enum(VERIFICATION_STATUSES),
+    role: z.enum(MEMBER_ROLES).meta({ description: 'Your role in it.' }),
+    version: z.number().int(),
+    createdAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'Organization' });
+
+export const OrganizationListResponse = z.object({ organizations: z.array(OrganizationResponse) });
+
+export const AddressRequest = z.strictObject({
+  label: z.string().trim().min(1).max(60).nullable().optional().meta({
+    description: 'A name for the address, such as the branch.',
+  }),
+  regionCode: z
+    .string()
+    .regex(/^EG-[A-Z]{1,3}$/)
+    .meta({ description: 'A governorate code from GET /v1/regions.' }),
+  city: z.string().trim().min(1).max(80),
+  addressLine: z.string().trim().min(1).max(240),
+  contactName: z.string().trim().min(1).max(120),
+  phone: z.string().trim().min(8).max(20).meta({
+    description: 'The contact phone, such as 01012345678.',
+  }),
+  isDefault: z.boolean().optional().meta({
+    description: 'The first address is the default whatever this says.',
+  }),
+});
+
+export const UpdateAddressRequest = AddressRequest.partial();
+
+export const AddressResponse = z
+  .object({
+    id: z.uuid(),
+    label: z.string().nullable(),
+    regionCode: z.string(),
+    city: z.string(),
+    addressLine: z.string(),
+    contactName: z.string(),
+    phone: z.string().meta({ description: 'E.164.' }),
+    isDefault: z.boolean(),
+    createdAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'Address' });
+
+export const AddressListResponse = z.object({ addresses: z.array(AddressResponse) });
