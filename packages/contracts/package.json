@@ -1,0 +1,19 @@
+{
+  "name": "@vet/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared API contracts: error shapes, and later the Zod request schemas used by the API, web and generated mobile clients.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  }
+}
