@@ -9,7 +9,8 @@
  *   node bin/db.js tag <name>              tag every module's current state
  *   node bin/db.js rollback <module> <n>   roll back the last n changesets of one module
  *   node bin/db.js rollback-to-tag <name>  roll every module back to a tag
- *   node bin/db.js reset                   drop every module schema's objects and migrate again
+ *   node bin/db.js drop                    drop every module schema's objects, tracking tables included
+ *   node bin/db.js reset                   drop, then migrate again
  *   node bin/db.js new <module> <slug>     create a changeset file and list it in the changelog
  *   node bin/db.js release-locks           clear a lock left by a killed runner
  *
@@ -180,6 +181,14 @@ function eachModule(args) {
   }
 }
 
+/** Drops every object in every module schema (the schemas themselves stay), last module first. */
+function dropModules() {
+  for (const module of [...MODULES].reverse()) {
+    console.log(`== drop ${module}`);
+    liquibase(moduleTarget(module), ['drop-all', '--force', `--schemas=${module}`]);
+  }
+}
+
 /**
  * @param {string} module
  * @param {string} slug
@@ -255,11 +264,11 @@ if (isMain)
         liquibase(moduleTarget(module), ['rollback', `--tag=${a}`]);
       }
       break;
+    case 'drop':
+      dropModules();
+      break;
     case 'reset':
-      for (const module of [...MODULES].reverse()) {
-        console.log(`== drop ${module}`);
-        liquibase(moduleTarget(module), ['drop-all', '--force', `--schemas=${module}`]);
-      }
+      dropModules();
       eachModule(['update']);
       break;
     case 'new':
@@ -274,7 +283,7 @@ if (isMain)
       break;
     default:
       console.error(
-        'Usage: db.js <migrate|bootstrap|status|update-sql|tag|rollback|rollback-to-tag|reset|new|release-locks>',
+        'Usage: db.js <migrate|bootstrap|status|update-sql|tag|rollback|rollback-to-tag|drop|reset|new|release-locks>',
       );
       process.exit(2);
   }
