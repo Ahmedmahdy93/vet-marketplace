@@ -24,7 +24,16 @@ const FRAMEWORK_AND_DB = [
 ];
 
 export default tseslint.config(
-  { ignores: ['**/dist/**', '**/.turbo/**', '**/coverage/**', '**/node_modules/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/.turbo/**',
+      '**/coverage/**',
+      '**/node_modules/**',
+      // Generated from the database by apps/api/scripts/database-types.js.
+      'apps/api/src/modules/*/infrastructure/database.types.ts',
+    ],
+  },
   js.configs.recommended,
   {
     files: ['**/*.ts'],
@@ -49,6 +58,11 @@ export default tseslint.config(
           object: 'Number',
           property: 'parseFloat',
           message: 'Use Money from @vet/money for amounts.',
+        },
+        {
+          property: 'setTypeParser',
+          message:
+            'node-postgres returns numeric and bigint as strings, and that stays (see "Money" in the architecture doc).',
         },
       ],
       // `'' + money` or `+amount` would silently make a float; be explicit instead.

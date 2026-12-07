@@ -13,6 +13,11 @@ the same name, and nothing outside the module may touch its tables or its intern
 | `api/`            | NestJS controllers and request schemas under `/v1`.                               | `application/`, `domain/`                                 |
 | `index.ts`        | The public interface: the only file other modules may import.                     | anything in the module                                    |
 
+`infrastructure/database.types.ts` is generated from the module's schema (`pnpm --filter @vet/api db:types`)
+and typed into the `ModuleDatabase` that `DatabaseModule.forModule('<module>')` provides, so a query
+on another module's table does not compile. Use cases run in the shared `UnitOfWork`, which every
+module called inside it joins (see `apps/api/src/shared/database`).
+
 Modules talk to each other in two ways only: by calling another module's public interface, or
 by reacting to its events. The ESLint boundary rule (`tools/eslint/module-boundaries.js`) fails
 the build on anything else, and `domain/` and `application/` may not import NestJS or database

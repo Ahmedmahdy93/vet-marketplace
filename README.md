@@ -14,14 +14,15 @@ design live in three documents: the
 | Path                       | What it is                                                                                                                                                                                                               |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/api`                 | NestJS backend: the `/v1` REST API (`src/main.ts`) and the background worker (`src/worker.ts`). One **modular monolith** with 15 business modules in `src/modules`.                                                      |
+| `apps/db-migrate`          | Liquibase migrations: the bootstrap changelog (roles, schemas, extensions) and one changelog per module, with the runner CI uses to prove every changeset rolls back.                                                    |
+| `packages/money`           | Exact money in Egyptian pounds: `Money`, `Percent` and the formatter on big.js, the only place that library is allowed.                                                                                                  |
 | `packages/contracts`       | Shared API contracts: the error catalog (`<module>.<reason>` codes with statuses and typed params), `DomainError`, and the RFC 9457 problem details shape. Later: the Zod request schemas the web and mobile apps share. |
 | `packages/i18n`            | Languages (Arabic default, English), per-request language resolution, Arabic digit normalisation, and the ICU message files for error and UI text in both languages.                                                     |
 | `tools/eslint`             | Our own ESLint rule that keeps modules apart (see below).                                                                                                                                                                |
 | `docker-compose.yml`       | PostgreSQL 18 and Redis for local development.                                                                                                                                                                           |
 | `.github/workflows/ci.yml` | The checks every pull request must pass.                                                                                                                                                                                 |
 
-Coming in later milestones: Liquibase migrations in `apps/db-migrate`, and the Next.js web app
-in `apps/web` (Phase 3).
+Coming in later milestones: the Next.js web app in `apps/web` (Phase 3).
 
 ## Getting started
 
@@ -41,12 +42,15 @@ curl http://localhost:3000/v1/health   # {"status":"ok"}
 
 ## Everyday commands
 
-| Command                                      | What it does                                                                    |
-| -------------------------------------------- | ------------------------------------------------------------------------------- |
-| `pnpm check`                                 | Everything CI runs: lint, type check, tests and build, across all workspaces.   |
-| `pnpm lint` / `pnpm typecheck` / `pnpm test` | One kind of check. Turborepo caches results, so unchanged packages are skipped. |
-| `pnpm format`                                | Rewrites files with Prettier. CI fails on unformatted files.                    |
-| `pnpm db:up` / `pnpm db:down`                | Start or stop the local database and Redis.                                     |
+| Command                                      | What it does                                                                                 |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `pnpm check`                                 | Everything CI runs: lint, type check, tests and build, across all workspaces.                |
+| `pnpm lint` / `pnpm typecheck` / `pnpm test` | One kind of check. Turborepo caches results, so unchanged packages are skipped.              |
+| `pnpm format`                                | Rewrites files with Prettier. CI fails on unformatted files.                                 |
+| `pnpm db:up` / `pnpm db:down`                | Start or stop the local database and Redis.                                                  |
+| `pnpm db:migrate`                            | Apply the Liquibase changelogs to the local database (see `apps/db-migrate/README.md`).      |
+| `pnpm --filter @vet/api db:types`            | Regenerate each module's table types from the migrated database. CI fails if they are stale. |
+| `pnpm --filter @vet/api test:db`             | The query layer tests, on a throwaway copy of your migrated local database.                  |
 
 ## How the code is kept clean
 
@@ -62,6 +66,17 @@ of modules are in [`apps/api/src/modules/README.md`](apps/api/src/modules/README
 - `domain/` or `application/` imports NestJS, Kysely, `pg`, Redis or BullMQ;
 - anything calls `parseFloat`, uses implicit coercion such as `+text`, or imports big.js outside
   `packages/money` (money will never be a JavaScript float).
+
+**Modules query only their own schema.** A module's `infrastructure/` code gets a
+`ModuleDatabase<DB>` from `DatabaseModule.forModule('orders')`: a Kysely query builder fixed to
+the module's schema and typed with `infrastructure/database.types.ts`, which
+`pnpm --filter @vet/api db:types` generates from the migrated database (CI fails when the file is
+stale). A query on another module's table does not compile, column names are camelCase in code
+and snake_case in SQL, and `numeric` columns arrive as `DecimalString`, never as a number. A use
+case runs inside `UnitOfWork.run()`: one transaction that commits on return, rolls back on throw,
+and is joined by every module called inside it. A serialization failure, deadlock or lock timeout
+reruns the work up to three times; a statement timeout, or a database that is down, answers 503
+`common.service_unavailable` with `Retry-After`.
 
 **Errors and languages are one contract.** Business code throws `new DomainError('offers.insufficient_stock', { available: 12 })`;
 the API answers every error as RFC 9457 problem details (`application/problem+json`) with a

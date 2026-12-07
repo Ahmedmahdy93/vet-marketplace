@@ -33,7 +33,7 @@ jobs:
       - run: pnpm build
 
   database:
-    name: Migrations apply and roll back on PostgreSQL 18
+    name: Migrations, table types and query layer on PostgreSQL 18
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -61,9 +61,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0 # the proof compares against main, and the merged-files check diffs it
+      - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+          cache: pnpm
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -91,6 +93,21 @@ jobs:
           # pg_dump must match the server's major version; use the one inside the service container.
           PG_DUMP: docker exec -e PGPASSWORD=vet ${{ job.services.postgres.id }} pg_dump -U vet -d vet
         run: bash apps/db-migrate/bin/ci-proof.sh
+      - name: Money columns are exact (no float, no bare numeric)
+        run: |
+          rows="$(docker exec -i -e PGPASSWORD=vet ${{ job.services.postgres.id }} psql -U vet -d vet -At -v ON_ERROR_STOP=1 -f - < apps/db-migrate/lint/column-types.sql)"
+          if [ -n "$rows" ]; then
+            echo "These columns store money as a float or a bare numeric. Use shared.money_amount or shared.percent, or list an exception in apps/db-migrate/lint/column-types.sql:" >&2
+            echo "$rows" >&2
+            exit 1
+          fi
+      - run: pnpm install --frozen-lockfile
+      - name: Build the packages the API imports
+        run: pnpm exec turbo run build --filter=@vet/api^...
+      - name: Committed table types match the migrated database
+        run: pnpm --filter @vet/api db:types:check
+      - name: Query layer tests on the migrated database
+        run: pnpm --filter @vet/api test:db
       - name: SQL that this branch would run
         if: always()
         run: |
