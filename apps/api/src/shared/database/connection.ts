@@ -1,6 +1,7 @@
-import { CamelCasePlugin, Kysely, PostgresDialect } from 'kysely';
+import { CamelCasePlugin, Kysely } from 'kysely';
 import pg from 'pg';
 import type { DatabaseConfig } from './config.js';
+import { SafePostgresDialect } from './query-error.js';
 
 /** Injection token of the one Kysely instance. Modules never use it directly: they get a ModuleDatabase. */
 export const DATABASE = Symbol('Database');
@@ -35,7 +36,8 @@ export function createDatabase(config: DatabaseConfig): Database {
     ].join(' '),
   });
   return new Kysely<unknown>({
-    dialect: new PostgresDialect({ pool }),
+    // Query errors reach the log as DatabaseQueryError: SQLSTATE, constraint and table, no values.
+    dialect: new SafePostgresDialect({ pool }, config.keepDriverErrors),
     // Tables and columns are snake_case in SQL and camelCase in code: `outbox_events.aggregate_id`
     // is `outboxEvents.aggregateId`. JSON values come back as stored.
     plugins: [new CamelCasePlugin({ maintainNestedObjectKeys: true })],

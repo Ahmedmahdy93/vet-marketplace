@@ -86,6 +86,15 @@ code, and one `errors[]` entry per invalid field. The language comes from `?lang
 validate like ASCII ones. Messages live in `packages/i18n/src/messages/{ar,en}.json`; a test
 fails if a code has no message in either language.
 
+**Every log line is JSON with the request id.** NestJS's `Logger` writes through pino
+(`apps/api/src/shared/logging`). While a request is handled, every line carries `requestId`,
+the same value as the response's `X-Request-Id` and a problem response's `requestId`, so a
+support code finds everything that happened. Keys such as `password`, `otp`, `token`, `phone`,
+`email` and `address` are redacted at any depth, request and response bodies and query strings
+are never logged, and a failed query reaches the log as a `DatabaseQueryError` with only its
+SQLSTATE, table and constraint. In a terminal the lines are coloured; set `LOG_LEVEL` and
+`LOG_PRETTY` in `.env` to change that.
+
 **TypeScript is strict**, with the extra checks in `tsconfig.base.json` (for example
 `noUncheckedIndexedAccess`, so reading `list[0]` forces you to handle "nothing there", much
 like a Swift optional).
