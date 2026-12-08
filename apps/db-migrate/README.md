@@ -90,3 +90,9 @@ The `database` job starts PostgreSQL 18, migrates from empty with main's changel
 dumps the schema, applies the branch's changelogs, rolls back to the tag, dumps again, and
 fails if the two dumps differ. Then it migrates once more. That is how every rollback is known
 to work before it is merged.
+
+On the migrated database it then checks three more things: no column stores money as a float or
+a bare `numeric` (`lint/column-types.sql`; amounts use `shared.money_amount`, rates
+`shared.percent`), the committed Kysely table types in `apps/api` match the schema
+(`pnpm --filter @vet/api db:types` regenerates them), and the query layer tests pass
+(`pnpm --filter @vet/api test:db`).
