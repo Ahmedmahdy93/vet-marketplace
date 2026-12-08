@@ -7,10 +7,13 @@ import { ModuleOutbox } from '../../shared/events/module-outbox.js';
 import { STORAGE_CONFIG, type StorageConfig } from '../../shared/storage/config.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../shared/storage/object-storage.js';
 import { Languages, PlatformModule, TaxRates } from '../platform/index.js';
+import { AdminCsvController } from './api/admin-csv.controller.js';
 import { AdminProductsController } from './api/admin-products.controller.js';
 import { AdminTermsController } from './api/admin-terms.controller.js';
 import { CatalogController } from './api/catalog.controller.js';
 import { ProductViews } from './api/product-views.js';
+import { CatalogExport } from './application/export.js';
+import { CatalogImport } from './application/import.js';
 import { LaunchTerms } from './application/launch-terms.js';
 import {
   EVENT_PUBLISHER,
@@ -19,6 +22,8 @@ import {
   IMAGE_URLS,
   type ImageStorage,
   type ImageUrls,
+  IMPORT_FILES,
+  type ImportFiles,
   LANGUAGE_DIRECTORY,
   type LanguageDirectory,
   PRODUCTS_REPOSITORY,
@@ -44,7 +49,12 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
  */
 @Module({
   imports: [DatabaseModule.forModule('catalog'), EventsModule.forModule('catalog'), PlatformModule],
-  controllers: [AdminTermsController, AdminProductsController, CatalogController],
+  controllers: [
+    AdminTermsController,
+    AdminProductsController,
+    AdminCsvController,
+    CatalogController,
+  ],
   providers: [
     {
       provide: PRODUCTS_REPOSITORY,
@@ -71,6 +81,7 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
         new ProductImageUrls(config, storage),
       inject: [STORAGE_CONFIG, OBJECT_STORAGE],
     },
+    { provide: IMPORT_FILES, useExisting: OBJECT_STORAGE },
     {
       provide: CatalogTerms,
       useFactory: (
@@ -107,6 +118,45 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
         UNIT_OF_WORK,
         EVENT_PUBLISHER,
       ],
+    },
+    {
+      provide: CatalogImport,
+      useFactory: (
+        products: CatalogProducts,
+        terms: CatalogTerms,
+        productsRepository: ProductsRepository,
+        termsRepository: TermsRepository,
+        languages: LanguageDirectory,
+        files: ImportFiles,
+        uow: UnitOfWork,
+      ) =>
+        new CatalogImport(
+          products,
+          terms,
+          productsRepository,
+          termsRepository,
+          languages,
+          files,
+          uow,
+        ),
+      inject: [
+        CatalogProducts,
+        CatalogTerms,
+        PRODUCTS_REPOSITORY,
+        TERMS_REPOSITORY,
+        LANGUAGE_DIRECTORY,
+        IMPORT_FILES,
+        UNIT_OF_WORK,
+      ],
+    },
+    {
+      provide: CatalogExport,
+      useFactory: (
+        products: ProductsRepository,
+        terms: TermsRepository,
+        languages: LanguageDirectory,
+      ) => new CatalogExport(products, terms, languages),
+      inject: [PRODUCTS_REPOSITORY, TERMS_REPOSITORY, LANGUAGE_DIRECTORY],
     },
     {
       provide: ProductViews,

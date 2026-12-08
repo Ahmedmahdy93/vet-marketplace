@@ -42,4 +42,20 @@ export const catalog = {
   already_published: def(409),
   /** The product is not published. */
   not_published: def(409),
+  /** A cell names a term by a name or slug that several terms share; `field` names the cell. */
+  ambiguous_reference: def<{ field: string; value: string }>(422),
+  /** The CSV file has cells the import cannot take; `errors` lists them by row and column. Nothing was changed. */
+  import_invalid: def<{ count: number }>(422),
+  /** No object with the given key was uploaded. */
+  import_upload_missing: def(422),
+  /** The file is not UTF-8 text in CSV form. */
+  import_unreadable: def(422),
+  /** The file has no header line. */
+  import_empty: def(422),
+  /** The header names a column this kind of file does not have. */
+  import_unknown_column: def<{ column: string }>(422),
+  /** The header names a column twice. */
+  import_duplicate_column: def<{ column: string }>(422),
+  /** The file has more rows than one import takes. */
+  import_too_large: def<{ max: number }>(422),
 } as const;

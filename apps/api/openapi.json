@@ -118,9 +118,10 @@
                       "verification_document",
                       "payment_proof",
                       "claim_photo",
-                      "product_image"
+                      "product_image",
+                      "catalog_import"
                     ],
-                    "description": "What the file is for. Documents (verification_document, payment_proof) take PDF, JPEG, PNG and WebP up to 10 MB; claim_photo takes images up to 10 MB; product_image images up to 5 MB."
+                    "description": "What the file is for. Documents (verification_document, payment_proof) take PDF, JPEG, PNG and WebP up to 10 MB; claim_photo takes images up to 10 MB; product_image images up to 5 MB; catalog_import a CSV file (text/csv, application/vnd.ms-excel or text/plain) up to 20 MB."
                   },
                   "contentType": {
                     "type": "string",
@@ -8111,6 +8112,547 @@
         "tags": ["AdminProducts"]
       }
     },
+    "/v1/admin/catalog/imports/products": {
+      "post": {
+        "description": "The file is a CSV the browser uploaded with POST /v1/uploads (kind catalog_import): UTF-8, a header line, one row per entry, the columns an export writes. A row matches an entry by id, else by barcode or code, else by a slug or an exact name it gives, and is created when nothing matches; a cell left empty keeps what the entry has. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 catalog.import_invalid lists each error in errors, with a pointer such as /rows/7/name_en (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes. A products file names its category, brand, manufacturer and ingredients by id, slug or exact name, species and pack units by code or name; lists separate items with a semicolon, ingredients as \"name: strength\". A status column of published publishes the row once it is complete, draft takes it off the storefront.",
+        "operationId": "adminCsv.importProducts",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uploadKey": {
+                    "type": "string",
+                    "pattern": "^catalog-imports\\/[0-9]{4}\\/[0-9]{2}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(csv)$",
+                    "description": "The key POST /v1/uploads gave for a catalog_import, once the file is uploaded."
+                  },
+                  "mode": {
+                    "default": "apply",
+                    "description": "validate runs every row and changes nothing; apply writes them all, or nothing when any row fails.",
+                    "type": "string",
+                    "enum": ["apply", "validate"]
+                  }
+                },
+                "required": ["uploadKey"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the import did, or would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImportResult"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Import products from a CSV file",
+        "tags": ["AdminCsv"]
+      }
+    },
+    "/v1/admin/catalog/imports/terms/{kind}": {
+      "post": {
+        "description": "The file is a CSV the browser uploaded with POST /v1/uploads (kind catalog_import): UTF-8, a header line, one row per entry, the columns an export writes. A row matches an entry by id, else by barcode or code, else by a slug or an exact name it gives, and is created when nothing matches; a cell left empty keeps what the entry has. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 catalog.import_invalid lists each error in errors, with a pointer such as /rows/7/name_en (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes. A terms file has id, then code for species and pack units, parent (a category by id, slug or name) and position for categories, then name_<lang>, description_<lang> (categories) and slug_<lang> (categories and brands).",
+        "operationId": "adminCsv.importTerms",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "description": "The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "categories",
+                "brands",
+                "manufacturers",
+                "species",
+                "active-ingredients",
+                "pack-units"
+              ],
+              "description": "The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code."
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uploadKey": {
+                    "type": "string",
+                    "pattern": "^catalog-imports\\/[0-9]{4}\\/[0-9]{2}\\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(csv)$",
+                    "description": "The key POST /v1/uploads gave for a catalog_import, once the file is uploaded."
+                  },
+                  "mode": {
+                    "default": "apply",
+                    "description": "validate runs every row and changes nothing; apply writes them all, or nothing when any row fails.",
+                    "type": "string",
+                    "enum": ["apply", "validate"]
+                  }
+                },
+                "required": ["uploadKey"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What the import did, or would do.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogImportResult"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Import terms of a kind from a CSV file",
+        "tags": ["AdminCsv"]
+      }
+    },
+    "/v1/admin/catalog/exports/products": {
+      "get": {
+        "description": "Every live product the filters match, in the columns the import takes, with a UTF-8 byte order mark so Excel reads Arabic. References are written as a person would type them: a slug or name in the response language, a code for species and pack units. Filter by missingLanguage for the file a translator fills in; template gives the header line alone.",
+        "operationId": "adminCsv.exportProducts",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["draft", "published"]
+            }
+          },
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "manufacturerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "speciesCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]{0,30}$"
+            }
+          },
+          {
+            "name": "missingLanguage",
+            "required": false,
+            "in": "query",
+            "description": "Only products with no text in this language: the file for a translator.",
+            "schema": {
+              "description": "Only products with no text in this language: the file for a translator.",
+              "type": "string",
+              "pattern": "^[a-z]{2}$"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "languages",
+            "required": false,
+            "in": "query",
+            "description": "The languages to write columns for, comma separated, such as ar,en; every active language when left out.",
+            "schema": {
+              "description": "The languages to write columns for, comma separated, such as ar,en; every active language when left out.",
+              "type": "string",
+              "pattern": "^[a-z]{2}(,[a-z]{2})*$"
+            }
+          },
+          {
+            "name": "template",
+            "required": false,
+            "in": "query",
+            "description": "The header line only: an empty file to fill in.",
+            "schema": {
+              "description": "The header line only: an empty file to fill in.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Export products as a CSV file",
+        "tags": ["AdminCsv"]
+      }
+    },
+    "/v1/admin/catalog/exports/terms/{kind}": {
+      "get": {
+        "description": "Every live term of the kind, in the columns the import takes, with a UTF-8 byte order mark. A category names its parent by slug in the response language.",
+        "operationId": "adminCsv.exportTerms",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": true,
+            "in": "path",
+            "description": "The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "categories",
+                "brands",
+                "manufacturers",
+                "species",
+                "active-ingredients",
+                "pack-units"
+              ],
+              "description": "The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code."
+            }
+          },
+          {
+            "name": "languages",
+            "required": false,
+            "in": "query",
+            "description": "The languages to write columns for, comma separated, such as ar,en; every active language when left out.",
+            "schema": {
+              "description": "The languages to write columns for, comma separated, such as ar,en; every active language when left out.",
+              "type": "string",
+              "pattern": "^[a-z]{2}(,[a-z]{2})*$"
+            }
+          },
+          {
+            "name": "template",
+            "required": false,
+            "in": "query",
+            "description": "The header line only: an empty file to fill in.",
+            "schema": {
+              "description": "The header line only: an empty file to fill in.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Export the terms of a kind as a CSV file",
+        "tags": ["AdminCsv"]
+      }
+    },
     "/v1/catalog/categories": {
       "get": {
         "description": "Top-level categories with their sub-categories, by position, in the response language. A category without text in that language falls back to the default language and says so in `language`.",
@@ -8801,6 +9343,50 @@
         },
         "required": ["id", "name", "language", "slug"],
         "additionalProperties": false
+      },
+      "CatalogImportResult": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["apply", "validate"]
+          },
+          "rows": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Rows in the file, blank ones left out."
+          },
+          "created": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "unchanged": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Rows that matched an entry and changed nothing."
+          },
+          "published": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "unpublished": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["mode", "rows", "created", "updated", "unchanged", "published", "unpublished"],
+        "additionalProperties": false,
+        "description": "What the import did, or with mode validate, what it would do."
       },
       "CatalogProduct": {
         "type": "object",

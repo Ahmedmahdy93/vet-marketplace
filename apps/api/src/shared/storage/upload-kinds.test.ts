@@ -25,14 +25,25 @@ describe('upload kinds', () => {
     expect(uploadKeyPattern('claim_photo').test(`claim-photos/2026/12/${id}.pdf`)).toBe(false);
   });
 
-  it('caps every kind and takes images everywhere', () => {
+  it('caps every kind, takes images for documents and photos, and CSV only for catalog imports', () => {
     for (const kind of UPLOAD_KIND_NAMES) {
       const rules = UPLOAD_KINDS[kind];
       expect(rules.maxBytes).toBeGreaterThan(0);
-      expect(rules.maxBytes).toBeLessThanOrEqual(10 * 1024 * 1024);
-      expect(rules.contentTypes).toContain('image/jpeg');
+      expect(rules.maxBytes).toBeLessThanOrEqual(20 * 1024 * 1024);
       expect(rules.prefix).toMatch(/^[a-z-]+$/);
+      if (kind === 'catalog_import') {
+        expect(rules.contentTypes).toContain('text/csv');
+        expect(rules.contentTypes).not.toContain('image/jpeg');
+      } else {
+        expect(rules.contentTypes).toContain('image/jpeg');
+        expect(rules.contentTypes).not.toContain('text/csv');
+      }
     }
     expect(UPLOAD_KINDS.product_image.contentTypes).not.toContain('application/pdf');
+    expect(uploadKey('catalog_import', 'application/vnd.ms-excel', id, now)).toBe(
+      `catalog-imports/2026/12/${id}.csv`,
+    );
+    expect(uploadKeyPattern('catalog_import').source).toContain('(csv)$');
+    expect(uploadKeyPattern('catalog_import').test(`catalog-imports/2026/12/${id}.csv`)).toBe(true);
   });
 });

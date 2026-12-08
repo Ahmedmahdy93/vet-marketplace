@@ -118,6 +118,26 @@ slug still answers, with the current one in `slug`, so the web page can redirect
 current address per language for hreflang alternates. A `DomainError` may carry `errors` items
 (pointer, code, params); the problem-details filter adds their `detail` in the request's language.
 
+CSV import and export (`catalog/application/import.ts`, `export.ts`, formats in
+`catalog/domain/*-csv.ts`, the RFC 4180 reader and writer in `packages/csv`) are how staff load a
+supplier's list and how translators work: `GET /v1/admin/catalog/exports/products|terms/{kind}`
+answers a UTF-8 CSV (byte order mark for Excel, one `name_<lang>`, `description_<lang>`,
+`slug_<lang>` column per active language, `?languages=ar,en` to pick them, `?template=true` for the
+header alone, the product filters of the admin list) and `POST /v1/admin/catalog/imports/products|terms/{kind}`
+reads a file the browser uploaded as a `catalog_import` back from the bucket (`ObjectStorage.read`,
+20 MiB cap) and runs every row through the same use cases as the admin screens, so the rules,
+events and audit entries are the same. The whole file is one transaction with a savepoint per row
+(`UnitOfWork.run(work, { propagation: 'nested' })`), so a failing row leaves the others intact and
+every error is collected: 422 `catalog.import_invalid` lists them as `errors` with pointers
+`/rows/<n>/<column>` in spreadsheet numbering (the header is row 1), and nothing is written.
+`mode: validate` runs the same path and rolls back on purpose, so a dry run checks database
+constraints too. An empty cell leaves a field unchanged; a missing column is never touched. A
+product row matches by `id`, then barcode, then a given slug, else it is created; a term row by
+`id`, `code`, a slug in any language or the exact name in the same language. References (category,
+brand, manufacturer, pack unit, species, ingredients) accept an id, a code, a current slug in any
+language or an exact name; several matches answer `catalog.ambiguous_reference`, so the id or slug
+is the safe choice. `status` of `published` publishes (gaps come back by column), `draft` unpublishes.
+
 Tax categories (`standard`, `exempt`, `reduced`, in `platform/domain/tax-rate.ts`) are what Catalog
 gives each product; `platform.tax_rates` holds the dated VAT percent of each, with periods that
 never overlap. Admins add a rate from a date with `POST /v1/admin/tax-rates`, which ends the
@@ -135,7 +155,9 @@ straight to the bucket, then sends the key to the route of the module that owns 
 example `DOCUMENT_STORAGE`) bound to `OBJECT_STORAGE` from `shared/storage`, checks with `head()`
 that the object exists (422 `organizations.document_upload_missing` otherwise), accepts only keys
 under its own prefix (`uploadKeyPattern(kind)` in its request schema), stores the key and never a
-URL, and serves private files through `signedDownloadUrl()` (5 minutes). Removing a document
+URL, and serves private files through `signedDownloadUrl()` (5 minutes). A module that must
+process a file's content, such as Catalog's CSV import, reads it back with `read(key, maxBytes)`
+rather than accepting it in a request body. Removing a document
 deletes the object first, then the row, so a failure leaves a row the client can retry rather than
 an orphaned row. The bucket comes from `S3_BUCKET_UPLOADS` and `AWS_REGION`; unset, every upload
 answers 503 `uploads.storage_unavailable`.
