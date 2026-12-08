@@ -16,8 +16,14 @@
     "check": "turbo run lint typecheck test build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "db:up": "docker compose up -d postgres redis",
-    "db:down": "docker compose down"
+    "db:up": "docker compose up -d --wait postgres redis s3",
+    "db:down": "docker compose down",
+    "db:migrate": "pnpm --filter @vet/db-migrate db migrate",
+    "db:status": "pnpm --filter @vet/db-migrate db status",
+    "db:rollback": "pnpm --filter @vet/db-migrate db rollback",
+    "db:reset": "pnpm --filter @vet/db-migrate db reset",
+    "db:new": "pnpm --filter @vet/db-migrate db new",
+    "db:lint": "pnpm --filter @vet/db-migrate exec node bin/lint.js"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

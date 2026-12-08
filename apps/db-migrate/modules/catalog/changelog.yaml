@@ -1,0 +1,6 @@
+# catalog module. Run as migrator; tracking tables live in the `catalog` schema so a split-out service keeps its history.
+# List files in apply order. Add one with: pnpm db:new catalog <slug>
+databaseChangeLog:
+  - include:
+      file: changes/202612071710_outbox.sql
+      relativeToChangelogFile: true

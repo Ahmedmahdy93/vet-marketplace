@@ -20,8 +20,8 @@ design live in three documents: the
 | `docker-compose.yml`       | PostgreSQL 18 and Redis for local development.                                                                                                                                                                           |
 | `.github/workflows/ci.yml` | The checks every pull request must pass.                                                                                                                                                                                 |
 
-Coming in later milestones: `packages/money` (exact decimal money, plan week 3), Liquibase
-migrations in `apps/db-migrate`, and the Next.js web app in `apps/web` (Phase 3).
+Coming in later milestones: Liquibase migrations in `apps/db-migrate`, and the Next.js web app
+in `apps/web` (Phase 3).
 
 ## Getting started
 
@@ -31,7 +31,9 @@ Corepack, which ships with Node and installs the right pnpm version for you.
 ```bash
 corepack enable          # once per machine
 pnpm install             # install every workspace
-pnpm db:up               # start PostgreSQL 18 and Redis in Docker
+cp .env.example .env     # local database passwords and ports
+pnpm db:up               # start PostgreSQL 18, Redis and the S3 stand-in in Docker
+DB_RUNNER=docker pnpm db:migrate   # create roles, schemas and tables (or install Liquibase and drop DB_RUNNER)
 pnpm build               # compile everything
 pnpm --filter @vet/api start
 curl http://localhost:3000/v1/health   # {"status":"ok"}
@@ -58,7 +60,8 @@ of modules are in [`apps/api/src/modules/README.md`](apps/api/src/modules/README
 - code imports another module's internals instead of its `index.ts`;
 - a layer points outwards (for example `domain/` importing `infrastructure/`);
 - `domain/` or `application/` imports NestJS, Kysely, `pg`, Redis or BullMQ;
-- anything calls `parseFloat` (money will never be a JavaScript float).
+- anything calls `parseFloat`, uses implicit coercion such as `+text`, or imports big.js outside
+  `packages/money` (money will never be a JavaScript float).
 
 **Errors and languages are one contract.** Business code throws `new DomainError('offers.insufficient_stock', { available: 12 })`;
 the API answers every error as RFC 9457 problem details (`application/problem+json`) with a

@@ -265,6 +265,8 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
 
+  apps/db-migrate: {}
+
   packages/contracts:
     dependencies:
       zod:
@@ -279,6 +281,16 @@ importers:
       intl-messageformat:
         specifier: ^12.2.1
         version: 12.2.1
+
+  packages/money:
+    dependencies:
+      big.js:
+        specifier: ^7.0.1
+        version: 7.0.1
+    devDependencies:
+      '@types/big.js':
+        specifier: ^7.0.0
+        version: 7.0.0
 
   tools/eslint: {}
 
@@ -600,6 +612,9 @@ packages:
     cpu: [arm64]
     os: [win32]
 
+  '@types/big.js@7.0.0':
+    resolution: {integrity: sha512-WfAGp7IbJvyB8EmWK4tJD24rJRAL6uVbw3LV/hJntFNam+os9KWKj0PzXo8rRRpjupYK8U0M8FoBB8dBhWF2dg==}
+
   '@types/body-parser@2.2.0':
     resolution: {integrity: sha512-2xqOfKcCjEVvPzOqRa3Db4+CzY45+urO0ib+EvtV5G8z2SRhjVsEI8C6fXZjd0gLEszk27Z3UTpSgTI5Nh5QTg==}
 
@@ -767,6 +782,9 @@ packages:
   balanced-match@4.0.4:
     resolution: {integrity: sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA==}
     engines: {node: 18 || 20 || >=22}
+
+  big.js@7.0.1:
+    resolution: {integrity: sha512-iFgV784tD8kq4ccF1xtNMZnXeZzVuXWWM+ERFzKQjv+A5G9HC8CY3DuV45vgzFFcW+u2tIvmF95+AzWgs6BjCg==}
 
   body-parser@2.4.0:
     resolution: {integrity: sha512-Ifk1KcLrxaGt1occQagQNFNNOqRt1LFuehEnHHzB8Z6cRgIxRU1TBaiIsUiCdA+gy5PL7Y1IX31DNKkRmxtXjQ==}
@@ -1887,6 +1905,8 @@ snapshots:
   '@turbo/windows-arm64@2.11.14':
     optional: true
 
+  '@types/big.js@7.0.0': {}
+
   '@types/body-parser@2.2.0':
     dependencies:
       '@types/connect': 3.4.38
@@ -2090,6 +2110,8 @@ snapshots:
   asynckit@0.4.0: {}
 
   balanced-match@4.0.4: {}
+
+  big.js@7.0.1: {}
 
   body-parser@2.4.0:
     dependencies:
