@@ -13,6 +13,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
  */
 export default defineConfig({
   test: {
+    env: { LOG_LEVEL: 'silent' },
     include: ['test/**/*.db.test.ts'],
     fileParallelism: false,
     testTimeout: 20_000,

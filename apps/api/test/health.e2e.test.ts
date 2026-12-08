@@ -11,7 +11,7 @@ describe('API skeleton', () => {
   const server = (): App => app.getHttpServer() as App;
 
   beforeAll(async () => {
-    app = await createApp({ logger: false });
+    app = await createApp();
     await app.init();
   });
 

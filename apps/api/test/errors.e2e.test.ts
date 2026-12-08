@@ -115,14 +115,17 @@ describe('errors and languages', () => {
   });
 
   describe('request id', () => {
-    it('keeps a well-formed client request id', async () => {
-      const res = await request(server()).get('/v1/health').set('X-Request-Id', 'ios-42.abc_7');
-      expect(res.headers['x-request-id']).toBe('ios-42.abc_7');
+    it('keeps a client request id that is a UUID', async () => {
+      const id = '4f2a1c3e-8b7d-4e6f-9a0b-1c2d3e4f5a6b';
+      const res = await request(server()).get('/v1/health').set('X-Request-Id', id);
+      expect(res.headers['x-request-id']).toBe(id);
     });
 
-    it('replaces a bad one', async () => {
-      const res = await request(server()).get('/v1/health').set('X-Request-Id', 'not ok <script>');
-      expect(res.headers['x-request-id']).toMatch(UUID_V7_PATTERN);
+    it('replaces anything else with a fresh UUIDv7', async () => {
+      for (const bad of ['ios-42.abc_7', 'not ok <script>', '']) {
+        const res = await request(server()).get('/v1/health').set('X-Request-Id', bad);
+        expect(res.headers['x-request-id']).toMatch(UUID_V7_PATTERN);
+      }
     });
   });
 

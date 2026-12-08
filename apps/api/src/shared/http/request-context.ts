@@ -4,8 +4,9 @@ import { uuidv7 } from '../ids/uuidv7.js';
 
 export const REQUEST_ID_HEADER = 'X-Request-Id';
 
-/** A client may send its own request id, within reason; anything else gets a fresh one. */
-const CLIENT_REQUEST_ID = /^[A-Za-z0-9._-]{1,64}$/;
+/** A client may send its own request id if it is a UUID; anything else gets a fresh UUIDv7. */
+const CLIENT_REQUEST_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export interface RequestContext {
   /** Matches the X-Request-Id header and `requestId` in problem details: the support code. */

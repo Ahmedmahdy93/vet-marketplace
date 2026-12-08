@@ -3,7 +3,11 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { sql } from 'kysely';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DatabaseModule, type ModuleDatabase } from '../../src/shared/database/index.js';
+import {
+  DatabaseModule,
+  DatabaseQueryError,
+  type ModuleDatabase,
+} from '../../src/shared/database/index.js';
 import {
   createTestDatabase,
   OrdersProbe,
@@ -119,6 +123,26 @@ describe('database module', () => {
       from orders.outbox_events
     `.execute(orders.query);
     expect(rows[0]).toEqual({ amount: '150.75000', big: '9007199254740993', count: '1' });
+  });
+
+  it('reports a failed query without SQL text or values', async () => {
+    const failed = orders.query
+      .insertInto('outboxEvents')
+      .values({
+        eventType: 'x',
+        aggregateType: 'order',
+        aggregateId: 'not-a-uuid',
+        sequenceNumber: '1',
+        payload: {},
+      })
+      .execute();
+    await expect(failed).rejects.toBeInstanceOf(DatabaseQueryError);
+    const error = (await failed.catch((e: unknown) => e)) as DatabaseQueryError;
+    expect(error.sqlState).toBe('22P02');
+    expect(error.message).toBe('PostgreSQL 22P02');
+    expect(error.message).not.toContain('not-a-uuid');
+    // Outside production the driver's own error is attached for debugging.
+    expect((error.cause as Error).message).toContain('not-a-uuid');
   });
 
   it('does not compile a query on a table the module does not own', () => {

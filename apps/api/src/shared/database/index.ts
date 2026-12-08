@@ -8,6 +8,7 @@ export {
 } from './database-errors.js';
 export { DatabaseModule, type DatabaseModuleOptions } from './database.module.js';
 export { type DatabaseTransactionHost, ModuleDatabase } from './module-database.js';
+export { DatabaseQueryError } from './query-error.js';
 export {
   DEFAULT_RETRY_POLICY,
   RETRY_POLICY,

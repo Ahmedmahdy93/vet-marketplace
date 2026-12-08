@@ -1,5 +1,6 @@
-import { type INestApplication, type LogLevel, VersioningType } from '@nestjs/common';
+import { type INestApplication, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { requestContext } from './shared/http/request-context.js';
 
@@ -8,6 +9,9 @@ import { requestContext } from './shared/http/request-context.js';
  * both see the same app.
  */
 export function configureApp(app: INestApplication): INestApplication {
+  // Every log line, NestJS's own included, goes through pino with the request id.
+  app.useLogger(app.get(Logger));
+  app.flushLogs();
   // Runs before anything else: request id, language and the response headers that go with them.
   app.use(requestContext);
   // Every route lives under /v1 (for example /v1/health), so the web and the
@@ -17,11 +21,8 @@ export function configureApp(app: INestApplication): INestApplication {
   return app;
 }
 
-export async function createApp(
-  options: { logger?: false | LogLevel[] } = {},
-): Promise<INestApplication> {
-  const app = await NestFactory.create(AppModule, {
-    logger: options.logger ?? ['log', 'warn', 'error'],
-  });
+export async function createApp(): Promise<INestApplication> {
+  // Logs written before useLogger runs are kept and flushed through pino.
+  const app = await NestFactory.create(AppModule, { bufferLogs: true });
   return configureApp(app);
 }
