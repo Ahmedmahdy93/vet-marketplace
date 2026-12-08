@@ -16,7 +16,7 @@ import {
   type StackProps,
 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
-import type { EnvironmentConfig } from './config.js';
+import type { EnvironmentConfig, ServiceSize } from './config.js';
 import type { DataStack } from './data-stack.js';
 import { runtimePlatform } from './db-migrate-stack.js';
 import type { NetworkStack } from './network-stack.js';
@@ -28,117 +28,30 @@ export interface AppStackProps extends StackProps {
   readonly data: DataStack;
 }
 
-const API_PORT = 3000;
+/** The API and the web app both listen here; the app security group lets the load balancer in. */
+const CONTAINER_PORT = 3000;
 
 /**
- * The running services: the API behind the load balancer and the worker, both from the same
- * image, with the ECS circuit breaker rolling a bad deploy back. Everything a process needs
- * arrives as environment variables; secrets are injected by ECS from Secrets Manager.
+ * The running services: the API and the web app behind one load balancer, and the worker from the
+ * API's image, every service with the ECS circuit breaker rolling a bad deploy back. The load
+ * balancer sends the API's host name (or `/v1/*` while the environment has no domain) to the API
+ * and everything else to the web app. Everything a process needs arrives as environment variables;
+ * secrets are injected by ECS from Secrets Manager, and the web app has none.
  */
 export class AppStack extends Stack {
   readonly apiService: ecs.FargateService;
   readonly workerService: ecs.FargateService;
+  readonly webService: ecs.FargateService;
   readonly apiUrl: string;
+  readonly webUrl: string;
 
   constructor(scope: Construct, id: string, props: AppStackProps) {
     super(scope, id, props);
     const { config, network, data } = props;
 
-    const image = ecs.ContainerImage.fromEcrRepository(
-      ecr.Repository.fromRepositoryName(this, 'Repository', 'vet/api'),
-      config.imageTag,
-    );
-    const environment: Record<string, string> = {
-      NODE_ENV: 'production',
-      APP_ENV: config.name,
-      APP_VERSION: config.imageTag,
-      LOG_LEVEL: 'info',
-      DB_HOST: data.database.instanceEndpoint.hostname,
-      DB_PORT: data.database.dbInstanceEndpointPort,
-      DB_NAME: 'vet',
-      DB_SSL_CA_FILE: '/app/rds-global-bundle.pem',
-      AWS_REGION: this.region,
-      S3_BUCKET_UPLOADS: data.uploadsBucket.bucketName,
-      JOBS_PREFIX: 'vet',
-      SMS_PROVIDER: 'none',
-    };
-    const secrets: Record<string, ecs.Secret> = {
-      DB_APP_PASSWORD: ecs.Secret.fromSecretsManager(data.appSecret),
-      REDIS_URL: ecs.Secret.fromSecretsManager(data.redisUrlSecret),
-      AUTH_TOKEN_SECRET: ecs.Secret.fromSecretsManager(data.authTokenSecret),
-    };
-    if (config.sentryDsnSecretName !== undefined) {
-      secrets.SENTRY_DSN = ecs.Secret.fromSecretsManager(
-        secretsmanager.Secret.fromSecretNameV2(this, 'SentryDsn', config.sentryDsnSecretName),
-      );
-    }
-    const logGroup = (name: string): logs.LogGroup =>
-      new logs.LogGroup(this, `${name}Logs`, {
-        logGroupName: `/vet/${config.name}/${name}`,
-        retention: logRetention(config.logRetentionDays),
-        removalPolicy: RemovalPolicy.DESTROY,
-      });
-
-    const apiTask = new ecs.FargateTaskDefinition(this, 'ApiTask', {
-      family: `vet-${config.name}-api`,
-      cpu: config.api.cpu,
-      memoryLimitMiB: config.api.memoryMiB,
-      runtimePlatform: runtimePlatform(config),
-    });
-    apiTask.addContainer('api', {
-      image,
-      portMappings: [{ containerPort: API_PORT }],
-      environment: { ...environment, PORT: String(API_PORT), DB_POOL_MAX: '10' },
-      secrets,
-      logging: ecs.LogDrivers.awsLogs({ streamPrefix: 'api', logGroup: logGroup('api') }),
-    });
-    data.uploadsBucket.grantReadWrite(apiTask.taskRole);
-
-    const workerTask = new ecs.FargateTaskDefinition(this, 'WorkerTask', {
-      family: `vet-${config.name}-worker`,
-      cpu: config.worker.cpu,
-      memoryLimitMiB: config.worker.memoryMiB,
-      runtimePlatform: runtimePlatform(config),
-    });
-    workerTask.addContainer('worker', {
-      image,
-      command: ['node', 'dist/worker.js'],
-      environment: { ...environment, DB_POOL_MAX: '5' },
-      secrets,
-      // The Fargate maximum: a job in flight gets two minutes to finish after SIGTERM.
-      stopTimeout: Duration.seconds(120),
-      logging: ecs.LogDrivers.awsLogs({ streamPrefix: 'worker', logGroup: logGroup('worker') }),
-    });
-    data.uploadsBucket.grantReadWrite(workerTask.taskRole);
-
-    this.apiService = new ecs.FargateService(this, 'ApiService', {
-      serviceName: `vet-${config.name}-api`,
-      cluster: network.cluster,
-      taskDefinition: apiTask,
-      desiredCount: config.api.desiredCount,
-      securityGroups: [network.appSecurityGroup],
-      vpcSubnets: { subnetGroupName: 'app' },
-      circuitBreaker: { enable: true, rollback: true },
-      minHealthyPercent: 100,
-      maxHealthyPercent: 200,
-      healthCheckGracePeriod: Duration.seconds(60),
-      enableExecuteCommand: true,
-    });
-    this.workerService = new ecs.FargateService(this, 'WorkerService', {
-      serviceName: `vet-${config.name}-worker`,
-      cluster: network.cluster,
-      taskDefinition: workerTask,
-      desiredCount: config.worker.desiredCount,
-      securityGroups: [network.appSecurityGroup],
-      vpcSubnets: { subnetGroupName: 'app' },
-      circuitBreaker: { enable: true, rollback: true },
-      minHealthyPercent: 100,
-      maxHealthyPercent: 200,
-      enableExecuteCommand: true,
-    });
-
+    // The load balancer comes first: without a domain, the services learn their URLs from its name.
     const loadBalancer = new elbv2.ApplicationLoadBalancer(this, 'LoadBalancer', {
-      loadBalancerName: `vet-${config.name}-api`,
+      loadBalancerName: `vet-${config.name}`,
       vpc: network.vpc,
       internetFacing: true,
       securityGroup: network.loadBalancerSecurityGroup,
@@ -147,17 +60,23 @@ export class AppStack extends Stack {
       idleTimeout: Duration.seconds(60),
     });
     let listener: elbv2.ApplicationListener;
+    let apiConditions: elbv2.ListenerCondition[];
     if (config.domain === undefined) {
-      // Until the environment has a host name: plain HTTP on the load balancer's own name.
+      // Until the environment has host names: plain HTTP on the load balancer's own name, the API
+      // under /v1 and the web app on every other path.
       listener = loadBalancer.addListener('Http', { port: 80, open: false });
       this.apiUrl = `http://${loadBalancer.loadBalancerDnsName}`;
+      this.webUrl = this.apiUrl;
+      apiConditions = [elbv2.ListenerCondition.pathPatterns(['/v1/*'])];
     } else {
+      const { apiHostName, webHostName } = config.domain;
       const zone = route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
         hostedZoneId: config.domain.hostedZoneId,
         zoneName: config.domain.hostedZoneName,
       });
-      const certificate = new acm.Certificate(this, 'ApiCertificate', {
-        domainName: config.domain.apiHostName,
+      const certificate = new acm.Certificate(this, 'Certificate', {
+        domainName: webHostName,
+        subjectAlternativeNames: [apiHostName],
         validation: acm.CertificateValidation.fromDns(zone),
       });
       listener = loadBalancer.addListener('Https', {
@@ -175,62 +94,226 @@ export class AppStack extends Stack {
           permanent: true,
         }),
       });
-      new route53.ARecord(this, 'ApiRecord', {
-        zone,
-        recordName: config.domain.apiHostName,
-        target: route53.RecordTarget.fromAlias(new targets.LoadBalancerTarget(loadBalancer)),
-      });
-      this.apiUrl = `https://${config.domain.apiHostName}`;
+      for (const [recordId, recordName] of [
+        ['WebRecord', webHostName],
+        ['ApiRecord', apiHostName],
+      ] as const) {
+        new route53.ARecord(this, recordId, {
+          zone,
+          recordName,
+          target: route53.RecordTarget.fromAlias(new targets.LoadBalancerTarget(loadBalancer)),
+        });
+      }
+      this.apiUrl = `https://${apiHostName}`;
+      this.webUrl = `https://${webHostName}`;
+      apiConditions = [elbv2.ListenerCondition.hostHeaders([apiHostName])];
     }
-    const targetGroup = listener.addTargets('Api', {
-      port: API_PORT,
-      protocol: elbv2.ApplicationProtocol.HTTP,
-      targets: [this.apiService],
-      deregistrationDelay: Duration.seconds(15),
-      healthCheck: {
-        // Shallow on purpose: a database failover must not make ECS replace every task.
-        path: '/v1/health',
-        interval: Duration.seconds(15),
-        timeout: Duration.seconds(5),
-        healthyThresholdCount: 2,
-        unhealthyThresholdCount: 3,
+
+    const image = (name: string): ecs.ContainerImage =>
+      ecs.ContainerImage.fromEcrRepository(
+        ecr.Repository.fromRepositoryName(this, `${name}Repository`, `vet/${name}`),
+        config.imageTag,
+      );
+    const apiImage = image('api');
+    const { google, apple } = config.socialClientIds;
+    const environment: Record<string, string> = {
+      NODE_ENV: 'production',
+      APP_ENV: config.name,
+      APP_VERSION: config.imageTag,
+      LOG_LEVEL: 'info',
+      DB_HOST: data.database.instanceEndpoint.hostname,
+      DB_PORT: data.database.dbInstanceEndpointPort,
+      DB_NAME: 'vet',
+      DB_SSL_CA_FILE: '/app/rds-global-bundle.pem',
+      AWS_REGION: this.region,
+      S3_BUCKET_UPLOADS: data.uploadsBucket.bucketName,
+      JOBS_PREFIX: 'vet',
+      SMS_PROVIDER: 'none',
+      // The web app's client ids are the audiences the API accepts; mobile apps add theirs later.
+      ...(google !== undefined && { GOOGLE_CLIENT_IDS: google }),
+      ...(apple !== undefined && { APPLE_CLIENT_IDS: apple }),
+    };
+    const secrets: Record<string, ecs.Secret> = {
+      DB_APP_PASSWORD: ecs.Secret.fromSecretsManager(data.appSecret),
+      REDIS_URL: ecs.Secret.fromSecretsManager(data.redisUrlSecret),
+      AUTH_TOKEN_SECRET: ecs.Secret.fromSecretsManager(data.authTokenSecret),
+    };
+    if (config.sentryDsnSecretName !== undefined) {
+      secrets.SENTRY_DSN = ecs.Secret.fromSecretsManager(
+        secretsmanager.Secret.fromSecretNameV2(this, 'SentryDsn', config.sentryDsnSecretName),
+      );
+    }
+    const logging = (name: string): ecs.LogDriver =>
+      ecs.LogDrivers.awsLogs({
+        streamPrefix: name,
+        logGroup: new logs.LogGroup(this, `${name}Logs`, {
+          logGroupName: `/vet/${config.name}/${name}`,
+          retention: logRetention(config.logRetentionDays),
+          removalPolicy: RemovalPolicy.DESTROY,
+        }),
+      });
+    const taskDefinition = (
+      id: string,
+      name: string,
+      size: ServiceSize,
+    ): ecs.FargateTaskDefinition =>
+      new ecs.FargateTaskDefinition(this, id, {
+        family: `vet-${config.name}-${name}`,
+        cpu: size.cpu,
+        memoryLimitMiB: size.memoryMiB,
+        runtimePlatform: runtimePlatform(config),
+      });
+
+    const apiTask = taskDefinition('ApiTask', 'api', config.api);
+    apiTask.addContainer('api', {
+      image: apiImage,
+      portMappings: [{ containerPort: CONTAINER_PORT }],
+      environment: { ...environment, PORT: String(CONTAINER_PORT), DB_POOL_MAX: '10' },
+      secrets,
+      logging: logging('api'),
+    });
+    data.uploadsBucket.grantReadWrite(apiTask.taskRole);
+
+    const workerTask = taskDefinition('WorkerTask', 'worker', config.worker);
+    workerTask.addContainer('worker', {
+      image: apiImage,
+      command: ['node', 'dist/worker.js'],
+      environment: { ...environment, DB_POOL_MAX: '5' },
+      secrets,
+      // The Fargate maximum: a job in flight gets two minutes to finish after SIGTERM.
+      stopTimeout: Duration.seconds(120),
+      logging: logging('worker'),
+    });
+    data.uploadsBucket.grantReadWrite(workerTask.taskRole);
+
+    const webTask = taskDefinition('WebTask', 'web', config.web);
+    webTask.addContainer('web', {
+      image: image('web'),
+      portMappings: [{ containerPort: CONTAINER_PORT }],
+      // No secrets: the web app calls the API through the load balancer with each visitor's own
+      // tokens. WEB_URL tells it whether its cookies may be marked Secure (only over https).
+      environment: {
+        NODE_ENV: 'production',
+        APP_ENV: config.name,
+        APP_VERSION: config.imageTag,
+        PORT: String(CONTAINER_PORT),
+        HOSTNAME: '0.0.0.0',
+        API_URL: this.apiUrl,
+        WEB_URL: this.webUrl,
+        ALLOW_INDEXING: String(config.web.allowIndexing),
+        ...(google !== undefined && { GOOGLE_CLIENT_ID: google }),
+        ...(apple !== undefined && { APPLE_CLIENT_ID: apple }),
       },
+      logging: logging('web'),
+    });
+
+    const service = (
+      id: string,
+      name: string,
+      definition: ecs.FargateTaskDefinition,
+      size: ServiceSize,
+      behindLoadBalancer: boolean,
+    ): ecs.FargateService =>
+      new ecs.FargateService(this, id, {
+        serviceName: `vet-${config.name}-${name}`,
+        cluster: network.cluster,
+        taskDefinition: definition,
+        desiredCount: size.desiredCount,
+        securityGroups: [network.appSecurityGroup],
+        vpcSubnets: { subnetGroupName: 'app' },
+        circuitBreaker: { enable: true, rollback: true },
+        minHealthyPercent: 100,
+        maxHealthyPercent: 200,
+        ...(behindLoadBalancer && { healthCheckGracePeriod: Duration.seconds(60) }),
+        enableExecuteCommand: true,
+      });
+    this.apiService = service('ApiService', 'api', apiTask, config.api, true);
+    this.workerService = service('WorkerService', 'worker', workerTask, config.worker, false);
+    this.webService = service('WebService', 'web', webTask, config.web, true);
+
+    const targetGroup = (
+      id: string,
+      target: ecs.FargateService,
+      healthCheckPath: string,
+    ): elbv2.ApplicationTargetGroup =>
+      new elbv2.ApplicationTargetGroup(this, id, {
+        vpc: network.vpc,
+        port: CONTAINER_PORT,
+        protocol: elbv2.ApplicationProtocol.HTTP,
+        targets: [target],
+        deregistrationDelay: Duration.seconds(15),
+        healthCheck: {
+          // Shallow on purpose: a database failover must not make ECS replace every task.
+          path: healthCheckPath,
+          interval: Duration.seconds(15),
+          timeout: Duration.seconds(5),
+          healthyThresholdCount: 2,
+          unhealthyThresholdCount: 3,
+        },
+      });
+    const apiTargets = targetGroup('ApiTargets', this.apiService, '/v1/health');
+    const webTargets = targetGroup('WebTargets', this.webService, '/api/health');
+    listener.addTargetGroups('Web', { targetGroups: [webTargets] });
+    listener.addTargetGroups('Api', {
+      targetGroups: [apiTargets],
+      conditions: apiConditions,
+      priority: 10,
     });
 
     const alarm = (
-      id: string,
+      alarmId: string,
       metric: cloudwatch.IMetric,
       options: cloudwatch.CreateAlarmOptions,
     ): void => {
-      new cloudwatch.Alarm(this, id, { metric, ...options }).addAlarmAction(
+      new cloudwatch.Alarm(this, alarmId, { metric, ...options }).addAlarmAction(
         new cloudwatchActions.SnsAction(data.alertsTopic),
       );
     };
-    alarm(
-      'ApiServerErrorsAlarm',
-      targetGroup.metrics.httpCodeTarget(elbv2.HttpCodeTarget.TARGET_5XX_COUNT, {
-        period: Duration.minutes(5),
-        statistic: 'Sum',
-      }),
-      {
-        alarmDescription: 'The API answered 5xx ten times or more in five minutes',
-        threshold: 10,
-        evaluationPeriods: 1,
-        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-      },
+    const alarms = (
+      prefix: string,
+      group: elbv2.ApplicationTargetGroup,
+      serverErrors: string,
+      unhealthy: string,
+    ): void => {
+      alarm(
+        `${prefix}ServerErrorsAlarm`,
+        group.metrics.httpCodeTarget(elbv2.HttpCodeTarget.TARGET_5XX_COUNT, {
+          period: Duration.minutes(5),
+          statistic: 'Sum',
+        }),
+        {
+          alarmDescription: serverErrors,
+          threshold: 10,
+          evaluationPeriods: 1,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        },
+      );
+      alarm(
+        `${prefix}UnhealthyAlarm`,
+        group.metrics.unhealthyHostCount({ period: Duration.minutes(1) }),
+        {
+          alarmDescription: unhealthy,
+          threshold: 1,
+          evaluationPeriods: 5,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        },
+      );
+    };
+    alarms(
+      'Api',
+      apiTargets,
+      'The API answered 5xx ten times or more in five minutes',
+      'An API task failed its health check for five minutes',
     );
-    alarm(
-      'ApiUnhealthyAlarm',
-      targetGroup.metrics.unhealthyHostCount({ period: Duration.minutes(1) }),
-      {
-        alarmDescription: 'An API task failed its health check for five minutes',
-        threshold: 1,
-        evaluationPeriods: 5,
-        treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
-      },
+    alarms(
+      'Web',
+      webTargets,
+      'The web app answered 5xx ten times or more in five minutes',
+      'A web task failed its health check for five minutes',
     );
 
     new CfnOutput(this, 'ApiUrl', { value: this.apiUrl });
+    new CfnOutput(this, 'WebUrl', { value: this.webUrl });
     new CfnOutput(this, 'LoadBalancerDnsName', { value: loadBalancer.loadBalancerDnsName });
   }
 }

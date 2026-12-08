@@ -11,13 +11,27 @@ export interface DomainConfig {
   readonly hostedZoneName: string;
   /** The API's host name inside the zone, such as api.staging.example.com. */
   readonly apiHostName: string;
+  /** The web app's host name inside the zone, such as staging.example.com. */
+  readonly webHostName: string;
+}
+
+/** The web client ids for Google and Apple sign-in; an unset provider has no button. */
+export interface SocialClientIds {
+  readonly google: string | undefined;
+  readonly apple: string | undefined;
+}
+
+export interface ServiceSize {
+  readonly cpu: number;
+  readonly memoryMiB: number;
+  readonly desiredCount: number;
 }
 
 export interface EnvironmentConfig {
   readonly name: EnvironmentName;
   readonly account: string | undefined;
   readonly region: string;
-  /** The ECR tag of the API and migration images, the git SHA in CI. */
+  /** The ECR tag of the API, web and migration images, the git SHA in CI. */
   readonly imageTag: string;
   /** Alarms and the budget go there. Unset: alarms exist, nobody is mailed. */
   readonly alertEmail: string | undefined;
@@ -26,6 +40,7 @@ export interface EnvironmentConfig {
   readonly domain: DomainConfig | undefined;
   /** Origins that may upload to the bucket from a browser. */
   readonly webOrigins: readonly string[];
+  readonly socialClientIds: SocialClientIds;
   readonly natGateways: number;
   readonly cpuArchitecture: 'arm64' | 'x86_64';
   readonly database: {
@@ -38,18 +53,23 @@ export interface EnvironmentConfig {
     readonly performanceInsights: boolean;
   };
   readonly redis: { readonly nodeType: string; readonly snapshotDays: number };
-  readonly api: { readonly cpu: number; readonly memoryMiB: number; readonly desiredCount: number };
-  readonly worker: {
-    readonly cpu: number;
-    readonly memoryMiB: number;
-    readonly desiredCount: number;
-  };
+  readonly api: ServiceSize;
+  readonly worker: ServiceSize;
+  /** The web app; search engines see it only where allowIndexing is set. */
+  readonly web: ServiceSize & { readonly allowIndexing: boolean };
   readonly logRetentionDays: 30 | 90;
 }
 
 type Fixed = Omit<
   EnvironmentConfig,
-  'account' | 'region' | 'imageTag' | 'alertEmail' | 'sentryDsnSecretName' | 'domain' | 'webOrigins'
+  | 'account'
+  | 'region'
+  | 'imageTag'
+  | 'alertEmail'
+  | 'sentryDsnSecretName'
+  | 'domain'
+  | 'webOrigins'
+  | 'socialClientIds'
 > & { readonly webOrigins: readonly string[] };
 
 /**
@@ -59,7 +79,8 @@ type Fixed = Omit<
 const ENVIRONMENTS: Record<EnvironmentName, Fixed> = {
   staging: {
     name: 'staging',
-    // Any origin until the web app has a staging host name; the policy still pins key, type and size.
+    // Any origin until the environment has host names (then the web app's origin); the policy
+    // still pins key, type and size.
     webOrigins: ['*'],
     natGateways: 1,
     cpuArchitecture: 'arm64',
@@ -75,11 +96,12 @@ const ENVIRONMENTS: Record<EnvironmentName, Fixed> = {
     redis: { nodeType: 'cache.t4g.micro', snapshotDays: 0 },
     api: { cpu: 256, memoryMiB: 512, desiredCount: 1 },
     worker: { cpu: 256, memoryMiB: 512, desiredCount: 1 },
+    web: { cpu: 256, memoryMiB: 512, desiredCount: 1, allowIndexing: false },
     logRetentionDays: 30,
   },
   production: {
     name: 'production',
-    // Set to the real web origins before the first production deploy.
+    // The web app's origin once the domain is set; nothing else may upload from a browser.
     webOrigins: [],
     natGateways: 2,
     cpuArchitecture: 'arm64',
@@ -95,6 +117,7 @@ const ENVIRONMENTS: Record<EnvironmentName, Fixed> = {
     redis: { nodeType: 'cache.t4g.micro', snapshotDays: 1 },
     api: { cpu: 512, memoryMiB: 1024, desiredCount: 1 },
     worker: { cpu: 256, memoryMiB: 512, desiredCount: 1 },
+    web: { cpu: 512, memoryMiB: 1024, desiredCount: 1, allowIndexing: true },
     logRetentionDays: 90,
   },
 };
@@ -108,23 +131,36 @@ function contextString(node: Node, key: string): string | undefined {
   return typeof value === 'string' && value !== '' ? value : undefined;
 }
 
-/**
- * The fixed shape of the environment plus what only the deploy knows: account, region, image
- * tag, alert email, Sentry secret and domain, all passed as `-c key=value` by the deploy script.
- */
-export function environmentConfig(name: EnvironmentName, node: Node): EnvironmentConfig {
-  const fixed = ENVIRONMENTS[name];
+function domainConfig(node: Node): DomainConfig | undefined {
   const hostedZoneId = contextString(node, 'hostedZoneId');
   const hostedZoneName = contextString(node, 'hostedZoneName');
   const apiHostName = contextString(node, 'apiHostName');
-  const domain =
-    hostedZoneId !== undefined && hostedZoneName !== undefined && apiHostName !== undefined
-      ? { hostedZoneId, hostedZoneName, apiHostName }
-      : undefined;
-  if (domain === undefined && (hostedZoneId ?? hostedZoneName ?? apiHostName) !== undefined) {
-    throw new Error('hostedZoneId, hostedZoneName and apiHostName go together');
+  const webHostName = contextString(node, 'webHostName');
+  if (
+    hostedZoneId !== undefined &&
+    hostedZoneName !== undefined &&
+    apiHostName !== undefined &&
+    webHostName !== undefined
+  ) {
+    return { hostedZoneId, hostedZoneName, apiHostName, webHostName };
   }
-  const webOrigins = contextString(node, 'webOrigins');
+  if ((hostedZoneId ?? hostedZoneName ?? apiHostName ?? webHostName) !== undefined) {
+    throw new Error('hostedZoneId, hostedZoneName, apiHostName and webHostName go together');
+  }
+  return undefined;
+}
+
+/**
+ * The fixed shape of the environment plus what only the deploy knows: account, region, image
+ * tag, alert email, Sentry secret, domain and sign-in client ids, all passed as `-c key=value` by
+ * the deploy script.
+ */
+export function environmentConfig(name: EnvironmentName, node: Node): EnvironmentConfig {
+  const fixed = ENVIRONMENTS[name];
+  const domain = domainConfig(node);
+  const webOrigins = contextString(node, 'webOrigins')?.split(',');
+  const defaultWebOrigins =
+    domain === undefined ? fixed.webOrigins : [`https://${domain.webHostName}`];
   return {
     ...fixed,
     account: contextString(node, 'account') ?? process.env.CDK_DEFAULT_ACCOUNT,
@@ -133,6 +169,10 @@ export function environmentConfig(name: EnvironmentName, node: Node): Environmen
     alertEmail: contextString(node, 'alertEmail'),
     sentryDsnSecretName: contextString(node, 'sentryDsnSecret'),
     domain,
-    webOrigins: webOrigins === undefined ? fixed.webOrigins : webOrigins.split(','),
+    webOrigins: webOrigins ?? defaultWebOrigins,
+    socialClientIds: {
+      google: contextString(node, 'googleClientId'),
+      apple: contextString(node, 'appleClientId'),
+    },
   };
 }

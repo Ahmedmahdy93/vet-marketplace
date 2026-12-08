@@ -224,7 +224,11 @@ jobs:
       HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
       HOSTED_ZONE_NAME: ${{ vars.HOSTED_ZONE_NAME }}
       API_HOST_NAME: ${{ vars.API_HOST_NAME }}
+      WEB_HOST_NAME: ${{ vars.WEB_HOST_NAME }}
       WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
+      # Public identifiers, not secrets: the web client ids of Google and Apple sign-in.
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      APPLE_CLIENT_ID: ${{ vars.APPLE_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -266,7 +270,11 @@ jobs:
       HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
       HOSTED_ZONE_NAME: ${{ vars.HOSTED_ZONE_NAME }}
       API_HOST_NAME: ${{ vars.API_HOST_NAME }}
+      WEB_HOST_NAME: ${{ vars.WEB_HOST_NAME }}
       WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
+      # Public identifiers, not secrets: the web client ids of Google and Apple sign-in.
+      GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      APPLE_CLIENT_ID: ${{ vars.APPLE_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v7
         with:

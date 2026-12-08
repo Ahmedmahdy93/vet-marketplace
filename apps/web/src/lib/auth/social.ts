@@ -11,8 +11,9 @@ const clientId = (value: string | undefined) =>
 
 /**
  * Which social buttons to show: the `social_login` switch must be on, and the provider's web
- * client id configured (NEXT_PUBLIC_GOOGLE_CLIENT_ID, NEXT_PUBLIC_APPLE_CLIENT_ID). An API that
- * does not answer hides the buttons rather than breaking the page.
+ * client id configured (GOOGLE_CLIENT_ID, APPLE_CLIENT_ID, read when the page renders so that one
+ * image serves every environment). An API that does not answer hides the buttons rather than
+ * breaking the page.
  */
 export async function socialProviders(): Promise<SocialProviders> {
   try {
@@ -22,7 +23,7 @@ export async function socialProviders(): Promise<SocialProviders> {
   } catch {
     return {};
   }
-  const google = clientId(process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID);
-  const apple = clientId(process.env.NEXT_PUBLIC_APPLE_CLIENT_ID);
+  const google = clientId(process.env.GOOGLE_CLIENT_ID);
+  const apple = clientId(process.env.APPLE_CLIENT_ID);
   return { ...(google !== undefined && { google }), ...(apple !== undefined && { apple }) };
 }
