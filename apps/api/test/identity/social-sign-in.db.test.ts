@@ -385,20 +385,42 @@ describe('identity: sign-in with Google and Apple, feature switches', () => {
       .set('Authorization', `Bearer ${adminToken}`)
       .send({ enabled: true });
     expect(on.status).toBe(200);
+    // Each change publishes the switch's own event and an audit record in the same transaction,
+    // both numbered with the switch's new version; the no-op flip publishes nothing.
     const events = await master<{
       event_type: string;
       payload: Record<string, unknown>;
       actor: Record<string, unknown> | null;
       sequence_number: string;
     }>(
-      'select event_type, payload, actor, sequence_number from platform.outbox_events order by sequence_number',
+      'select event_type, payload, actor, sequence_number from platform.outbox_events order by sequence_number, event_type',
     );
+    const audit = (before: boolean, after: boolean) => ({
+      action: 'feature_switch.toggled',
+      entityType: 'platform.feature_switch',
+      entityId: 'social_login',
+      changedFields: ['enabled'],
+      before: { enabled: before },
+      after: { enabled: after },
+    });
     expect(events).toEqual([
+      {
+        event_type: 'platform.AuditRecorded',
+        payload: audit(true, false),
+        actor: { userId: staffId },
+        sequence_number: '2',
+      },
       {
         event_type: 'platform.FeatureToggled',
         payload: { key: 'social_login', enabled: false },
         actor: { userId: staffId },
         sequence_number: '2',
+      },
+      {
+        event_type: 'platform.AuditRecorded',
+        payload: audit(false, true),
+        actor: { userId: staffId },
+        sequence_number: '3',
       },
       {
         event_type: 'platform.FeatureToggled',
