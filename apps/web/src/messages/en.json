@@ -9,7 +9,8 @@
     "language": "Change language",
     "account": "Account",
     "signIn": "Sign in",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "organizations": "Organizations"
   },
   "home": {
     "eyebrow": "For veterinary clinics in Egypt",
@@ -125,6 +126,115 @@
         "confirm": "I understand that this cannot be undone.",
         "submit": "Delete my account"
       }
+    }
+  },
+  "organizations": {
+    "title": "Organizations",
+    "intro": "A clinic, shop or farm you order for. Each has its own delivery addresses and team.",
+    "empty": "You are not part of any organization yet. Create one, or join with an invite code.",
+    "create": "Create an organization",
+    "join": "Have an invite code? Join an organization",
+    "nav": {
+      "overview": "Overview",
+      "addresses": "Addresses",
+      "members": "Team"
+    },
+    "buyerTypes": {
+      "clinic": "Veterinary clinic",
+      "pet_shop": "Pet shop",
+      "farm": "Farm",
+      "consumer": "Individual"
+    },
+    "roles": {
+      "owner": "Owner",
+      "member": "Member"
+    },
+    "statuses": {
+      "unverified": "Not verified",
+      "pending": "Verification pending",
+      "verified": "Verified",
+      "rejected": "Verification rejected"
+    },
+    "fields": {
+      "name": "Name",
+      "nameHint": "The clinic's or business's name as it should appear on invoices.",
+      "buyerType": "Type",
+      "taxNumber": "Tax registration number",
+      "taxNumberHint": "Nine digits. Leave it empty if you do not have one yet.",
+      "taxNumberNone": "Not set"
+    },
+    "new": {
+      "title": "New organization",
+      "intro": "The clinic, shop or farm that will place the orders. You can add addresses and your team afterwards.",
+      "submit": "Create"
+    },
+    "overview": {
+      "title": "Details",
+      "edit": "Edit details",
+      "submit": "Save",
+      "saved": "Saved.",
+      "status": "Verification",
+      "yourRole": "Your role",
+      "createdAt": "Created",
+      "readOnly": "Only owners can change these details."
+    },
+    "addresses": {
+      "title": "Delivery addresses",
+      "intro": "Where orders are delivered. The default address is suggested at checkout.",
+      "empty": "No addresses yet. Add the first one before ordering.",
+      "add": "Add an address",
+      "new": "New address",
+      "edit": "Edit address",
+      "unlabelled": "Address",
+      "default": "Default",
+      "setDefault": "Make default",
+      "delete": "Delete address",
+      "deleteIntro": "Removes this address from the organization. Past orders keep their delivery copy.",
+      "deleteConfirm": "Delete this address?",
+      "submit": "Save address",
+      "cityRegion": "{city}, {region}",
+      "fields": {
+        "label": "Label",
+        "labelHint": "Optional, such as the branch.",
+        "contactName": "Contact name",
+        "phone": "Contact phone",
+        "region": "Governorate",
+        "regionPlaceholder": "Choose a governorate",
+        "city": "City",
+        "addressLine": "Street address",
+        "isDefault": "Use as the default address"
+      }
+    },
+    "members": {
+      "title": "Team",
+      "intro": "Owners manage the organization and its team; members can order for it.",
+      "you": "you",
+      "unnamed": "Unnamed member",
+      "joined": "Joined {date}",
+      "makeOwner": "Make owner",
+      "makeMember": "Make member",
+      "remove": "Remove",
+      "removeConfirm": "Remove {name} from the organization?",
+      "leave": "Leave the organization",
+      "leaveConfirm": "Leave this organization?"
+    },
+    "invites": {
+      "title": "Invite people",
+      "intro": "Create a code and pass it on (WhatsApp works). It can be used once within 7 days: the person signs in and enters it on the Join page.",
+      "role": "Role for the new person",
+      "submit": "Create an invite code",
+      "created": "Pass this code on. It will not be shown again:",
+      "expires": "Valid until {date}",
+      "open": "Open invites",
+      "empty": "No open invites.",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke this invite?"
+    },
+    "joinPage": {
+      "title": "Join an organization",
+      "intro": "Enter the invite code you received from its owner.",
+      "code": "Invite code",
+      "submit": "Join"
     }
   },
   "errors": {

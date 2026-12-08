@@ -1,4 +1,4 @@
-import { LogOut, UserRound } from 'lucide-react';
+import { Building2, LogOut, UserRound } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
@@ -18,6 +18,14 @@ export async function SiteHeader() {
           {claims !== undefined ? (
             <>
               {/* Icons alone on phones, with their names for assistive technology. */}
+              <Link
+                href="/organizations"
+                aria-label={t('nav.organizations')}
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              >
+                <Building2 aria-hidden="true" />
+                <span className="hidden sm:inline">{t('nav.organizations')}</span>
+              </Link>
               <Link
                 href="/account"
                 aria-label={t('nav.account')}
