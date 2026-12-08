@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
-import type { ReactNode } from 'react';
+import { DetailItem } from '@/components/detail-item';
 import { OrganizationForm } from '@/components/organizations/organization-form';
 import { VerificationBadge } from '@/components/organizations/verification-badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -17,17 +17,6 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const { organizationId } = await params;
   const organization = await loadOrganization(locale, organizationId);
   return { title: organization.name };
-}
-
-function Item({ label, children, ltr }: { label: string; children: ReactNode; ltr?: boolean }) {
-  return (
-    <div>
-      <dt className="text-caption text-muted-foreground">{label}</dt>
-      <dd dir={ltr === true ? 'ltr' : undefined} className="text-body text-start">
-        {children}
-      </dd>
-    </div>
-  );
 }
 
 export default async function OrganizationPage({ params }: PageProps) {
@@ -47,17 +36,21 @@ export default async function OrganizationPage({ params }: PageProps) {
         </CardHeader>
         <CardContent>
           <dl className="grid gap-4 sm:grid-cols-2">
-            <Item label={t('fields.buyerType')}>{t(`buyerTypes.${organization.buyerType}`)}</Item>
-            <Item label={t('fields.taxNumber')} ltr>
+            <DetailItem label={t('fields.buyerType')}>
+              {t(`buyerTypes.${organization.buyerType}`)}
+            </DetailItem>
+            <DetailItem label={t('fields.taxNumber')} ltr>
               {organization.taxNumber ?? t('fields.taxNumberNone')}
-            </Item>
-            <Item label={t('overview.status')}>
+            </DetailItem>
+            <DetailItem label={t('overview.status')}>
               <VerificationBadge status={organization.verificationStatus} />
-            </Item>
-            <Item label={t('overview.yourRole')}>{t(`roles.${organization.role}`)}</Item>
-            <Item label={t('overview.createdAt')}>
+            </DetailItem>
+            <DetailItem label={t('overview.yourRole')}>
+              {t(`roles.${organization.role}`)}
+            </DetailItem>
+            <DetailItem label={t('overview.createdAt')}>
               {format.dateTime(new Date(organization.createdAt), 'short')}
-            </Item>
+            </DetailItem>
           </dl>
         </CardContent>
       </Card>

@@ -16,7 +16,12 @@ function flatten(messages: Messages, prefix = ''): Map<string, string> {
   return out;
 }
 
-const placeholders = (text: string) => [...text.matchAll(/\{(\w+)/g)].map((m) => m[1]).sort();
+/**
+ * The distinct ICU arguments: `{name}` or `{name, type, ...}`. A plural option's text, such as
+ * `one {{n} day}`, is not one, and Arabic's six forms may repeat an argument more often than English.
+ */
+const placeholders = (text: string) =>
+  [...new Set([...text.matchAll(/\{\s*(\w+)\s*[,}]/g)].map((m) => m[1]))].sort();
 
 describe('UI messages', () => {
   const arabic = flatten(ar);

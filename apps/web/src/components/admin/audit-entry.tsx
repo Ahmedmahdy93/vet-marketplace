@@ -1,0 +1,126 @@
+import { ArrowRight } from 'lucide-react';
+import { useFormatter, useTranslations } from 'next-intl';
+import type { components } from '@/lib/api/schema';
+
+type AuditEntry = components['schemas']['AuditEntry'];
+
+/** Actions and entity types the messages have words for; anything newer shows its raw name. */
+const ACTION_KEYS: Record<string, 'settingsUpdated' | 'featureToggled' | 'verificationDecided'> = {
+  'settings.updated': 'settingsUpdated',
+  'feature_switch.toggled': 'featureToggled',
+  'organization.verification_decided': 'verificationDecided',
+};
+
+const ENTITY_KEYS: Record<string, 'settings' | 'featureSwitch' | 'organization'> = {
+  'platform.settings': 'settings',
+  'platform.feature_switch': 'featureSwitch',
+  'organizations.organization': 'organization',
+};
+
+const FIELD_KEYS = [
+  'enabled',
+  'verificationStatus',
+  'defaultCommissionPercent',
+  'promoMonths',
+  'claimWindowDays',
+  'settlementGraceDays',
+] as const;
+type FieldKey = (typeof FIELD_KEYS)[number];
+const isFieldKey = (field: string): field is FieldKey =>
+  (FIELD_KEYS as readonly string[]).includes(field);
+
+const STATUSES = ['unverified', 'pending', 'verified', 'rejected'] as const;
+type Status = (typeof STATUSES)[number];
+const isStatus = (value: unknown): value is Status =>
+  typeof value === 'string' && (STATUSES as readonly string[]).includes(value);
+
+const valueOf = (record: AuditEntry['before'], field: string): unknown => record?.[field];
+
+/** One value of a change, in words where the field has them. */
+function Value({ field, value }: { field: string; value: unknown }) {
+  const t = useTranslations('admin.auditLog');
+  const statuses = useTranslations('organizations.statuses');
+  const format = useFormatter();
+  if (value === null || value === undefined) {
+    return <span className="text-muted-foreground">{t('none')}</span>;
+  }
+  if (typeof value === 'boolean') return <>{t(value ? 'on' : 'off')}</>;
+  if (typeof value === 'number') return <span dir="ltr">{format.number(value, 'integer')}</span>;
+  if (field === 'verificationStatus' && isStatus(value)) return <>{statuses(value)}</>;
+  if (field === 'defaultCommissionPercent' && typeof value === 'string') {
+    return <span dir="ltr">{t('percent', { value })}</span>;
+  }
+  return <span dir="ltr">{typeof value === 'string' ? value : JSON.stringify(value)}</span>;
+}
+
+interface AuditEntryCardProps {
+  entry: AuditEntry;
+  /** The actor's display name, or the words for the system or an unknown user. */
+  actor: string;
+}
+
+/** One audit entry: what happened, who did it, and every changed field before and after. */
+export function AuditEntryCard({ entry, actor }: AuditEntryCardProps) {
+  const t = useTranslations('admin.auditLog');
+  const format = useFormatter();
+  const actionKey = ACTION_KEYS[entry.action];
+  const entityKey = ENTITY_KEYS[entry.entityType];
+
+  return (
+    <article className="rounded-xl border bg-card p-4 text-card-foreground">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h3 className="text-title">
+          {actionKey === undefined ? (
+            <span dir="ltr">{entry.action}</span>
+          ) : (
+            t(`actions.${actionKey}`)
+          )}
+        </h3>
+        <time dateTime={entry.occurredAt} className="text-caption text-muted-foreground">
+          {format.dateTime(new Date(entry.occurredAt), 'long')}
+        </time>
+      </div>
+      <p className="mt-1 text-body-sm text-muted-foreground">
+        {t('by', { name: actor })} ·{' '}
+        {entityKey === undefined ? (
+          <span dir="ltr">{entry.entityType}</span>
+        ) : (
+          t(`entities.${entityKey}`)
+        )}{' '}
+        <span dir="ltr" className="text-code">
+          {entry.entityId}
+        </span>
+      </p>
+      {entry.changedFields.length > 0 && (
+        <ul className="mt-3 space-y-1 text-body-sm">
+          {entry.changedFields.map((field) => (
+            <li key={field} className="flex flex-wrap items-center gap-x-2">
+              <span className="text-muted-foreground">
+                {isFieldKey(field) ? t(`fields.${field}`) : <span dir="ltr">{field}</span>}:
+              </span>
+              <span className="text-muted-foreground">
+                <Value field={field} value={valueOf(entry.before, field)} />
+              </span>
+              <ArrowRight
+                aria-hidden="true"
+                className="size-4 text-muted-foreground rtl:-scale-x-100"
+              />
+              <span className="sr-only">{t('to')}</span>
+              <span className="font-medium">
+                <Value field={field} value={valueOf(entry.after, field)} />
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {entry.requestId !== null && (
+        <p className="mt-3 text-caption text-muted-foreground">
+          {t('request')}:{' '}
+          <span dir="ltr" className="text-code">
+            {entry.requestId}
+          </span>
+        </p>
+      )}
+    </article>
+  );
+}
