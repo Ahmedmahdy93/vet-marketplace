@@ -27,13 +27,16 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-  # S3 stand-in for product images and documents (LocalStack's free S3). Buckets are created on first use.
+  # S3 stand-in for product images and documents (LocalStack's free S3). docker/localstack/init-s3.sh
+  # creates the vet-uploads-local bucket with open CORS when the container is ready.
   s3:
     image: localstack/localstack:4
     environment:
       SERVICES: s3
     ports:
       - '4566:4566'
+    volumes:
+      - ./docker/localstack:/etc/localstack/init/ready.d:ro
     healthcheck:
       test: ['CMD-SHELL', 'curl -sf http://localhost:4566/_localstack/health | grep -q s3']
       interval: 5s

@@ -18,6 +18,9 @@
     "openapi": "node dist/openapi/write.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/s3-presigned-post": "^3.1185.0",
+    "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@nestjs-cls/transactional": "^4.0.4",
     "@nestjs-cls/transactional-adapter-kysely": "^2.0.4",
     "@nestjs/common": "^12.6.3",

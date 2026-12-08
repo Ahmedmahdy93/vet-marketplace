@@ -80,10 +80,22 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface VerificationDocuments {
+  contentType: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  organizationId: string;
+  sizeBytes: Int8;
+  storageKey: string;
+  uploadedBy: string;
+}
+
 export interface DB {
   addresses: Addresses;
   members: Members;
   organizations: Organizations;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  verificationDocuments: VerificationDocuments;
 }

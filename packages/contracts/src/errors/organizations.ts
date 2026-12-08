@@ -10,4 +10,7 @@ export const organizations = {
   consumer_has_no_tax_number: def(422),
   /** The address contact's phone is not a phone number. */
   invalid_phone: def(422),
+  /** The upload key names no object: the upload did not finish or expired. */
+  document_upload_missing: def(422),
+  document_already_attached: def(409),
 } as const;

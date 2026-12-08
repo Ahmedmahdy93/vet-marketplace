@@ -5,6 +5,7 @@ import type {
   Membership,
   Organization,
 } from '../domain/organization.js';
+import type { DocumentKind, VerificationDocument } from '../domain/verification-document.js';
 
 export interface NewOrganization {
   readonly name: string;
@@ -96,3 +97,31 @@ export interface EventPublisher {
   }): Promise<string>;
 }
 export const EVENT_PUBLISHER = Symbol('EventPublisher');
+
+export interface NewDocument {
+  readonly organizationId: string;
+  readonly kind: DocumentKind;
+  readonly storageKey: string;
+  readonly contentType: string;
+  readonly sizeBytes: number;
+  readonly uploadedBy: string;
+}
+
+export interface DocumentsRepository {
+  list(organizationId: string): Promise<readonly VerificationDocument[]>;
+  find(organizationId: string, documentId: string): Promise<VerificationDocument | undefined>;
+  /** Undefined when the key is already attached. */
+  insert(document: NewDocument): Promise<VerificationDocument | undefined>;
+  delete(organizationId: string, documentId: string): Promise<void>;
+}
+export const DOCUMENTS_REPOSITORY = Symbol('DocumentsRepository');
+
+/** The uploads bucket (shared/storage), behind a port. */
+export interface DocumentStorage {
+  head(
+    key: string,
+  ): Promise<{ readonly contentType: string | undefined; readonly sizeBytes: number } | undefined>;
+  delete(key: string): Promise<void>;
+  signedDownloadUrl(key: string): Promise<{ readonly url: string; readonly expiresAt: Date }>;
+}
+export const DOCUMENT_STORAGE = Symbol('DocumentStorage');

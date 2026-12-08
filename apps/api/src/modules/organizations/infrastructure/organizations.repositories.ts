@@ -8,16 +8,25 @@ import {
   type Membership,
   type Organization,
 } from '../domain/organization.js';
+import { isDocumentKind, type VerificationDocument } from '../domain/verification-document.js';
 import type {
   AddressChanges,
   AddressesRepository,
+  DocumentsRepository,
   MembersRepository,
   NewAddress,
+  NewDocument,
   NewOrganization,
   OrganizationChanges,
   OrganizationsRepository,
 } from '../application/ports.js';
-import type { Addresses, DB, Members, Organizations } from './database.types.js';
+import type {
+  Addresses,
+  DB,
+  Members,
+  Organizations,
+  VerificationDocuments,
+} from './database.types.js';
 
 function toOrganization(row: Selectable<Organizations>): Organization {
   return {
@@ -214,6 +223,64 @@ export class KyselyAddressesRepository implements AddressesRepository {
       .set({ isDefault: false })
       .where('organizationId', '=', organizationId)
       .where('isDefault', '=', true)
+      .execute();
+  }
+}
+
+function toDocument(row: Selectable<VerificationDocuments>): VerificationDocument {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    kind: isDocumentKind(row.kind) ? row.kind : 'other',
+    storageKey: row.storageKey,
+    contentType: row.contentType,
+    sizeBytes: Number(row.sizeBytes),
+    uploadedBy: row.uploadedBy,
+    createdAt: row.createdAt,
+  };
+}
+
+export class KyselyDocumentsRepository implements DocumentsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async list(organizationId: string): Promise<readonly VerificationDocument[]> {
+    const rows = await this.db.query
+      .selectFrom('verificationDocuments')
+      .selectAll()
+      .where('organizationId', '=', organizationId)
+      .orderBy('createdAt')
+      .execute();
+    return rows.map(toDocument);
+  }
+
+  async find(
+    organizationId: string,
+    documentId: string,
+  ): Promise<VerificationDocument | undefined> {
+    const row = await this.db.query
+      .selectFrom('verificationDocuments')
+      .selectAll()
+      .where('organizationId', '=', organizationId)
+      .where('id', '=', documentId)
+      .executeTakeFirst();
+    return row === undefined ? undefined : toDocument(row);
+  }
+
+  async insert(document: NewDocument): Promise<VerificationDocument | undefined> {
+    const row = await this.db.query
+      .insertInto('verificationDocuments')
+      .values({ ...document, sizeBytes: String(document.sizeBytes) })
+      .onConflict((conflict) => conflict.column('storageKey').doNothing())
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toDocument(row);
+  }
+
+  async delete(organizationId: string, documentId: string): Promise<void> {
+    await this.db.query
+      .deleteFrom('verificationDocuments')
+      .where('organizationId', '=', organizationId)
+      .where('id', '=', documentId)
       .execute();
   }
 }

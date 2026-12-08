@@ -1,5 +1,7 @@
 import { z } from 'zod';
+import { uploadKeyPattern } from '../../../shared/storage/upload-kinds.js';
 import { BUYER_TYPES, MEMBER_ROLES, VERIFICATION_STATUSES } from '../domain/organization.js';
+import { DOCUMENT_KINDS } from '../domain/verification-document.js';
 
 const name = z.string().trim().min(1).max(160);
 const taxNumber = z
@@ -79,3 +81,32 @@ export const AddressResponse = z
   .meta({ id: 'Address' });
 
 export const AddressListResponse = z.object({ addresses: z.array(AddressResponse) });
+
+export const DocumentIdParam = z.uuid();
+
+export const AttachDocumentRequest = z.strictObject({
+  kind: z.enum(DOCUMENT_KINDS),
+  uploadKey: z
+    .string()
+    .regex(uploadKeyPattern('verification_document'))
+    .meta({ description: 'The key from POST /v1/uploads with kind verification_document.' }),
+});
+
+export const DocumentResponse = z
+  .object({
+    id: z.uuid(),
+    kind: z.enum(DOCUMENT_KINDS),
+    contentType: z.string(),
+    sizeBytes: z.number().int(),
+    createdAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'VerificationDocument' });
+
+export const DocumentListResponse = z.object({ documents: z.array(DocumentResponse) });
+
+export const DownloadUrlResponse = z
+  .object({
+    url: z.string().meta({ description: 'Valid until expiresAt; fetch it, do not store it.' }),
+    expiresAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'DownloadUrl' });
