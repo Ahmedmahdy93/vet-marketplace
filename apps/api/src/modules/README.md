@@ -81,6 +81,31 @@ own bound to `Settings` from `platform/index.ts` (`current()`). Admins change th
 `PUT /v1/admin/settings`, which carries the `version` they read and answers 409 when it is stale;
 every change is an audit entry (below).
 
+## Catalog terms, languages and VAT rates
+
+The terms that describe products (categories, brands, manufacturers, species, active ingredients,
+pack units) live in the Catalog module, one table per kind with a translation table (one row per
+language) and, for categories and brands, a slug table that keeps every address a page ever had
+per language, so an old address redirects and is never reused (architecture doc, "Multilingual
+data" and "SEO"). Terms are not reference data: staff create them through `/v1/admin/catalog/terms/{kind}`
+(one set of routes for every kind, exchanging translations keyed by language code) or load the
+spec's launch list once with `POST /v1/admin/catalog/launch-terms`, so `catalog.CatalogTermUpdated`
+(the text in every language) and `catalog.AuditRecorded` reach Search, Analytics and the audit log.
+`catalog/application/terms.ts` shows the shape: all languages written in one transaction, a slug
+made from the name unless one is given and kept on a rename, 409 `catalog.slug_taken` for an
+address another term has or once had. Public reads (`GET /v1/catalog/categories|brands|species`)
+take the request language and fall back by whole row in the order Platform's `Languages` gives
+(`order(requested)`: the requested language, the default, the rest); a module that holds
+translations binds a port of its own to that class, and `@vet/i18n`'s `pickTranslation` picks the
+row. `platform.languages` is reference data from a changeset (`GET /v1/languages`); a language marked
+`required_for_publish` must have a translation before a product goes live.
+
+Tax categories (`standard`, `exempt`, `reduced`, in `platform/domain/tax-rate.ts`) are what Catalog
+gives each product; `platform.tax_rates` holds the dated VAT percent of each, with periods that
+never overlap. Admins add a rate from a date with `POST /v1/admin/tax-rates`, which ends the
+current period and writes an audit entry; Checkout will copy `TaxRates.percentOn(category, day)`
+onto every order line, so a later change never touches an old order.
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first
@@ -163,7 +188,7 @@ with what erasure does to it, and CI fails when one is missing (`bin/personal-da
 | `identity`      | Users, credentials, social logins, sessions, OTP, staff roles, language preference, consent records                                                        | UserRegistered, UserErased                                                                                                                               |
 | `organizations` | Buyer organizations (clinics, shops, farms), buyer type, members and invites, addresses, verification documents and history                                | OrganizationCreated, MemberJoined, MemberRoleChanged, MemberRemoved, BuyerVerificationRequested, BuyerVerified, BuyerVerificationRejected, AuditRecorded |
 | `sellers`       | Seller profiles, location, delivery regions and fees, team members, status and its history, tax and VAT registration                                       | SellerUpdated, SellerApproved, SellerSuspended, SellerReinstated, SellerClosed                                                                           |
-| `catalog`       | Products, categories, brands, manufacturers, species, active ingredients, pack units, tax categories, product requests, translations and slug history      | ProductPublished, ProductUpdated, CatalogTermUpdated                                                                                                     |
+| `catalog`       | Products, categories, brands, manufacturers, species, active ingredients, pack units, tax categories, product requests, translations and slug history      | ProductPublished, ProductUpdated, CatalogTermUpdated, AuditRecorded                                                                                      |
 | `offers`        | Seller offers on products: price, tiers, MOQ, expiry; stock levels, reservations and own-stock receipts; read copies of seller status and delivery regions | OfferChanged, StockLow                                                                                                                                   |
 | `search`        | One search document per product and language, built from Catalog and Offers events; stop words and synonyms                                                | SearchPerformed (transient)                                                                                                                              |
 | `checkout`      | Carts, and checkout that splits into one order per seller                                                                                                  | CheckoutCompleted                                                                                                                                        |

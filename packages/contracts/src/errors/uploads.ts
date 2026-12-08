@@ -1,4 +1,4 @@
-import { def } from './catalog.js';
+import { def } from './definition.js';
 
 /**
  * Direct-to-S3 uploads (see "Security", Files, in the architecture doc): the API hands out a

@@ -1,4 +1,4 @@
-import { def } from './catalog.js';
+import { def } from './definition.js';
 
 /** Errors any module can raise, mapped from the status table in the architecture doc. */
 export const common = {
