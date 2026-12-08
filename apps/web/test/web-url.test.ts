@@ -19,7 +19,7 @@ describe('the public origin', () => {
     vi.stubEnv('WEB_URL', 'https://staging.example.com');
     vi.stubEnv('NODE_ENV', 'development');
     expect(secureCookies()).toBe(true);
-    vi.stubEnv('WEB_URL', 'http://vet-staging-123.me-south-1.elb.amazonaws.com');
+    vi.stubEnv('WEB_URL', 'http://vet-staging-123.eu-north-1.elb.amazonaws.com');
     vi.stubEnv('NODE_ENV', 'production');
     expect(secureCookies()).toBe(false);
     vi.stubEnv('WEB_URL', '');
