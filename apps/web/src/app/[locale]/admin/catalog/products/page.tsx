@@ -1,12 +1,15 @@
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { ProductCompletenessBadge } from '@/components/catalog/completeness-badge';
+import { ExportFailed } from '@/components/catalog/export-failed';
+import { ExportLink } from '@/components/catalog/export-link';
 import { ProductFilterForm } from '@/components/catalog/product-filter-form';
 import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/forms';
 import { requireStaff } from '@/lib/admin/server';
+import { exportPath, productExportQuery } from '@/lib/catalog/csv';
 import {
   languageOrder,
   pickText,
@@ -30,7 +33,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 
 export default async function ProductsPage({ params, searchParams }: PageProps) {
   const locale = await resolveLocale(params);
-  const filter = productFilterFrom(await searchParams);
+  const query = await searchParams;
+  const filter = productFilterFrom(query);
   const [claims, { products, nextCursor }, languages, categories, brands, t, format] =
     await Promise.all([
       requireStaff(locale, productsPath()),
@@ -52,12 +56,16 @@ export default async function ProductsPage({ params, searchParams }: PageProps) 
           <h2 className="text-h2">{t('title')}</h2>
           <p className="mt-1 text-body-sm text-muted-foreground">{t('intro')}</p>
         </div>
-        {isAdmin(claims.roles) && (
-          <Link href={productsPath('/new')} className={buttonVariants()}>
-            {t('new')}
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <ExportLink href={exportPath('products', productExportQuery(filter))} />
+          {isAdmin(claims.roles) && (
+            <Link href={productsPath('/new')} className={buttonVariants()}>
+              {t('new')}
+            </Link>
+          )}
+        </div>
       </div>
+      <ExportFailed status={query.export} />
       <ProductFilterForm
         filter={filter}
         languages={languages}

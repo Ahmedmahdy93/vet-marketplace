@@ -10,6 +10,7 @@ import { SkipLink } from '@/components/skip-link';
 import { direction, routing } from '@/i18n/routing';
 import { resolveLocale } from '@/i18n/server';
 import { plexArabic, plexMono } from '@/lib/fonts';
+import { webUrl } from '@/lib/web-url';
 import '@/styles/globals.css';
 
 interface LocaleLayoutProps {
@@ -25,7 +26,10 @@ export async function generateMetadata({ params }: LocaleLayoutProps): Promise<M
   const { locale } = await params;
   if (!hasLocale(routing.locales, locale)) return {};
   const t = await getTranslations({ locale, namespace: 'app' });
+  const base = webUrl();
   return {
+    // Canonical and hreflang links are absolute once the public origin is known.
+    ...(base !== undefined && { metadataBase: new URL(base) }),
     title: { default: t('name'), template: `%s · ${t('name')}` },
     description: t('tagline'),
   };
