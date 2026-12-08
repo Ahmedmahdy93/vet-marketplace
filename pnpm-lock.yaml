@@ -253,6 +253,8 @@ importers:
         specifier: ^7.3.2
         version: 7.3.2
 
+  apps/db-migrate: {}
+
   packages/contracts: {}
 
   packages/money:

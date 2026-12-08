@@ -1,0 +1,8 @@
+# Run as the database master role (RDS master, or postgres locally), tracking tables in `public`.
+# It holds only what module changelogs may not create: extensions, roles, schemas and shared domains.
+# Passwords are never in a changeset (they would change the checksum per environment);
+# the runner sets them after this changelog with `ALTER ROLE`.
+databaseChangeLog:
+  - include:
+      file: changes/202612071700_extensions_roles_schemas.sql
+      relativeToChangelogFile: true
