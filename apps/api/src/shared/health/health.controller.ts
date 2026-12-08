@@ -1,5 +1,9 @@
 import { Controller, Get } from '@nestjs/common';
+import { ApiOkResponse } from '@nestjs/swagger';
 import { SkipThrottle } from '@nestjs/throttler';
+import { z } from 'zod';
+
+const HealthStatus = z.object({ status: z.literal('ok') });
 
 /**
  * Shallow health check (`GET /v1/health`) for the load balancer and the uptime check.
@@ -10,7 +14,8 @@ import { SkipThrottle } from '@nestjs/throttler';
 @SkipThrottle()
 export class HealthController {
   @Get()
-  check(): { status: 'ok' } {
+  @ApiOkResponse({ description: 'The API process is up.', standardSchema: HealthStatus })
+  check(): z.infer<typeof HealthStatus> {
     return { status: 'ok' };
   }
 }

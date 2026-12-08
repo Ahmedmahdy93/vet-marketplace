@@ -2,3 +2,7 @@ packages:
   - apps/*
   - packages/*
   - tools/*
+
+# Scarf is install-time telemetry inside swagger-ui-dist; its script never runs.
+allowBuilds:
+  '@scarf/scarf': false
