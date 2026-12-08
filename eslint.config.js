@@ -1,6 +1,9 @@
 // @ts-check
 import js from '@eslint/js';
+import nextPlugin from '@next/eslint-plugin-next';
 import prettier from 'eslint-config-prettier';
+import jsxA11y from 'eslint-plugin-jsx-a11y';
+import reactHooks from 'eslint-plugin-react-hooks';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import vetRules from '@vet/eslint-rules';
@@ -10,6 +13,19 @@ const DECIMAL_LIBRARIES = {
   group: ['big.js', 'bignumber.js', 'decimal.js'],
   message: 'Use Money and Percent from @vet/money.',
 };
+
+/** next-intl's wrappers keep the locale prefix; the plain Next.js ones would drop it. */
+const LOCALE_UNAWARE_NAVIGATION = [
+  {
+    group: ['next/link'],
+    message: 'Use Link from @/i18n/navigation: it keeps the locale prefix.',
+  },
+  {
+    group: ['next/navigation'],
+    importNames: ['redirect', 'permanentRedirect', 'usePathname', 'useRouter'],
+    message: 'Use the locale-aware version from @/i18n/navigation.',
+  },
+];
 
 /** Packages that must stay out of business rules and use cases. */
 const FRAMEWORK_AND_DB = [
@@ -32,11 +48,15 @@ export default tseslint.config(
       '**/node_modules/**',
       // Generated from the database by apps/api/scripts/database-types.js.
       'apps/api/src/modules/*/infrastructure/database.types.ts',
+      // Generated from apps/api/openapi.json by apps/web/scripts/api-types.js.
+      'apps/web/src/lib/api/schema.d.ts',
+      'apps/web/.next/**',
+      'apps/web/next-env.d.ts',
     ],
   },
   js.configs.recommended,
   {
-    files: ['**/*.ts'],
+    files: ['**/*.ts', '**/*.tsx'],
     extends: [tseslint.configs.strictTypeChecked, tseslint.configs.stylisticTypeChecked],
     languageOptions: {
       parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
@@ -87,6 +107,22 @@ export default tseslint.config(
     files: ['apps/api/src/modules/*/domain/**/*.ts', 'apps/api/src/modules/*/application/**/*.ts'],
     rules: {
       'no-restricted-imports': ['error', { patterns: [DECIMAL_LIBRARIES, ...FRAMEWORK_AND_DB] }],
+    },
+  },
+  {
+    // The web app: Next.js rules, React hooks (with the React Compiler's checks) and accessibility.
+    files: ['apps/web/**/*.ts', 'apps/web/**/*.tsx'],
+    extends: [
+      nextPlugin.configs['core-web-vitals'],
+      reactHooks.configs.flat.recommended,
+      jsxA11y.flatConfigs.recommended,
+    ],
+    settings: { next: { rootDir: 'apps/web' } },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        { patterns: [DECIMAL_LIBRARIES, ...LOCALE_UNAWARE_NAVIGATION] },
+      ],
     },
   },
   {

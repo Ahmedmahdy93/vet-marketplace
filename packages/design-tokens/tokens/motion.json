@@ -1,0 +1,22 @@
+{
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "fast": {
+        "$value": "120ms",
+        "$description": "Hover and pressed colour changes."
+      },
+      "base": {
+        "$value": "200ms",
+        "$description": "Card lift, sheet and menu open."
+      }
+    },
+    "ease": {
+      "$type": "cubicBezier",
+      "standard": {
+        "$value": [0.2, 0.0, 0.0, 1.0],
+        "$description": "Easing for all UI transitions."
+      }
+    }
+  }
+}

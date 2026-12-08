@@ -15,14 +15,15 @@ design live in three documents: the
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `apps/api`                 | NestJS backend: the `/v1` REST API (`src/main.ts`) and the background worker (`src/worker.ts`). One **modular monolith** with 15 business modules in `src/modules`.                                                      |
 | `apps/db-migrate`          | Liquibase migrations: the bootstrap changelog (roles, schemas, extensions) and one changelog per module, with the runner CI uses to prove every changeset rolls back.                                                    |
+| `apps/web`                 | Next.js web app, Arabic first (`/ar`, `/en`): the design system as Tailwind + shadcn/ui on Base UI, a typed API client generated from `apps/api/openapi.json`, error pages with support codes, the consent banner.       |
+| `apps/infra`               | AWS CDK stacks and the deploy script (see `apps/infra/README.md`). Each app's Dockerfile sits next to it.                                                                                                                |
 | `packages/money`           | Exact money in Egyptian pounds: `Money`, `Percent` and the formatter on big.js, the only place that library is allowed.                                                                                                  |
 | `packages/contracts`       | Shared API contracts: the error catalog (`<module>.<reason>` codes with statuses and typed params), `DomainError`, and the RFC 9457 problem details shape. Later: the Zod request schemas the web and mobile apps share. |
 | `packages/i18n`            | Languages (Arabic default, English), per-request language resolution, Arabic digit normalisation, and the ICU message files for error and UI text in both languages.                                                     |
+| `packages/design-tokens`   | The design system as W3C DTCG token files; Style Dictionary builds them into the theme CSS the web app imports (palette, roles, radius, shadows, type styles).                                                           |
 | `tools/eslint`             | Our own ESLint rule that keeps modules apart (see below).                                                                                                                                                                |
 | `docker-compose.yml`       | PostgreSQL 18 and Redis for local development.                                                                                                                                                                           |
 | `.github/workflows/ci.yml` | The checks every pull request must pass.                                                                                                                                                                                 |
-
-Coming in later milestones: the Next.js web app in `apps/web` (Phase 3).
 
 ## Getting started
 
@@ -38,6 +39,7 @@ DB_RUNNER=docker pnpm db:migrate   # create roles, schemas and tables (or instal
 pnpm build               # compile everything
 pnpm --filter @vet/api start
 curl http://localhost:3000/v1/health   # {"status":"ok"}
+pnpm --filter @vet/web dev             # the web app on http://localhost:3001 (Arabic at /ar, English at /en)
 ```
 
 ## Everyday commands
@@ -52,6 +54,8 @@ curl http://localhost:3000/v1/health   # {"status":"ok"}
 | `pnpm --filter @vet/api db:types`            | Regenerate each module's table types from the migrated database. CI fails if they are stale.               |
 | `pnpm --filter @vet/api test:db`             | The query layer and event tests, on a throwaway copy of your migrated local database and your local Redis. |
 | `pnpm openapi`                               | Regenerate `apps/api/openapi.json` from the route schemas. A test fails while it is stale.                 |
+| `pnpm --filter @vet/web api:types`           | Regenerate the web app's API types from `apps/api/openapi.json`. A test fails while they are stale.        |
+| `pnpm --filter @vet/design-tokens build`     | Rebuild the theme CSS from the token files (runs as part of `pnpm build`).                                 |
 
 ## Deploying
 

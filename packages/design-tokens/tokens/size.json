@@ -1,0 +1,42 @@
+{
+  "size": {
+    "$type": "dimension",
+    "$description": "Control heights and icon sizes; the Tailwind utility in each description is the way to use them.",
+    "control-h-sm": {
+      "$value": "36px",
+      "$description": "Small buttons and steppers in dense desktop tables only (h-9)."
+    },
+    "control-h-md": {
+      "$value": "44px",
+      "$description": "Default height of buttons, inputs, selects, steppers; the minimum touch target (h-11)."
+    },
+    "control-h-lg": {
+      "$value": "52px",
+      "$description": "Checkout and hero calls to action, the mobile sticky bar button (h-13)."
+    },
+    "icon-sm": {
+      "$value": "16px",
+      "$description": "Icons in badges, offer facts, sm buttons (size-4)."
+    },
+    "icon-md": {
+      "$value": "20px",
+      "$description": "Default icon size (size-5)."
+    },
+    "icon-lg": {
+      "$value": "24px",
+      "$description": "Navigation and choice card icons (size-6)."
+    },
+    "thumb-sm": {
+      "$value": "64px",
+      "$description": "Cart line thumbnails (size-16)."
+    },
+    "thumb-md": {
+      "$value": "96px",
+      "$description": "Order and quote line thumbnails on desktop (size-24)."
+    },
+    "container-max": {
+      "$value": "1280px",
+      "$description": "Max content width of storefront and dashboards (max-w-7xl)."
+    }
+  }
+}

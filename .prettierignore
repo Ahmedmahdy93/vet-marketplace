@@ -1,4 +1,8 @@
 pnpm-lock.yaml
 dist/
+.next/
+apps/web/next-env.d.ts
+# Generated from apps/api/openapi.json.
+apps/web/src/lib/api/schema.d.ts
 .turbo/
 coverage/

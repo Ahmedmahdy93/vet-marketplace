@@ -1,0 +1,33 @@
+{
+  "radius": {
+    "base": {
+      "$type": "dimension",
+      "$value": "0.625rem",
+      "$description": "The base value (shadcn `--radius`). Change this one to reshape everything."
+    },
+    "scale": {
+      "$type": "number",
+      "$description": "Multipliers of radius.base, as shadcn derives them.",
+      "sm": {
+        "$value": 0.6,
+        "$description": "Badges, checkboxes, small thumbnails."
+      },
+      "md": {
+        "$value": 0.8,
+        "$description": "Buttons, inputs, selects, steppers, cart thumbnails."
+      },
+      "lg": {
+        "$value": 1,
+        "$description": "Alerts, menus, popovers."
+      },
+      "xl": {
+        "$value": 1.4,
+        "$description": "Cards, panels, tables, choice cards."
+      },
+      "2xl": {
+        "$value": 1.8,
+        "$description": "Dialogs and the mobile bottom sheet."
+      }
+    }
+  }
+}

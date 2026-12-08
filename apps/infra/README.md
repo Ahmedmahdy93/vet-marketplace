@@ -6,13 +6,13 @@ as code and deployed by GitHub Actions. Nothing here is deployed by hand except 
 
 ## Stacks
 
-| Stack                  | Holds                                                                                                                                  | Deployed by                           |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `vet-account`          | The ECR repositories `vet/api` and `vet/db-migrate`, the `vet-github-deploy` role GitHub assumes through OpenID Connect, a cost budget | You, once per AWS account             |
-| `vet-<env>-network`    | VPC with public, app and data subnets, NAT, the security groups, the ECS cluster                                                       | `scripts/deploy.sh`                   |
-| `vet-<env>-data`       | RDS PostgreSQL 18, ElastiCache Redis (noeviction, TLS, auth token), the uploads bucket, secrets, the alerts topic and database alarms  | `scripts/deploy.sh`                   |
-| `vet-<env>-db-migrate` | The `db-bootstrap` and `db-migrate` Fargate task definitions for the current image tag                                                 | `scripts/deploy.sh`, before migrating |
-| `vet-<env>-app`        | The API service behind the load balancer and the worker service, both with the circuit breaker, plus API alarms                        | `scripts/deploy.sh`, after migrating  |
+| Stack                  | Holds                                                                                                                                             | Deployed by                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `vet-account`          | The ECR repositories `vet/api`, `vet/web` and `vet/db-migrate`, the `vet-github-deploy` role GitHub assumes through OpenID Connect, a cost budget | You, once per AWS account             |
+| `vet-<env>-network`    | VPC with public, app and data subnets, NAT, the security groups, the ECS cluster                                                                  | `scripts/deploy.sh`                   |
+| `vet-<env>-data`       | RDS PostgreSQL 18, ElastiCache Redis (noeviction, TLS, auth token), the uploads bucket, secrets, the alerts topic and database alarms             | `scripts/deploy.sh`                   |
+| `vet-<env>-db-migrate` | The `db-bootstrap` and `db-migrate` Fargate task definitions for the current image tag                                                            | `scripts/deploy.sh`, before migrating |
+| `vet-<env>-app`        | The API service behind the load balancer and the worker service, both with the circuit breaker, plus API alarms                                   | `scripts/deploy.sh`, after migrating  |
 
 Secrets live in Secrets Manager under `vet/<env>/…` and reach a process only as an environment
 variable injected by ECS: the RDS master goes to `db-bootstrap` alone, `db-migrator` to

@@ -1,0 +1,62 @@
+{
+  "app": {
+    "name": "Vet Marketplace",
+    "tagline": "All your clinic's supplies in one place"
+  },
+  "nav": {
+    "home": "Home",
+    "skipToContent": "Skip to content",
+    "language": "Change language"
+  },
+  "home": {
+    "eyebrow": "For veterinary clinics in Egypt",
+    "title": "All your clinic's supplies in one place",
+    "intro": "Veterinary medicines and supplies from approved suppliers, at wholesale prices for clinics, delivered in Cairo and Alexandria.",
+    "points": {
+      "suppliers": {
+        "title": "Approved suppliers",
+        "text": "Genuine products from known distributors, with a clear invoice on every order."
+      },
+      "prices": {
+        "title": "Wholesale prices",
+        "text": "Price tiers and minimum orders made for clinics, and reordering in one tap."
+      },
+      "payment": {
+        "title": "Cash on delivery or InstaPay",
+        "text": "Pay the way that suits you and follow every order until it reaches your clinic."
+      }
+    },
+    "soon": "Sign-up for clinics opens soon."
+  },
+  "errors": {
+    "title": "Something went wrong",
+    "detail": "Try again. If the problem continues, send us the support code below.",
+    "tryAgain": "Try again",
+    "supportCode": "Support code",
+    "backHome": "Back to the home page",
+    "notFound": {
+      "title": "Page not found",
+      "detail": "The link may have changed or the page was removed."
+    },
+    "api": {
+      "network": "You are offline. Check the connection and try again.",
+      "timeout": "The request took too long. Try again.",
+      "unauthenticated": "Sign in to continue.",
+      "forbidden": "You do not have permission for this action.",
+      "notFound": "We could not find what you were looking for.",
+      "tooMany": "Too many requests in a short time. Wait a moment and try again.",
+      "unavailable": "The service is unavailable right now. Try again shortly.",
+      "unknown": "The request could not be completed."
+    }
+  },
+  "consent": {
+    "title": "Privacy and cookies",
+    "text": "We use cookies the site needs to work. With your consent, we also use anonymous analytics to improve it.",
+    "accept": "Allow analytics",
+    "reject": "Only what is necessary"
+  },
+  "footer": {
+    "rights": "© {year} {name}. All rights reserved.",
+    "egyptOnly": "Egypt only, with prices in Egyptian pounds."
+  }
+}
