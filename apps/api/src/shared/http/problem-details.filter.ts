@@ -3,6 +3,7 @@ import {
   Catch,
   type ExceptionFilter,
   HttpException,
+  Inject,
   Logger,
 } from '@nestjs/common';
 import {
@@ -17,6 +18,8 @@ import {
 } from '@vet/contracts';
 import { errorText, type Language, validationIssueText } from '@vet/i18n';
 import type { Request, Response } from 'express';
+import { DatabaseUnavailableError } from '../database/unit-of-work.js';
+import { ERROR_REPORTER, type ErrorReporter } from '../sentry/error-reporter.js';
 import { contextOf } from './request-context.js';
 import { RequestValidationError, type SchemaIssue } from './request-validation.pipe.js';
 
@@ -50,6 +53,8 @@ interface Classified {
 export class ProblemDetailsFilter implements ExceptionFilter {
   private readonly logger = new Logger(ProblemDetailsFilter.name);
 
+  constructor(@Inject(ERROR_REPORTER) private readonly reporter: ErrorReporter) {}
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const http = host.switchToHttp();
     const req = http.getRequest<Request>();
@@ -82,6 +87,11 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
     if (classified.level === 'error') this.logger.error(line);
     else this.logger.warn(line);
+    // Sentry gets what nobody expected: 500s and statement timeouts. A DomainError the client can
+    // act on, or a busy database that a retry resolves, is only logged.
+    if (status === 500 || isStatementTimeout(exception)) {
+      this.reporter.report(exception, { requestId, code: classified.code });
+    }
 
     if (status === 401) res.setHeader('WWW-Authenticate', 'Bearer');
     const retryAfter = classified.params.retryAfterSeconds;
@@ -93,6 +103,10 @@ export class ProblemDetailsFilter implements ExceptionFilter {
       .set('Content-Type', 'application/problem+json; charset=utf-8')
       .send(JSON.stringify(body));
   }
+}
+
+function isStatementTimeout(exception: unknown): boolean {
+  return exception instanceof DatabaseUnavailableError && exception.sqlState === '57014';
 }
 
 /** `instanceof` alone would narrow to `DomainError<any>`; this keeps the code typed. */
