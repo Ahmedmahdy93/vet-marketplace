@@ -23,6 +23,23 @@ by reacting to its events. The ESLint boundary rule (`tools/eslint/module-bounda
 the build on anything else, and `domain/` and `application/` may not import NestJS or database
 packages.
 
+## Use cases and ports
+
+`application/` holds plain classes (no decorators) that depend on ports: interfaces in
+`application/ports.ts` for the repositories, the password hasher, the token issuer and the
+outbox. The module file wires them with `useFactory` and binds each port to its
+`infrastructure/` implementation (see `identity/identity.module.ts`), so a use case is tested
+with fakes and the framework stays in `api/` and `infrastructure/`.
+
+## Who is calling
+
+Every route needs a bearer access token unless it is marked `@Public()` (`apps/api/src/shared/auth`).
+`@CurrentUser()` gives the `Principal`: user id, session id, staff roles and preferred language.
+Staff routes carry `@Roles('ops')` or `@Roles('admin')`; `admin` satisfies `ops`. The signed-in user
+is also the default `actor` of every event published in the request. Ownership checks (a buyer sees
+only its organization, a seller only its own orders) belong to the module that owns the rows, and
+answer 404, not 403.
+
 ## Events
 
 A module publishes its events through its outbox and reacts to other modules' events with

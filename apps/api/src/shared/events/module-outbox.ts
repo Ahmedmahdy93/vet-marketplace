@@ -16,7 +16,7 @@ export interface PublishInput<Payload extends Record<string, unknown>> {
   /** The aggregate's version after this change, so copies can order events of one aggregate. */
   readonly sequenceNumber: number;
   readonly payload: Payload;
-  /** Default: nobody, meaning the system. Identity will supply the signed-in user later. */
+  /** Default: the signed-in user of the request, or null when the system acts. */
   readonly actor?: EventActor | null;
 }
 
@@ -46,6 +46,7 @@ export class ModuleOutbox {
       );
     }
     const id = uuidv7();
+    const actor = input.actor === undefined ? (this.context.actor() ?? null) : input.actor;
     await this.db.query
       .insertInto('outboxEvents')
       .values({
@@ -56,8 +57,7 @@ export class ModuleOutbox {
         aggregateId: input.aggregateId,
         sequenceNumber: input.sequenceNumber,
         payload: JSON.stringify(input.payload),
-        actor:
-          input.actor === undefined || input.actor === null ? null : JSON.stringify(input.actor),
+        actor: actor === null ? null : JSON.stringify(actor),
         requestContext: JSON.stringify(this.context.get() ?? null),
       })
       .execute();
