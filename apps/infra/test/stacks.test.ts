@@ -8,7 +8,7 @@ import { DataStack } from '../src/data-stack.js';
 import { DbMigrateStack } from '../src/db-migrate-stack.js';
 import { NetworkStack } from '../src/network-stack.js';
 
-const env = { account: '123456789012', region: 'me-south-1' };
+const env = { account: '123456789012', region: 'eu-north-1' };
 
 function synth(context: Record<string, string> = {}) {
   const app = new App({
