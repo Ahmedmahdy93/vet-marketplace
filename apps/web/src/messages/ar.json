@@ -280,7 +280,8 @@
       "settings": "الإعدادات",
       "features": "المزايا",
       "verifications": "طلبات التوثيق",
-      "auditLog": "سجل التدقيق"
+      "auditLog": "سجل التدقيق",
+      "catalog": "الكتالوج"
     },
     "readOnly": "المديرون وحدهم يغيّرون هذه القيم، ويمكنك الاطلاع عليها.",
     "unknownUser": "مستخدم غير معروف",
@@ -395,12 +396,25 @@
       "entities": {
         "settings": "إعدادات المنصة",
         "featureSwitch": "مفتاح ميزة",
-        "organization": "منشأة"
+        "organization": "منشأة",
+        "product": "منتج",
+        "category": "فئة",
+        "brand": "علامة تجارية",
+        "manufacturer": "شركة مصنّعة",
+        "species": "نوع حيوان",
+        "activeIngredient": "مادة فعّالة",
+        "packUnit": "وحدة تعبئة"
       },
       "actions": {
         "settingsUpdated": "تغيير الإعدادات",
         "featureToggled": "تبديل مفتاح ميزة",
-        "verificationDecided": "قرار توثيق"
+        "verificationDecided": "قرار توثيق",
+        "productCreated": "إنشاء منتج",
+        "productUpdated": "تعديل منتج",
+        "productPublished": "نشر منتج",
+        "productUnpublished": "إزالة منتج من المتجر",
+        "productDeleted": "حذف منتج",
+        "term": "{verb, select, created {إضافة {kind}} updated {تعديل {kind}} other {حذف {kind}}}"
       },
       "fields": {
         "enabled": "التفعيل",
@@ -408,7 +422,23 @@
         "defaultCommissionPercent": "العمولة الافتراضية",
         "promoMonths": "أشهر بلا عمولة",
         "claimWindowDays": "مدة الشكاوى (أيام)",
-        "settlementGraceDays": "مهلة التسوية (أيام)"
+        "settlementGraceDays": "مهلة التسوية (أيام)",
+        "status": "الحالة",
+        "barcode": "الباركود",
+        "categoryId": "الفئة",
+        "brandId": "العلامة التجارية",
+        "manufacturerId": "الشركة المصنّعة",
+        "packQuantity": "حجم العبوة",
+        "packUnitCode": "وحدة التعبئة",
+        "dispensingClass": "طريقة الصرف",
+        "storageClass": "التخزين",
+        "taxCategory": "فئة ضريبة القيمة المضافة",
+        "speciesCodes": "أنواع الحيوانات",
+        "ingredients": "المواد الفعّالة",
+        "images": "الصور",
+        "code": "الكود",
+        "parentId": "الفئة الأم",
+        "position": "الترتيب"
       },
       "on": "مفعّلة",
       "off": "متوقفة",
@@ -417,6 +447,211 @@
       "percent": "{value}%",
       "request": "الطلب",
       "older": "سجلات أقدم"
+    },
+    "catalog": {
+      "nav": {
+        "label": "أقسام الكتالوج",
+        "products": "المنتجات",
+        "terms": "المصطلحات"
+      },
+      "languages": {
+        "required": "مطلوبة للنشر",
+        "missing": "لا نص بعد"
+      },
+      "translations": {
+        "name": "الاسم",
+        "description": "الوصف",
+        "descriptionHint": "ما يحتاج المشتري إلى معرفته. لا يُنشر المنتج قبل كتابته.",
+        "slug": "العنوان (slug)",
+        "slugHint": "إن تُرك فارغًا يُشتق من الاسم: كلمات صغيرة تفصلها شرطات، وبالعربية كلمات عربية. تستخدمه الصفحات العامة، وتبقى العناوين القديمة تعمل."
+      },
+      "completeness": {
+        "deleted": "محذوف",
+        "published": "منشور",
+        "ready": "جاهز للنشر",
+        "incomplete": "{count, plural, zero {لا نواقص} one {نقص واحد} two {نقصان} few {{n} نواقص} many {{n} نقصًا} other {{n} نقص}}",
+        "complete": "مكتمل",
+        "missing": "{count, plural, zero {لا لغات ناقصة} one {تنقصه لغة واحدة} two {تنقصه لغتان} few {تنقصه {n} لغات} many {تنقصه {n} لغة} other {تنقصه {n} لغة}}"
+      },
+      "gaps": {
+        "none": "كل ما يحتاجه النشر موجود.",
+        "translation": "{field} بـ{language}",
+        "packQuantity": "حجم العبوة",
+        "packUnitCode": "وحدة التعبئة"
+      },
+      "products": {
+        "title": "المنتجات",
+        "intro": "كل منتجات الكتالوج، الأحدث أولًا. يبقى المنتج مسودة حتى يكون له اسم ووصف وعنوان بكل لغة وحجم عبوة، ثم يُنشر.",
+        "new": "منتج جديد",
+        "newIntro": "يبدأ المنتج مسودة. انشره من صفحته بعد اكتمال النص.",
+        "empty": "لا منتجات مطابقة.",
+        "more": "منتجات أخرى",
+        "untitled": "منتج بلا اسم",
+        "noCategory": "بلا فئة",
+        "noBrand": "بلا علامة تجارية",
+        "noBarcode": "بلا باركود",
+        "edit": "تعديل",
+        "details": "البيانات",
+        "updated": "آخر تعديل {date}",
+        "created": "أُنشئ في {date}",
+        "changedBy": "عدّله {name} في {date}",
+        "filters": {
+          "q": "الاسم أو الباركود",
+          "status": "الحالة",
+          "anyStatus": "كل الحالات",
+          "category": "الفئة",
+          "anyCategory": "كل الفئات",
+          "brand": "العلامة التجارية",
+          "anyBrand": "كل العلامات",
+          "missingLanguage": "ينقصه نص بـ",
+          "anyLanguage": "أي لغة",
+          "apply": "تطبيق",
+          "clear": "مسح"
+        },
+        "statuses": {
+          "draft": "مسودة",
+          "published": "منشور"
+        },
+        "form": {
+          "saved": "تم الحفظ.",
+          "classification": "التصنيف",
+          "category": "الفئة",
+          "categoryPlaceholder": "اختر فئة",
+          "brand": "العلامة التجارية",
+          "none": "بدون",
+          "manufacturer": "الشركة المصنّعة",
+          "barcode": "الباركود (GTIN)",
+          "barcodeHint": "8 أو 12 أو 13 أو 14 رقمًا كما هو مطبوع على العبوة. لا يتكرر بين المنتجات غير المحذوفة.",
+          "pack": "العبوة والتصنيفات",
+          "packQuantity": "حجم العبوة",
+          "packHint": "مع الوحدة: 100 مل، 50 قرصًا. مطلوب للنشر.",
+          "packUnit": "وحدة التعبئة",
+          "packUnitPlaceholder": "اختر وحدة",
+          "dispensingClass": "طريقة الصرف",
+          "dispensing": {
+            "otc": "بدون وصفة",
+            "prescription": "بوصفة طبية",
+            "controlled": "مراقَب"
+          },
+          "storageClass": "التخزين",
+          "storage": {
+            "ambient": "درجة حرارة الغرفة",
+            "chilled": "مبرّد (2–8 °م)",
+            "frozen": "مجمّد"
+          },
+          "taxCategory": "فئة ضريبة القيمة المضافة",
+          "tax": {
+            "standard": "السعر العام",
+            "exempt": "معفى",
+            "reduced": "سعر مخفّض"
+          },
+          "species": "أنواع الحيوانات",
+          "speciesHint": "كل حيوان يُستخدم له المنتج.",
+          "noSpecies": "لا أنواع حيوانات بعد. أضفها من المصطلحات أولًا.",
+          "ingredients": "المواد الفعّالة",
+          "ingredientsHint": "بترتيبها على العبوة، مع تركيز كل منها.",
+          "noIngredients": "لا مواد فعّالة بعد. أضفها من المصطلحات أولًا.",
+          "ingredient": "المادة",
+          "ingredientPlaceholder": "اختر مادة",
+          "strength": "التركيز",
+          "strengthPlaceholder": "200 مجم",
+          "addIngredient": "إضافة مادة فعّالة",
+          "removeIngredient": "إزالة هذه المادة",
+          "texts": "النص بكل لغة",
+          "textsHint": "جنبًا إلى جنب، عمود لكل لغة. العمود الفارغ يحتفظ بما كان فيه.",
+          "create": "إنشاء المنتج",
+          "save": "حفظ التغييرات"
+        },
+        "publish": {
+          "title": "النشر",
+          "intro": "لا يرى المشترون إلا المنتجات المنشورة. يتحقق النشر من النص وحجم العبوة، ويمكن التراجع عن إزالة منتج من المتجر.",
+          "live": "في المتجر منذ {date}.",
+          "draft": "ليس في المتجر.",
+          "publish": "نشر",
+          "unpublish": "إزالة من المتجر",
+          "confirmUnpublish": "إزالة هذا المنتج من المتجر؟ لن يراه المشترون حتى يُنشر مرة أخرى."
+        },
+        "images": {
+          "title": "الصور",
+          "intro": "حتى {max} صور، والأولى هي الرئيسية. JPEG أو PNG أو WebP، حتى {size} ميجابايت لكل صورة.",
+          "empty": "لا صور بعد.",
+          "alt": "صورة المنتج {n}",
+          "main": "الصورة الرئيسية",
+          "position": "الصورة {n}",
+          "moveUp": "تقديم",
+          "moveDown": "تأخير",
+          "remove": "إزالة",
+          "confirmRemove": "إزالة هذه الصورة؟ سيُحذف الملف.",
+          "full": "لا مكان لصور أخرى. أزل صورة لإضافة أخرى.",
+          "upload": "إضافة صورة",
+          "uploading": "جارٍ الرفع…",
+          "attaching": "جارٍ الحفظ…",
+          "tooLarge": "الملف أكبر من {size} ميجابايت.",
+          "wrongType": "اختر صورة JPEG أو PNG أو WebP.",
+          "uploadFailed": "لم يكتمل الرفع. تحقق من الاتصال وحاول مرة أخرى."
+        },
+        "delete": {
+          "title": "الحذف",
+          "intro": "يختفي المنتج من المتجر والقوائم. يبقى السجل محفوظًا حتى تظل الطلبات السابقة مقروءة.",
+          "button": "حذف المنتج",
+          "confirm": "حذف «{name}»؟",
+          "deleted": "حُذف هذا المنتج في {date}. يمكن قراءته لا تعديله."
+        }
+      },
+      "terms": {
+        "title": "المصطلحات",
+        "intro": "القوائم التي تشير إليها المنتجات: الفئات والعلامات التجارية والشركات المصنّعة وأنواع الحيوانات والمواد الفعّالة ووحدات التعبئة، كل منها بكل لغة.",
+        "kindsLabel": "أنواع المصطلحات",
+        "kinds": {
+          "categories": "الفئات",
+          "brands": "العلامات التجارية",
+          "manufacturers": "الشركات المصنّعة",
+          "species": "أنواع الحيوانات",
+          "activeIngredients": "المواد الفعّالة",
+          "packUnits": "وحدات التعبئة"
+        },
+        "new": "{kind, select, categories {فئة جديدة} brands {علامة تجارية جديدة} manufacturers {شركة مصنّعة جديدة} species {نوع حيوان جديد} activeIngredients {مادة فعّالة جديدة} packUnits {وحدة تعبئة جديدة} other {مصطلح جديد}}",
+        "empty": "لا نتائج مطابقة.",
+        "untitled": "بلا اسم",
+        "edit": "تعديل",
+        "details": "البيانات",
+        "created": "أُنشئ في {date}",
+        "changedBy": "عدّله {name} في {date}",
+        "deletedOn": "حُذف في {date}. يمكن قراءته لا تعديله.",
+        "filters": {
+          "q": "الاسم أو الكود",
+          "missingLanguage": "ينقصه نص بـ",
+          "anyLanguage": "أي لغة",
+          "includeDeleted": "إظهار المحذوف أيضًا",
+          "apply": "تطبيق",
+          "clear": "مسح"
+        },
+        "launch": {
+          "intro": "حمّل قائمة الانطلاق من المواصفات: الفئات وأنواع الحيوانات ووحدات التعبئة التي يبدأ بها متجر بيطري. تكرار التحميل يضيف الناقص فقط.",
+          "button": "تحميل مصطلحات الانطلاق",
+          "created": "{count, plural, =0 {لم يُضف شيء جديد.} one {أُضيف مصطلح واحد.} two {أُضيف مصطلحان.} few {أُضيفت {n} مصطلحات.} many {أُضيف {n} مصطلحًا.} other {أُضيف {n} مصطلح.}}",
+          "existing": "{count, plural, =0 {لم يكن هناك شيء من قبل.} one {كان واحد موجودًا من قبل.} two {كان اثنان موجودين من قبل.} few {كان {n} موجودة من قبل.} many {كان {n} موجودًا من قبل.} other {كان {n} موجودًا من قبل.}}"
+        },
+        "form": {
+          "saved": "تم الحفظ.",
+          "code": "الكود",
+          "codeHint": "كود قصير ثابت مثل dog أو box: حروف لاتينية وأرقام وشرطات سفلية. لا يمكن تغييره لاحقًا.",
+          "codeFixed": "الكود ثابت بعد إنشاء المصطلح.",
+          "parent": "الفئة الأم",
+          "parentHint": "تكون الفئة في المستوى الأعلى أو تحت فئة واحدة من المستوى الأعلى.",
+          "topLevel": "المستوى الأعلى (بلا فئة أم)",
+          "position": "الترتيب",
+          "positionHint": "ترتيبها بين الفئات المجاورة، الأصغر أولًا.",
+          "create": "إنشاء",
+          "save": "حفظ التغييرات"
+        },
+        "delete": {
+          "title": "الحذف",
+          "intro": "لا يمكن حذف مصطلح ما زالت تشير إليه منتجات أو فئات، ويوضح الخطأ ذلك.",
+          "button": "حذف",
+          "confirm": "حذف «{name}»؟"
+        }
+      }
     }
   }
 }

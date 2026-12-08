@@ -11,6 +11,13 @@ const ENTITY_KEYS = {
   'platform.settings': 'settings',
   'platform.feature_switch': 'featureSwitch',
   'organizations.organization': 'organization',
+  'catalog.product': 'product',
+  'catalog.category': 'category',
+  'catalog.brand': 'brand',
+  'catalog.manufacturer': 'manufacturer',
+  'catalog.species': 'species',
+  'catalog.active_ingredient': 'activeIngredient',
+  'catalog.pack_unit': 'packUnit',
 } as const satisfies Record<(typeof AUDIT_ENTITY_TYPES)[number], string>;
 
 /** A GET form: the filters live in the URL, so a filtered view can be shared and paged. */
