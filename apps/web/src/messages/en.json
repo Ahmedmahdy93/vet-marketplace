@@ -10,7 +10,8 @@
     "account": "Account",
     "signIn": "Sign in",
     "signOut": "Sign out",
-    "organizations": "Organizations"
+    "organizations": "Organizations",
+    "admin": "Admin"
   },
   "home": {
     "eyebrow": "For veterinary clinics in Egypt",
@@ -267,5 +268,155 @@
   "footer": {
     "rights": "© {year} {name}. All rights reserved.",
     "egyptOnly": "Egypt only, with prices in Egyptian pounds."
+  },
+  "admin": {
+    "title": "Administration",
+    "roles": {
+      "ops": "Operations staff",
+      "admin": "Administrator"
+    },
+    "nav": {
+      "label": "Admin sections",
+      "settings": "Settings",
+      "features": "Features",
+      "verifications": "Verifications",
+      "auditLog": "Audit log"
+    },
+    "readOnly": "Only administrators can change these values. You can read them.",
+    "unknownUser": "Unknown user",
+    "settings": {
+      "title": "Platform settings",
+      "intro": "The values the whole marketplace runs with. Every change is recorded in the audit log.",
+      "fields": {
+        "defaultCommissionPercent": "Default commission",
+        "promoMonths": "Commission-free months for new sellers",
+        "claimWindowDays": "Claim window",
+        "settlementGraceDays": "Settlement grace period"
+      },
+      "hints": {
+        "defaultCommissionPercent": "The rate a new seller agreement starts from: 0 to 100, with up to two decimals.",
+        "promoMonths": "0 ends the launch promotion.",
+        "claimWindowDays": "Days after delivery in which a buyer can report a defective or expired item.",
+        "settlementGraceDays": "Days after a settlement's due date before it counts as overdue."
+      },
+      "percent": "{value}%",
+      "months": "{count, plural, =0 {No months} one {{n} month} other {{n} months}}",
+      "days": "{count, plural, =0 {No days} one {{n} day} other {{n} days}}",
+      "lastChanged": "Last change",
+      "neverChanged": "Launch values, never changed.",
+      "changedBy": "{name} on {date}",
+      "edit": "Change the settings",
+      "editIntro": "Changes take effect at once. Existing seller agreements keep their own rates.",
+      "submit": "Save settings",
+      "saved": "Saved. The change is in the audit log."
+    },
+    "features": {
+      "title": "Feature switches",
+      "intro": "Turn parts of the marketplace on or off without a release. Every flip is recorded in the audit log.",
+      "on": "On",
+      "off": "Off",
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "confirmOn": "Turn on \"{name}\"?",
+      "confirmOff": "Turn off \"{name}\"?",
+      "untouched": "Not changed since launch.",
+      "changedBy": "Changed by {name} on {date}",
+      "keys": {
+        "buyer_verification": {
+          "title": "Buyer verification",
+          "description": "Clinics and businesses can send their documents and ask to be verified."
+        },
+        "sms_otp": {
+          "title": "Sign-in codes by SMS",
+          "description": "People can sign in with a one-time code sent to their mobile number."
+        },
+        "quotes": {
+          "title": "Requests for quotes",
+          "description": "Buyers can ask sellers for a quote on large orders."
+        },
+        "social_login": {
+          "title": "Google and Apple sign-in",
+          "description": "People can sign in with a Google or Apple account."
+        }
+      }
+    },
+    "verifications": {
+      "title": "Verification requests",
+      "intro": "Organizations waiting for a decision, oldest first. Check the documents, then approve or reject.",
+      "empty": "No requests are waiting.",
+      "submitted": "Asked on {date}",
+      "submittedAt": "Asked on",
+      "documents": "{count, plural, =0 {No documents} one {{n} document} other {{n} documents}}",
+      "review": "Review",
+      "details": "Organization",
+      "taxNumber": "Tax registration number",
+      "documentsTitle": "Documents",
+      "documentsIntro": "Each link opens the file in a new tab and works for a few minutes.",
+      "noDocuments": "No documents were attached.",
+      "open": "Open",
+      "documentMeta": "{type} · {size} · {date}",
+      "sizeKb": "{value} KB",
+      "sizeMb": "{value} MB",
+      "documentError": "The document could not be opened.",
+      "kinds": {
+        "commercial_register": "Commercial register",
+        "tax_card": "Tax card",
+        "practice_licence": "Practice licence",
+        "other": "Other document"
+      },
+      "decision": {
+        "title": "Decision",
+        "intro": "The buyer sees the result and, for a rejection, the reason.",
+        "question": "Your decision",
+        "verified": "Approve",
+        "verifiedHint": "The organization becomes verified.",
+        "rejected": "Reject",
+        "rejectedHint": "The organization can ask again with better documents.",
+        "reason": "Reason",
+        "reasonHint": "Required for a rejection, up to 500 characters. The buyer sees it.",
+        "submitVerify": "Approve the organization",
+        "submitReject": "Reject the request"
+      }
+    },
+    "auditLog": {
+      "title": "Audit log",
+      "intro": "Who changed what, newest first, with every value before and after the change.",
+      "filters": {
+        "entityType": "What changed",
+        "allTypes": "Everything",
+        "entityId": "Record id",
+        "actorId": "Changed by (user id)",
+        "apply": "Apply",
+        "clear": "Clear"
+      },
+      "empty": "No entries match.",
+      "system": "System",
+      "by": "By {name}",
+      "entities": {
+        "settings": "Platform settings",
+        "featureSwitch": "Feature switch",
+        "organization": "Organization"
+      },
+      "actions": {
+        "settingsUpdated": "Settings changed",
+        "featureToggled": "Feature switch flipped",
+        "verificationDecided": "Verification decided"
+      },
+      "fields": {
+        "enabled": "Enabled",
+        "verificationStatus": "Verification status",
+        "defaultCommissionPercent": "Default commission",
+        "promoMonths": "Commission-free months",
+        "claimWindowDays": "Claim window (days)",
+        "settlementGraceDays": "Settlement grace (days)"
+      },
+      "on": "On",
+      "off": "Off",
+      "none": "—",
+      "to": "to",
+      "percent": "{value}%",
+      "request": "Request",
+      "older": "Older entries"
+    }
   }
 }

@@ -1,7 +1,8 @@
-import { Building2, LogOut, UserRound } from 'lucide-react';
+import { Building2, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
+import { isStaff } from '@/lib/admin/forms';
 import { signOut } from '@/lib/auth/actions';
 import { currentClaims } from '@/lib/auth/server';
 import { LanguageSwitcher } from './language-switcher';
@@ -26,6 +27,16 @@ export async function SiteHeader() {
                 <Building2 aria-hidden="true" />
                 <span className="hidden sm:inline">{t('nav.organizations')}</span>
               </Link>
+              {isStaff(claims.roles) && (
+                <Link
+                  href="/admin"
+                  aria-label={t('nav.admin')}
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                >
+                  <ShieldCheck aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('nav.admin')}</span>
+                </Link>
+              )}
               <Link
                 href="/account"
                 aria-label={t('nav.account')}

@@ -10,7 +10,8 @@
     "account": "حسابي",
     "signIn": "تسجيل الدخول",
     "signOut": "تسجيل الخروج",
-    "organizations": "المنشآت"
+    "organizations": "المنشآت",
+    "admin": "الإدارة"
   },
   "home": {
     "eyebrow": "للعيادات البيطرية في مصر",
@@ -267,5 +268,155 @@
   "footer": {
     "rights": "© {year} {name}. جميع الحقوق محفوظة.",
     "egyptOnly": "نخدم مصر فقط، والأسعار بالجنيه المصري."
+  },
+  "admin": {
+    "title": "الإدارة",
+    "roles": {
+      "ops": "فريق العمليات",
+      "admin": "مدير النظام"
+    },
+    "nav": {
+      "label": "أقسام الإدارة",
+      "settings": "الإعدادات",
+      "features": "المزايا",
+      "verifications": "طلبات التوثيق",
+      "auditLog": "سجل التدقيق"
+    },
+    "readOnly": "المديرون وحدهم يغيّرون هذه القيم، ويمكنك الاطلاع عليها.",
+    "unknownUser": "مستخدم غير معروف",
+    "settings": {
+      "title": "إعدادات المنصة",
+      "intro": "القيم التي يعمل بها المتجر كله. كل تغيير يُسجَّل في سجل التدقيق.",
+      "fields": {
+        "defaultCommissionPercent": "العمولة الافتراضية",
+        "promoMonths": "أشهر بلا عمولة للبائعين الجدد",
+        "claimWindowDays": "مدة الشكاوى",
+        "settlementGraceDays": "مهلة التسوية"
+      },
+      "hints": {
+        "defaultCommissionPercent": "النسبة التي تبدأ بها اتفاقية البائع الجديد: من 0 إلى 100، وبخانتين عشريتين على الأكثر.",
+        "promoMonths": "0 ينهي عرض الإطلاق.",
+        "claimWindowDays": "الأيام بعد التسليم التي يمكن للمشتري خلالها الإبلاغ عن منتج معيب أو منتهي الصلاحية.",
+        "settlementGraceDays": "الأيام بعد تاريخ استحقاق التسوية قبل أن تُعدّ متأخرة."
+      },
+      "percent": "{value}%",
+      "months": "{count, plural, =0 {بلا أشهر} one {شهر واحد} two {شهران} few {{n} أشهر} many {{n} شهراً} other {{n} شهر}}",
+      "days": "{count, plural, =0 {بلا أيام} one {يوم واحد} two {يومان} few {{n} أيام} many {{n} يوماً} other {{n} يوم}}",
+      "lastChanged": "آخر تغيير",
+      "neverChanged": "قيم الإطلاق، لم تتغيّر بعد.",
+      "changedBy": "{name} في {date}",
+      "edit": "تغيير الإعدادات",
+      "editIntro": "يسري التغيير فوراً. اتفاقيات البائعين الحالية تحتفظ بنسبها.",
+      "submit": "حفظ الإعدادات",
+      "saved": "تم الحفظ، والتغيير مسجَّل في سجل التدقيق."
+    },
+    "features": {
+      "title": "مفاتيح المزايا",
+      "intro": "شغّل أجزاء من المتجر أو أوقفها دون إصدار جديد. كل تبديل يُسجَّل في سجل التدقيق.",
+      "on": "مفعّلة",
+      "off": "متوقفة",
+      "turnOn": "تفعيل",
+      "turnOff": "إيقاف",
+      "confirmOn": "هل تريد تفعيل «{name}»؟",
+      "confirmOff": "هل تريد إيقاف «{name}»؟",
+      "untouched": "لم تتغيّر منذ الإطلاق.",
+      "changedBy": "غيّرها {name} في {date}",
+      "keys": {
+        "buyer_verification": {
+          "title": "توثيق المشترين",
+          "description": "يمكن للعيادات والمنشآت إرسال مستنداتها وطلب التوثيق."
+        },
+        "sms_otp": {
+          "title": "رموز الدخول عبر الرسائل النصية",
+          "description": "يمكن تسجيل الدخول برمز لمرة واحدة يُرسل إلى رقم الجوال."
+        },
+        "quotes": {
+          "title": "طلبات عروض الأسعار",
+          "description": "يمكن للمشترين طلب عرض سعر من البائعين للطلبات الكبيرة."
+        },
+        "social_login": {
+          "title": "الدخول بحساب Google أو Apple",
+          "description": "يمكن تسجيل الدخول بحساب Google أو Apple."
+        }
+      }
+    },
+    "verifications": {
+      "title": "طلبات التوثيق",
+      "intro": "المنشآت التي تنتظر قراراً، الأقدم أولاً. راجع المستندات ثم اعتمد الطلب أو ارفضه.",
+      "empty": "لا طلبات تنتظر.",
+      "submitted": "قُدِّم في {date}",
+      "submittedAt": "تاريخ الطلب",
+      "documents": "{count, plural, =0 {بلا مستندات} one {مستند واحد} two {مستندان} few {{n} مستندات} many {{n} مستنداً} other {{n} مستند}}",
+      "review": "مراجعة",
+      "details": "المنشأة",
+      "taxNumber": "رقم التسجيل الضريبي",
+      "documentsTitle": "المستندات",
+      "documentsIntro": "كل رابط يفتح الملف في علامة تبويب جديدة ويعمل لدقائق.",
+      "noDocuments": "لم تُرفق مستندات.",
+      "open": "فتح",
+      "documentMeta": "{type} · {size} · {date}",
+      "sizeKb": "{value} ك.ب",
+      "sizeMb": "{value} م.ب",
+      "documentError": "تعذّر فتح المستند.",
+      "kinds": {
+        "commercial_register": "السجل التجاري",
+        "tax_card": "البطاقة الضريبية",
+        "practice_licence": "ترخيص مزاولة المهنة",
+        "other": "مستند آخر"
+      },
+      "decision": {
+        "title": "القرار",
+        "intro": "يرى المشتري النتيجة، وسبب الرفض إن رُفض الطلب.",
+        "question": "قرارك",
+        "verified": "اعتماد",
+        "verifiedHint": "تصبح المنشأة موثّقة.",
+        "rejected": "رفض",
+        "rejectedHint": "يمكن للمنشأة الطلب مجدداً بمستندات أفضل.",
+        "reason": "السبب",
+        "reasonHint": "مطلوب عند الرفض، حتى 500 حرف. يراه المشتري.",
+        "submitVerify": "اعتماد المنشأة",
+        "submitReject": "رفض الطلب"
+      }
+    },
+    "auditLog": {
+      "title": "سجل التدقيق",
+      "intro": "من غيّر ماذا، الأحدث أولاً، مع كل قيمة قبل التغيير وبعده.",
+      "filters": {
+        "entityType": "ما الذي تغيّر",
+        "allTypes": "كل شيء",
+        "entityId": "معرّف السجل",
+        "actorId": "من غيّره (معرّف المستخدم)",
+        "apply": "تطبيق",
+        "clear": "مسح"
+      },
+      "empty": "لا سجلات مطابقة.",
+      "system": "النظام",
+      "by": "بواسطة {name}",
+      "entities": {
+        "settings": "إعدادات المنصة",
+        "featureSwitch": "مفتاح ميزة",
+        "organization": "منشأة"
+      },
+      "actions": {
+        "settingsUpdated": "تغيير الإعدادات",
+        "featureToggled": "تبديل مفتاح ميزة",
+        "verificationDecided": "قرار توثيق"
+      },
+      "fields": {
+        "enabled": "التفعيل",
+        "verificationStatus": "حالة التوثيق",
+        "defaultCommissionPercent": "العمولة الافتراضية",
+        "promoMonths": "أشهر بلا عمولة",
+        "claimWindowDays": "مدة الشكاوى (أيام)",
+        "settlementGraceDays": "مهلة التسوية (أيام)"
+      },
+      "on": "مفعّلة",
+      "off": "متوقفة",
+      "none": "—",
+      "to": "إلى",
+      "percent": "{value}%",
+      "request": "الطلب",
+      "older": "سجلات أقدم"
+    }
   }
 }
