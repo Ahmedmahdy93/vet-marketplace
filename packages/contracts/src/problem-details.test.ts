@@ -44,6 +44,15 @@ describe('DomainError', () => {
     expect(error.name).toBe('DomainError');
   });
 
+  it('may name the fields or records it is about', () => {
+    const plain = new DomainError('common.not_found');
+    expect(plain.errors).toEqual([]);
+    const gaps = new DomainError('catalog.publish_incomplete', { count: 1 }, [
+      { pointer: '/packQuantity', code: 'validation.required' },
+    ]);
+    expect(gaps.errors).toEqual([{ pointer: '/packQuantity', code: 'validation.required' }]);
+  });
+
   it('needs no params for codes without any', () => {
     expect(new DomainError('common.not_found').params).toEqual({});
     expectTypeOf<ParamsFor<'common.rate_limited'>>().toEqualTypeOf<{ retryAfterSeconds: number }>();

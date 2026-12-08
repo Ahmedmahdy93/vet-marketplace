@@ -69,6 +69,6 @@ export type {
   NoParams,
 } from './definition.js';
 export { common } from './common.js';
-export { DomainError } from './domain-error.js';
+export { DomainError, type DomainErrorItem } from './domain-error.js';
 export { isValidationIssueCode, validationIssues } from './validation.js';
 export type { ValidationIssueCode, ValidationIssueReason } from './validation.js';

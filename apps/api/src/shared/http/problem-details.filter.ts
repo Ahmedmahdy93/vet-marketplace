@@ -8,9 +8,11 @@ import {
 } from '@nestjs/common';
 import {
   DomainError,
+  type DomainErrorItem,
   type ErrorCode,
   type ErrorParams,
   errorDefinition,
+  isValidationIssueCode,
   PROBLEM_TYPE_BASE,
   type ProblemDetails,
   type ProblemError,
@@ -117,7 +119,11 @@ function isDomainError(exception: unknown): exception is DomainError {
 function classify(exception: unknown, res: Response, language: Language): Classified {
   if (isDomainError(exception)) {
     const level = errorDefinition(exception.code).status >= 500 ? 'error' : 'warn';
-    return { code: exception.code, params: exception.params, level };
+    const classified: Classified = { code: exception.code, params: exception.params, level };
+    if (exception.errors.length > 0) {
+      classified.errors = exception.errors.map((item) => domainErrorItem(item, language));
+    }
+    return classified;
   }
   if (exception instanceof RequestValidationError) {
     const errors = validationErrors(exception, language);
@@ -235,6 +241,18 @@ function problemError(
   };
   if (Object.keys(params).length > 0) item.params = params;
   return item;
+}
+
+/** A domain error's field or record, with its text in the request's language. */
+function domainErrorItem(item: DomainErrorItem, language: Language): ProblemError {
+  const params = item.params ?? {};
+  const detail = isValidationIssueCode(item.code)
+    ? validationIssueText(language, item.code, params)
+    : errorText(language, item.code, params).detail;
+  const error: ProblemError = { code: item.code, detail };
+  if (item.pointer !== undefined) error.pointer = item.pointer;
+  if (Object.keys(params).length > 0) error.params = params;
+  return error;
 }
 
 function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {

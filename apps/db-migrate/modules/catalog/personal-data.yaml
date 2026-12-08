@@ -19,3 +19,6 @@ columns:
   pack_unit_translations.name:
     erasure: none
     note: The name of a pack unit, such as box or vial, in one language.
+  product_translations.name:
+    erasure: none
+    note: The name of a product in one language.

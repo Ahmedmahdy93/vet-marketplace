@@ -100,6 +100,24 @@ translations binds a port of its own to that class, and `@vet/i18n`'s `pickTrans
 row. `platform.languages` is reference data from a changeset (`GET /v1/languages`); a language marked
 `required_for_publish` must have a translation before a product goes live.
 
+Products (`catalog.products` with `product_translations`, `product_slugs`, `product_species`,
+`product_ingredients`, `product_images`) follow the same shape: `catalog/application/products.ts`
+writes the product, its translations, lists and any new slug in one transaction and publishes
+`catalog.ProductUpdated` (ids, codes and the text in every language) with `catalog.AuditRecorded`;
+publishing (`POST /v1/admin/catalog/products/{id}/publish`) needs name, slug and description in
+every language marked `required_for_publish` and a pack size, otherwise 422
+`catalog.publish_incomplete` lists each gap by JSON pointer in `errors`, and publishes
+`catalog.ProductPublished` instead. A live product cannot lose what publishing needed. References
+to terms are checked through the terms repository (422 `catalog.unknown_reference` naming the
+field); a term that live products point at cannot be deleted (409 `catalog.term_in_use`). Images are
+objects the browser uploaded with `POST /v1/uploads` (kind `product_image`), attached by key after a
+`head()` check and served through `PUBLIC_FILES_URL` once a CDN fronts the bucket, else by signed
+link. Buyers read published products at `GET /v1/catalog/products` (by category, brand or species,
+newest first, cursor paged) and `GET /v1/catalog/products/{slug}` in the request language: an old
+slug still answers, with the current one in `slug`, so the web page can redirect; `slugs` lists the
+current address per language for hreflang alternates. A `DomainError` may carry `errors` items
+(pointer, code, params); the problem-details filter adds their `detail` in the request's language.
+
 Tax categories (`standard`, `exempt`, `reduced`, in `platform/domain/tax-rate.ts`) are what Catalog
 gives each product; `platform.tax_rates` holds the dated VAT percent of each, with periods that
 never overlap. Admins add a rate from a date with `POST /v1/admin/tax-rates`, which ends the
