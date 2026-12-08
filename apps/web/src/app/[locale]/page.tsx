@@ -1,7 +1,11 @@
-import { ShieldCheck, Tags, Wallet } from 'lucide-react';
+import { CircleCheck, ShieldCheck, Tags, Wallet } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { buttonVariants } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
+import { currentClaims } from '@/lib/auth/server';
 
 const POINTS = [
   { key: 'suppliers', Icon: ShieldCheck },
@@ -9,17 +13,48 @@ const POINTS = [
   { key: 'payment', Icon: Wallet },
 ] as const;
 
-export default async function HomePage({ params }: { params: Promise<{ locale: string }> }) {
+interface PageProps {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}
+
+export default async function HomePage({ params, searchParams }: PageProps) {
   await resolveLocale(params);
-  const t = await getTranslations('home');
+  const [t, claims, query] = await Promise.all([
+    getTranslations('home'),
+    currentClaims(),
+    searchParams,
+  ]);
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-12 md:px-6 md:py-20">
+      {query.erased === '1' && (
+        <Alert variant="success" role="status" icon={<CircleCheck />} className="mb-8 max-w-2xl">
+          <AlertDescription>{t('erased')}</AlertDescription>
+        </Alert>
+      )}
       <p className="text-label text-primary">{t('eyebrow')}</p>
       <h1 className="mt-3 max-w-2xl text-h1 md:text-display">{t('title')}</h1>
       <p className="mt-4 max-w-2xl text-body-lg text-muted-foreground">{t('intro')}</p>
 
-      <ul className="mt-10 grid gap-4 sm:grid-cols-3">
+      <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+        {claims !== undefined ? (
+          <Link href="/account" className={buttonVariants({ size: 'lg' })}>
+            {t('cta.account')}
+          </Link>
+        ) : (
+          <>
+            <Link href="/sign-up" className={buttonVariants({ size: 'lg' })}>
+              {t('cta.signUp')}
+            </Link>
+            <Link href="/sign-in" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+              {t('cta.signIn')}
+            </Link>
+          </>
+        )}
+      </div>
+
+      <ul className="mt-12 grid gap-4 sm:grid-cols-3">
         {POINTS.map(({ key, Icon }) => (
           <li key={key}>
             <Card className="h-full">
@@ -34,8 +69,6 @@ export default async function HomePage({ params }: { params: Promise<{ locale: s
           </li>
         ))}
       </ul>
-
-      <p className="mt-10 text-body-sm text-muted-foreground">{t('soon')}</p>
     </section>
   );
 }

@@ -25,6 +25,7 @@ function languageMiddleware(lang: Locale): Middleware {
       const headers = new Headers(request.headers);
       headers.set('Accept-Language', lang);
       headers.set('Accept', `application/json, ${PROBLEM_JSON}`);
+      headers.set('X-Platform', 'web');
       return new Request(url, { ...requestInit(request), headers });
     },
   };
