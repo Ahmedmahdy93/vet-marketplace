@@ -39,6 +39,16 @@ export interface FeatureSwitches {
   version: Generated<Int8>;
 }
 
+export interface Languages {
+  code: string;
+  direction: string;
+  isDefault: Generated<boolean>;
+  nativeName: string;
+  requiredForPublish: Generated<boolean>;
+  sortOrder: Generated<number>;
+  status: Generated<string>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -59,8 +69,22 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface Regions {
+  code: string;
+  isActive: Generated<boolean>;
+}
+
+export interface RegionTranslations {
+  languageCode: string;
+  name: string;
+  regionCode: string;
+}
+
 export interface DB {
   featureSwitches: FeatureSwitches;
+  languages: Languages;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  regions: Regions;
+  regionTranslations: RegionTranslations;
 }

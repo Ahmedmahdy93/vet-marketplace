@@ -57,6 +57,12 @@ export class CurrentContext {
     this.cls.set(WORK_ACTOR, actor);
   }
 
+  /** Scopes the rest of the request to an organization, once its module has checked the caller belongs to it. */
+  setOrganization(organizationId: string): void {
+    const current = this.get();
+    if (current !== undefined) this.cls.set(WORK_CONTEXT, { ...current, organizationId });
+  }
+
   /** Runs `work` with `context` as the current one. The request id becomes the CLS id, so logs carry it. */
   run<T>(context: WorkContext, work: () => Promise<T>): Promise<T> {
     return this.cls.run({ ifNested: 'inherit' }, async () => {

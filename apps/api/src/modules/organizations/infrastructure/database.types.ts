@@ -28,6 +28,38 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Addresses {
+  addressLine: string;
+  city: string;
+  contactName: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  isDefault: Generated<boolean>;
+  label: string | null;
+  organizationId: string;
+  phone: string;
+  regionCode: string;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Members {
+  joinedAt: Generated<Timestamp>;
+  organizationId: string;
+  role: string;
+  userId: string;
+}
+
+export interface Organizations {
+  buyerType: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  name: string;
+  taxNumber: string | null;
+  updatedAt: Generated<Timestamp>;
+  verificationStatus: Generated<string>;
+  version: Generated<Int8>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -49,6 +81,9 @@ export interface ProcessedEvents {
 }
 
 export interface DB {
+  addresses: Addresses;
+  members: Members;
+  organizations: Organizations;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
 }

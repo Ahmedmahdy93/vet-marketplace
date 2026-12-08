@@ -29,3 +29,12 @@ export const FeatureSwitchListResponse = z.object({ switches: z.array(FeatureSwi
 export const FeatureSwitchKeyParam = z.enum(FEATURE_SWITCH_KEYS);
 
 export const SetFeatureSwitchRequest = z.strictObject({ enabled: z.boolean() });
+
+export const RegionResponse = z
+  .object({
+    code: z.string().meta({ description: 'ISO 3166-2, such as EG-C for Cairo.' }),
+    name: z.string().meta({ description: 'In the response language.' }),
+  })
+  .meta({ id: 'Region' });
+
+export const RegionListResponse = z.object({ regions: z.array(RegionResponse) });

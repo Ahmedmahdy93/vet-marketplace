@@ -1,4 +1,5 @@
 import type { FeatureSwitch, FeatureSwitchKey } from '../domain/feature-switch.js';
+import type { RegionName } from '../domain/region.js';
 
 export interface FeatureSwitchesRepository {
   all(): Promise<readonly FeatureSwitch[]>;
@@ -24,3 +25,10 @@ export interface EventPublisher {
   }): Promise<string>;
 }
 export const EVENT_PUBLISHER = Symbol('EventPublisher');
+
+export interface RegionsRepository {
+  /** Active regions with their name in `language`. Reference data carries every language. */
+  listActive(language: string): Promise<readonly RegionName[]>;
+  isActive(code: string): Promise<boolean>;
+}
+export const REGIONS_REPOSITORY = Symbol('RegionsRepository');

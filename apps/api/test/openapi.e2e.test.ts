@@ -151,13 +151,16 @@ describe('OpenAPI from the route schemas', () => {
       expect(operation.responses).toMatchObject({ '4XX': problem, '5XX': problem });
     }
     expect(Object.keys(document.components?.schemas ?? {})).toEqual([
+      'Address',
       'Features',
       'FeatureSwitch',
       'Money',
+      'Organization',
       'OtpRequested',
       'ProblemDetails',
       'ProblemError',
       'Profile',
+      'Region',
       'Session',
     ]);
   });
