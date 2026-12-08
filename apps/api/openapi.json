@@ -528,6 +528,213 @@
         "tags": ["Auth"]
       }
     },
+    "/v1/auth/otp/request": {
+      "post": {
+        "description": "Answers 202 whether or not the phone has an account, so nobody can learn who has one. One code a minute and five an hour per phone; a code works for ten minutes and five wrong tries. Only while the sms_otp switch is on.",
+        "operationId": "auth.requestOtp",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 20,
+                    "description": "A phone number such as 01012345678 or +201012345678."
+                  }
+                },
+                "required": ["phone"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "The code was sent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpRequested"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Send a sign-in code by SMS",
+        "tags": ["Auth"]
+      }
+    },
+    "/v1/auth/otp/verify": {
+      "post": {
+        "description": "Opens an account for a new phone, with the phone verified, or signs into the account that has it. Send X-Platform and X-App-Version as for a password sign-in.",
+        "operationId": "auth.verifyOtp",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "phone": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 20,
+                    "description": "A phone number such as 01012345678 or +201012345678."
+                  },
+                  "code": {
+                    "type": "string",
+                    "pattern": "^[0-9]{6}$",
+                    "description": "The six digits from the SMS."
+                  }
+                },
+                "required": ["phone", "code"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Tokens and the profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Session"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Sign in with the SMS code",
+        "tags": ["Auth"]
+      }
+    },
     "/v1/auth/refresh": {
       "post": {
         "description": "Each refresh token works once. Using one twice signs the whole session out.",
@@ -1449,6 +1656,24 @@
         "pattern": "^-?[0-9]{1,15}(\\.[0-9]{1,5})?$",
         "description": "Egyptian pounds as a decimal string with up to 5 decimals, never a JSON number.",
         "examples": ["150.75", "14.0462", "-20"]
+      },
+      "OtpRequested": {
+        "type": "object",
+        "properties": {
+          "resendAfterSeconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "Wait this long before asking for another code."
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": ["resendAfterSeconds", "expiresInSeconds"],
+        "additionalProperties": false
       },
       "ProblemDetails": {
         "type": "object",

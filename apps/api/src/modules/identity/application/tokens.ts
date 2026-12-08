@@ -1,5 +1,6 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { Identifier } from '../domain/identifier.js';
+import { OTP_POLICY } from '../domain/otp.js';
 
 /** A refresh token is 256 random bits; only its SHA-256 is stored. */
 export function newRefreshToken(): { token: string; hash: string } {
@@ -16,4 +17,16 @@ export function identifierHash(identifier: Identifier): string {
   return createHash('sha256')
     .update(`${identifier.kind}:${identifier.value}`, 'utf8')
     .digest('hex');
+}
+
+/** A six-digit SMS code, with leading zeros. */
+export function newOtpCode(): string {
+  return randomInt(0, 10 ** OTP_POLICY.codeLength)
+    .toString()
+    .padStart(OTP_POLICY.codeLength, '0');
+}
+
+/** Salted by the code's id, so equal codes never share a hash. */
+export function otpCodeHash(codeId: string, code: string): string {
+  return createHash('sha256').update(`${codeId}:${code}`, 'utf8').digest('hex');
 }

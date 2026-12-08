@@ -20,4 +20,12 @@ export const identity = {
   email_not_verified: def(422),
   /** Google's or Apple's signing keys could not be fetched. Sent with `Retry-After`. */
   sign_in_unavailable: def<{ retryAfterSeconds: number }>(503),
+  /** Not a phone number in E.164 or Egyptian local form. */
+  invalid_phone: def(422),
+  /** The SMS code is wrong, expired, already used or dead after too many wrong tries. */
+  invalid_otp: def(401),
+  /** One code a minute and five an hour per phone. Sent with `Retry-After`. */
+  otp_requested_too_often: def<{ retryAfterSeconds: number }>(429),
+  /** The SMS could not be sent; the user taps resend. Sent with `Retry-After`. */
+  otp_send_failed: def<{ retryAfterSeconds: number }>(503),
 } as const;

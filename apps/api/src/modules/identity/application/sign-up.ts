@@ -52,6 +52,7 @@ export class SignUp {
         name: name === '' ? null : name,
         preferredLanguage,
         emailVerifiedAt: null,
+        phoneVerifiedAt: null,
       });
       await this.events.publish({
         type: 'identity.UserRegistered',

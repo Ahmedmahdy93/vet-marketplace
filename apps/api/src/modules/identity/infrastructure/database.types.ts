@@ -36,6 +36,17 @@ export interface ExternalLogins {
   userId: string;
 }
 
+export interface OtpCodes {
+  codeHash: string;
+  createdAt: Generated<Timestamp>;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  identifierHash: string;
+  purpose: Generated<string>;
+  usedAt: Timestamp | null;
+  wrongAttempts: Generated<number>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -108,6 +119,7 @@ export interface Users {
 
 export interface DB {
   externalLogins: ExternalLogins;
+  otpCodes: OtpCodes;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
   refreshTokens: RefreshTokens;

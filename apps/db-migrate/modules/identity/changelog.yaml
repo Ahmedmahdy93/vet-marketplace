@@ -10,3 +10,6 @@ databaseChangeLog:
   - include:
       file: changes/202612072030_external_logins.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/202612072100_otp_codes.sql
+      relativeToChangelogFile: true

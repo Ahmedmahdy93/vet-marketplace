@@ -5,12 +5,15 @@ import type { ModuleDatabase } from '../../../shared/database/module-database.js
 import type { SocialProvider } from '../domain/external-login.js';
 import type { Identifier } from '../domain/identifier.js';
 import type { Lockout } from '../domain/lockout.js';
+import type { OtpCode } from '../domain/otp.js';
 import type { SessionRevokedReason, User, UserStatus } from '../domain/user.js';
 import type {
   ExternalLoginsRepository,
   LockoutsRepository,
+  NewOtpCode,
   NewSession,
   NewUser,
+  OtpCodesRepository,
   ProfileChanges,
   RefreshTokenRecord,
   SessionsRepository,
@@ -75,6 +78,7 @@ export class KyselyUsersRepository implements UsersRepository {
         passwordHash: user.passwordHash,
         preferredLanguage: user.preferredLanguage,
         emailVerifiedAt: user.emailVerifiedAt,
+        phoneVerifiedAt: user.phoneVerifiedAt,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -112,6 +116,15 @@ export class KyselyUsersRepository implements UsersRepository {
       .set({ emailVerifiedAt: now, updatedAt: now })
       .where('id', '=', id)
       .where('emailVerifiedAt', 'is', null)
+      .execute();
+  }
+
+  async markPhoneVerified(id: string, now: Date): Promise<void> {
+    await this.db.query
+      .updateTable('users')
+      .set({ phoneVerifiedAt: now, updatedAt: now })
+      .where('id', '=', id)
+      .where('phoneVerifiedAt', 'is', null)
       .execute();
   }
 
@@ -264,6 +277,85 @@ export class KyselyLockoutsRepository implements LockoutsRepository {
       .deleteFrom('signInLockouts')
       .where('identifierHash', '=', identifierHash)
       .execute();
+  }
+
+  async deleteStaleBefore(cutoff: Date): Promise<number> {
+    const result = await this.db.query
+      .deleteFrom('signInLockouts')
+      .where('lastFailedAt', '<', cutoff)
+      .executeTakeFirst();
+    return Number(result.numDeletedRows);
+  }
+}
+
+export class KyselyOtpCodesRepository implements OtpCodesRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async sentAtSince(identifierHash: string, since: Date): Promise<readonly Date[]> {
+    const rows = await this.db.query
+      .selectFrom('otpCodes')
+      .select('createdAt')
+      .where('identifierHash', '=', identifierHash)
+      .where('createdAt', '>=', since)
+      .execute();
+    return rows.map((row) => row.createdAt);
+  }
+
+  async insert(code: NewOtpCode): Promise<void> {
+    await this.db.query
+      .insertInto('otpCodes')
+      .values({
+        id: code.id,
+        identifierHash: code.identifierHash,
+        codeHash: code.codeHash,
+        createdAt: code.createdAt,
+        expiresAt: code.expiresAt,
+      })
+      .execute();
+  }
+
+  async findLatest(identifierHash: string): Promise<OtpCode | undefined> {
+    const row = await this.db.query
+      .selectFrom('otpCodes')
+      .selectAll()
+      .where('identifierHash', '=', identifierHash)
+      .orderBy('createdAt', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return row === undefined
+      ? undefined
+      : {
+          id: row.id,
+          codeHash: row.codeHash,
+          createdAt: row.createdAt,
+          expiresAt: row.expiresAt,
+          wrongAttempts: row.wrongAttempts,
+          usedAt: row.usedAt,
+        };
+  }
+
+  async recordWrongAttempt(id: string): Promise<void> {
+    await this.db.query
+      .updateTable('otpCodes')
+      .set({ wrongAttempts: sql`wrong_attempts + 1` })
+      .where('id', '=', id)
+      .execute();
+  }
+
+  async markUsed(id: string, now: Date): Promise<void> {
+    await this.db.query.updateTable('otpCodes').set({ usedAt: now }).where('id', '=', id).execute();
+  }
+
+  async delete(id: string): Promise<void> {
+    await this.db.query.deleteFrom('otpCodes').where('id', '=', id).execute();
+  }
+
+  async deleteExpiredBefore(cutoff: Date): Promise<number> {
+    const result = await this.db.query
+      .deleteFrom('otpCodes')
+      .where('expiresAt', '<', cutoff)
+      .executeTakeFirst();
+    return Number(result.numDeletedRows);
   }
 }
 

@@ -31,6 +31,12 @@ outbox. The module file wires them with `useFactory` and binds each port to its
 `infrastructure/` implementation (see `identity/identity.module.ts`), so a use case is tested
 with fakes and the framework stays in `api/` and `infrastructure/`.
 
+A provider call (an SMS, a provider's signing keys) never happens inside `UnitOfWork.run()`:
+`identity/application/otp-sign-in.ts` saves the code, commits, sends the SMS with a 5 s limit
+and no retries, and deletes the row when the send fails. A repeating job of the module's own
+lives in a provider that starts it only in the worker, by checking `EVENTS_CONFIG.process` in
+`onApplicationBootstrap` (see `identity/infrastructure/identity-maintenance.ts`).
+
 ## Who is calling
 
 Every route needs a bearer access token unless it is marked `@Public()` (`apps/api/src/shared/auth`).
