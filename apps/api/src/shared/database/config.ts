@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { z } from 'zod';
 
 /** The process that opens the pool. Timeouts differ: see "Database connections" in the architecture doc. */
@@ -12,6 +13,8 @@ const Env = z.object({
   DB_NAME: z.string().min(1).default('vet'),
   DB_APP_PASSWORD: z.string().optional(),
   DB_POOL_MAX: z.coerce.number().int().min(1).max(200).default(10),
+  /** A CA bundle (the Amazon RDS one on AWS): set, every connection uses TLS and verifies the server. */
+  DB_SSL_CA_FILE: z.string().min(1).optional(),
 });
 
 export interface DatabaseConfig {
@@ -21,6 +24,8 @@ export interface DatabaseConfig {
   readonly user: string;
   readonly password: string | undefined;
   readonly poolMax: number;
+  /** The certificate authority to verify the server with; undefined means no TLS (local). */
+  readonly tls: { readonly ca: string } | undefined;
   /** Shows in pg_stat_activity, so a slow query can be traced to the API or the worker. */
   readonly applicationName: ConnectionRole;
   /** A query that runs longer is cancelled (SQLSTATE 57014) and the request gets 503. */
@@ -48,8 +53,8 @@ const TIMEOUTS: Record<ConnectionRole, Timeouts> = {
 };
 
 /**
- * Reads DB_HOST, DB_PORT, DB_NAME, DB_APP_PASSWORD and DB_POOL_MAX: the same names the migration
- * runner uses, so one .env serves both.
+ * Reads DB_HOST, DB_PORT, DB_NAME, DB_APP_PASSWORD, DB_POOL_MAX and DB_SSL_CA_FILE: the same names
+ * the migration runner uses, so one .env serves both.
  */
 export function databaseConfig(
   role: ConnectionRole,
@@ -63,8 +68,17 @@ export function databaseConfig(
     user: APP_ROLE,
     password: parsed.DB_APP_PASSWORD,
     poolMax: parsed.DB_POOL_MAX,
+    tls: parsed.DB_SSL_CA_FILE === undefined ? undefined : { ca: caBundle(parsed.DB_SSL_CA_FILE) },
     applicationName: role,
     keepDriverErrors: env.NODE_ENV !== 'production',
     ...TIMEOUTS[role],
   };
+}
+
+function caBundle(file: string): string {
+  try {
+    return readFileSync(file, 'utf8');
+  } catch (error) {
+    throw new Error(`DB_SSL_CA_FILE: cannot read ${file}`, { cause: error });
+  }
 }

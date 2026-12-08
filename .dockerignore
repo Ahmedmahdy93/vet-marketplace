@@ -1,0 +1,13 @@
+# The API image builds from the repository root (apps/api/Dockerfile).
+.git
+.github
+docs
+**/node_modules
+**/dist
+**/.turbo
+**/coverage
+**/cdk.out
+.env
+.env.*
+!.env.example
+*.log

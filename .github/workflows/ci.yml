@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 
 # A newer push to the same branch cancels the older run.
 concurrency:
@@ -140,3 +141,131 @@ jobs:
         run: docker compose --profile tools build liquibase
       - if: always()
         run: docker compose down -v
+
+  # Merging to main deploys to staging; a v* tag deploys to production (see apps/infra/README.md).
+  images:
+    name: Build and push the images
+    # Skipped until the AWS account is linked (apps/infra/README.md, "One-time setup"), so a merge
+    # before that stays green instead of failing on missing credentials.
+    if: github.event_name == 'push' && vars.AWS_ACCOUNT_ID != ''
+    needs: [check, database]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/vet-github-deploy
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - name: API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/vet/api:${{ github.sha }}
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Migration runner image
+        uses: docker/build-push-action@v6
+        with:
+          context: apps/db-migrate
+          platforms: linux/arm64
+          push: true
+          tags: ${{ steps.ecr.outputs.registry }}/vet/db-migrate:${{ github.sha }}
+          provenance: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy-staging:
+    name: Deploy to staging
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: staging
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: deploy-staging
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+      SENTRY_DSN_SECRET: ${{ vars.SENTRY_DSN_SECRET }}
+      HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
+      HOSTED_ZONE_NAME: ${{ vars.HOSTED_ZONE_NAME }}
+      API_HOST_NAME: ${{ vars.API_HOST_NAME }}
+      WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the deploy diffs the bootstrap changelog against the last deployed SHA
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @vet/infra build
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/vet-github-deploy
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: deploy
+        run: bash apps/infra/scripts/deploy.sh staging "$GITHUB_SHA"
+
+  deploy-production:
+    name: Deploy to production
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    environment:
+      name: production
+      url: ${{ steps.deploy.outputs.url }}
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+      SENTRY_DSN_SECRET: ${{ vars.SENTRY_DSN_SECRET }}
+      HOSTED_ZONE_ID: ${{ vars.HOSTED_ZONE_ID }}
+      HOSTED_ZONE_NAME: ${{ vars.HOSTED_ZONE_NAME }}
+      API_HOST_NAME: ${{ vars.API_HOST_NAME }}
+      WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @vet/infra build
+      - uses: aws-actions/configure-aws-credentials@v5
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/vet-github-deploy
+          aws-region: ${{ vars.AWS_REGION }}
+      - id: deploy
+        run: bash apps/infra/scripts/deploy.sh production "$GITHUB_SHA"

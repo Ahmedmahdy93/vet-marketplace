@@ -1,0 +1,84 @@
+# Infrastructure
+
+AWS CDK (TypeScript) for staging and production, as "Infrastructure" and "Deploys on ECS" in the
+architecture doc describe them: everything in containers on managed services, one region, defined
+as code and deployed by GitHub Actions. Nothing here is deployed by hand except the one-time setup.
+
+## Stacks
+
+| Stack                  | Holds                                                                                                                                  | Deployed by                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `vet-account`          | The ECR repositories `vet/api` and `vet/db-migrate`, the `vet-github-deploy` role GitHub assumes through OpenID Connect, a cost budget | You, once per AWS account             |
+| `vet-<env>-network`    | VPC with public, app and data subnets, NAT, the security groups, the ECS cluster                                                       | `scripts/deploy.sh`                   |
+| `vet-<env>-data`       | RDS PostgreSQL 18, ElastiCache Redis (noeviction, TLS, auth token), the uploads bucket, secrets, the alerts topic and database alarms  | `scripts/deploy.sh`                   |
+| `vet-<env>-db-migrate` | The `db-bootstrap` and `db-migrate` Fargate task definitions for the current image tag                                                 | `scripts/deploy.sh`, before migrating |
+| `vet-<env>-app`        | The API service behind the load balancer and the worker service, both with the circuit breaker, plus API alarms                        | `scripts/deploy.sh`, after migrating  |
+
+Secrets live in Secrets Manager under `vet/<env>/…` and reach a process only as an environment
+variable injected by ECS: the RDS master goes to `db-bootstrap` alone, `db-migrator` to
+`db-migrate`, and the API and worker get `db-app`, `redis-url` and `auth-token-secret`. No secret
+is ever written into a template or the repository.
+
+## One-time setup (you, with admin credentials)
+
+1. In the AWS account, enable the region (Bahrain `me-south-1` and the UAE `me-central-1` are
+   opt-in regions) and check that RDS PostgreSQL 18, ElastiCache and Fargate on ARM are offered
+   there. Set `AWS_REGION` accordingly below.
+2. Bootstrap CDK and create the account stack, giving the email that receives the budget and the
+   alarms:
+
+   ```bash
+   pnpm --filter @vet/infra build
+   pnpm --filter @vet/infra cdk bootstrap "aws://<account id>/<region>"
+   pnpm --filter @vet/infra cdk deploy vet-account -c account=<account id> -c region=<region> -c alertEmail=<email>
+   ```
+
+3. In GitHub, under the repository's settings: create the environments `staging` and
+   `production` (give production required reviewers), and add the repository variables
+   `AWS_ACCOUNT_ID`, `AWS_REGION` and `ALERT_EMAIL`. No AWS keys go into GitHub: the deploy role
+   trusts the repository's `main` branch, `v*` tags and those two environments.
+4. Merge to `main`. The CI workflow builds the images, then runs `scripts/deploy.sh staging` under
+   the `staging` environment. The first deploy takes about 20 minutes (RDS). The job's summary ends
+   with the API URL; `GET <url>/v1/health` answers `{"status":"ok"}`.
+
+Optional, whenever ready:
+
+- Sentry: `aws secretsmanager create-secret --name vet/staging/sentry-dsn --secret-string '<dsn>'`
+  and set the repository variable `SENTRY_DSN_SECRET=vet/staging/sentry-dsn`; the next deploy
+  injects it. Nothing else changes: the SDK stays off while the variable is unset.
+- A host name and HTTPS: delegate a zone to Route 53 (for staging, a `grepti.com` subdomain), then
+  set the environment variables `HOSTED_ZONE_ID`, `HOSTED_ZONE_NAME` and `API_HOST_NAME` on the
+  GitHub environment. The next deploy adds the certificate, the HTTPS listener (HTTP redirects)
+  and the DNS record. Until then staging answers plain HTTP on the load balancer's own name.
+- Web origins: `WEB_ORIGINS=https://staging.example.com,https://…` restricts who may upload to
+  the bucket from a browser. Staging allows any origin until the web app has a host name.
+
+## How a deploy runs
+
+`scripts/deploy.sh <env> <tag>` (the CI deploy jobs call it; it needs the AWS CLI, `jq`, pnpm):
+
+1. `cdk deploy vet-<env>-db-migrate` brings the network, data and migration stacks up to date
+   with the image tag.
+2. If `apps/db-migrate/bootstrap` changed since the SHA stored in the SSM parameter
+   `/vet/<env>/deployed-sha` (or on the first deploy), it runs the `db-bootstrap` task, the only
+   one with the master secret, and waits for it.
+3. It runs the `db-migrate` task, which applies every module's changelog in order, and waits.
+   Its log lines are printed; a non-zero exit stops the deploy and the old version keeps running.
+4. `cdk deploy vet-<env>-app` updates the API and worker services. ECS replaces tasks one at a
+   time; if the new ones fail their health check, the circuit breaker rolls back.
+5. The SSM parameter is set to the tag.
+
+Production deploys run the same script from a `v*` tag under the `production` environment.
+
+## Everyday
+
+- Logs: CloudWatch log groups `/vet/<env>/api`, `/vet/<env>/worker`, `/vet/<env>/db-migrate`,
+  `/vet/<env>/db-bootstrap`; `aws logs tail /vet/staging/api --follow`.
+- A shell in a running task: `aws ecs execute-command --cluster vet-staging --task <task id> --container api --interactive --command sh`.
+- Stop staging to save money: `aws ecs update-service --cluster vet-staging --service vet-staging-api --desired-count 0` (and the worker), then `aws rds stop-db-instance --db-instance-identifier vet-staging`. RDS restarts a stopped instance after seven days; the next deploy sets the desired counts again.
+- Cost at launch size (estimates, not quotes): NAT gateway and load balancer about 50 USD, RDS
+  `db.t4g.micro` with 20 GB about 16 USD, Redis `cache.t4g.micro` about 12 USD, two small Fargate
+  tasks about 15 USD, logs and backups a few USD: roughly 100 USD a month per environment before
+  free-plan or Activate credits.
+- Tests: `pnpm --filter @vet/infra test` synthesises the stacks and checks the rules above (no
+  public database, noeviction, no master secret outside db-bootstrap, circuit breakers, and so on).

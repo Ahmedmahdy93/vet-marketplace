@@ -1,0 +1,24 @@
+{
+  "name": "@vet/infra",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AWS stacks (CDK) for staging and production, and the deploy helpers",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "cdk": "cdk",
+    "synth": "cdk synth --quiet"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "^2.278.0",
+    "constructs": "^10.8.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "aws-cdk": "^2.1149.0",
+    "vitest": "^5.1.2"
+  }
+}
