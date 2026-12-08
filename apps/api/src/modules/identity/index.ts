@@ -8,3 +8,5 @@ export { IdentityModule } from './identity.module.js';
 /** Consent records: `isGranted(userId, purpose)` for the analytics sink; bind a port with `useExisting: Consents`. */
 export { type ConsentChoice, Consents } from './application/consents.js';
 export { CONSENT_PURPOSES, type ConsentPurpose } from './domain/consent.js';
+/** Display names for user ids (member lists); bind a port with `useExisting: UserDirectory`. Never contact data. */
+export { UserDirectory } from './application/user-directory.js';

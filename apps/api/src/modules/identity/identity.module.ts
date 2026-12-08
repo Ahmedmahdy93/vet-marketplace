@@ -12,6 +12,7 @@ import { ConsentsController } from './api/consents.controller.js';
 import { MeController } from './api/me.controller.js';
 import { Account } from './application/account.js';
 import { Consents } from './application/consents.js';
+import { UserDirectory } from './application/user-directory.js';
 import { RequestOtp, VerifyOtp } from './application/otp-sign-in.js';
 import { ConfirmPasswordReset, RequestPasswordReset } from './application/password-reset.js';
 import {
@@ -81,7 +82,7 @@ import {
     PlatformModule,
   ],
   controllers: [AuthController, MeController, ConsentsController],
-  exports: [Consents],
+  exports: [Consents, UserDirectory],
   providers: [
     {
       provide: USERS_REPOSITORY,
@@ -120,6 +121,11 @@ import {
       provide: Consents,
       useFactory: (consents: ConsentsRepository, uow: UnitOfWork) => new Consents(consents, uow),
       inject: [CONSENTS_REPOSITORY, UNIT_OF_WORK],
+    },
+    {
+      provide: UserDirectory,
+      useFactory: (users: UsersRepository) => new UserDirectory(users),
+      inject: [USERS_REPOSITORY],
     },
     { provide: SOCIAL_SIGN_IN_CONFIG, useFactory: () => socialSignInConfig() },
     {

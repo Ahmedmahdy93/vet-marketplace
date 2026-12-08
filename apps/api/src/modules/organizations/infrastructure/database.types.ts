@@ -42,6 +42,19 @@ export interface Addresses {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface Invites {
+  acceptedAt: Timestamp | null;
+  acceptedBy: string | null;
+  codeHash: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: string;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  organizationId: string;
+  revokedAt: Timestamp | null;
+  role: string;
+}
+
 export interface Members {
   joinedAt: Generated<Timestamp>;
   organizationId: string;
@@ -93,6 +106,7 @@ export interface VerificationDocuments {
 
 export interface DB {
   addresses: Addresses;
+  invites: Invites;
   members: Members;
   organizations: Organizations;
   outboxEvents: OutboxEvents;

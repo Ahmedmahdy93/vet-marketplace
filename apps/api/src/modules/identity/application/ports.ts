@@ -41,6 +41,8 @@ export interface UsersRepository {
     identifier: Identifier,
   ): Promise<(User & { passwordHash: string | null }) | undefined>;
   findById(id: string): Promise<User | undefined>;
+  /** The live users among the ids, for other modules' member lists; erased users are left out. */
+  findByIds(ids: readonly string[]): Promise<readonly User[]>;
   findPasswordHash(id: string): Promise<string | null | undefined>;
   insert(user: NewUser): Promise<User>;
   /** Applies the changes and bumps `version`. */
