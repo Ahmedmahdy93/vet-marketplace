@@ -7,6 +7,7 @@ import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/database/unit-of-wor
 import { EventsModule } from '../../shared/events/events.module.js';
 import { ModuleOutbox } from '../../shared/events/module-outbox.js';
 import { FeatureSwitches, PlatformModule } from '../platform/index.js';
+import { AdminUsersController } from './api/admin-users.controller.js';
 import { AuthController } from './api/auth.controller.js';
 import { ConsentsController } from './api/consents.controller.js';
 import { MeController } from './api/me.controller.js';
@@ -81,7 +82,7 @@ import {
     EventsModule.forModule('identity'),
     PlatformModule,
   ],
-  controllers: [AuthController, MeController, ConsentsController],
+  controllers: [AuthController, MeController, ConsentsController, AdminUsersController],
   exports: [Consents, UserDirectory],
   providers: [
     {

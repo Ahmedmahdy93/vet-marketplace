@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -27,6 +28,20 @@ export type JsonPrimitive = boolean | number | string | null;
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface AuditEntries {
+  action: string;
+  actorId: string | null;
+  after: Json | null;
+  before: Json | null;
+  changedFields: string[];
+  entityId: string;
+  entityType: string;
+  id: string;
+  occurredAt: Timestamp;
+  recordedAt: Generated<Timestamp>;
+  requestId: string | null;
+}
 
 export interface FeatureSwitches {
   createdAt: Generated<Timestamp>;
@@ -80,11 +95,24 @@ export interface RegionTranslations {
   regionCode: string;
 }
 
+export interface Settings {
+  claimWindowDays: number;
+  defaultCommissionPercent: DecimalString;
+  id: number;
+  promoMonths: number;
+  settlementGraceDays: number;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
 export interface DB {
+  auditEntries: AuditEntries;
   featureSwitches: FeatureSwitches;
   languages: Languages;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
   regions: Regions;
   regionTranslations: RegionTranslations;
+  settings: Settings;
 }

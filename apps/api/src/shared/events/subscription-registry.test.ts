@@ -41,6 +41,23 @@ describe('SubscriptionRegistry', () => {
     expect(registry.handlersFor('payments', 'orders.OrderShipped')).toEqual([]);
   });
 
+  it('routes an event name subscribed from every module, such as the audit log', () => {
+    const registry = new SubscriptionRegistry(discovery);
+    const audit = new Handler();
+    const payments = new Handler();
+    registry.register('platform', ['*.AuditRecorded'], audit);
+    registry.register('payments', ['orders.OrderPlaced'], payments);
+
+    expect(registry.consumersOf('orders.AuditRecorded')).toEqual(['platform']);
+    expect(registry.consumersOf('platform.AuditRecorded')).toEqual(['platform']);
+    expect(registry.consumersOf('orders.OrderPlaced')).toEqual(['payments']);
+    expect(registry.handlersFor('platform', 'catalog.AuditRecorded')).toEqual([audit]);
+    expect(registry.handlersFor('platform', 'catalog.ProductChanged')).toEqual([]);
+    expect(() => {
+      registry.register('platform', ['*.audit'], new Handler());
+    }).toThrow('<module>.<EventName>');
+  });
+
   it('refuses a consumer that is not a module, an empty subscription and a malformed type', () => {
     const registry = new SubscriptionRegistry(discovery);
     expect(() => {

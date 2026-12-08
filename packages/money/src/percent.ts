@@ -2,7 +2,8 @@ import { Big, type BigValue } from './big.js';
 import type { DecimalString } from './decimal-string.js';
 import { MoneyError } from './money.js';
 
-const PERCENT_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
+/** "5", "5.0", "14.00", "100": 0 to 100 with at most 2 decimals. Request schemas use it too. */
+export const PERCENT_PATTERN = /^(?:100(?:\.00?)?|\d{1,2}(?:\.\d{1,2})?)$/;
 
 /**
  * A rate such as commission, VAT or discount, from 0 to 100 with at most 2 decimals.
@@ -18,13 +19,11 @@ export class Percent {
   /** Parses "5", "5.0" or "14.00". Throws outside 0 to 100 or with more than 2 decimals. */
   static of(rate: string): Percent {
     if (typeof rate !== 'string' || !PERCENT_PATTERN.test(rate)) {
-      throw new MoneyError(`Not a percent string: ${JSON.stringify(rate)}`);
+      throw new MoneyError(
+        `Not a percent string (0 to 100, at most 2 decimals): ${JSON.stringify(rate)}`,
+      );
     }
-    const value = Big(rate);
-    if (value.gt(Big('100'))) {
-      throw new MoneyError(`Percent must be 0 to 100, got ${rate}`);
-    }
-    return new Percent(value);
+    return new Percent(Big(rate));
   }
 
   static zero(): Percent {

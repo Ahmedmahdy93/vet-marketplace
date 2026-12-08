@@ -137,3 +137,17 @@ export const SessionResponse = z
     user: ProfileResponse,
   })
   .meta({ id: 'Session' });
+
+export const UserIdsQuery = z.strictObject({
+  ids: z
+    .string()
+    .meta({ description: 'Up to 100 user ids, comma-separated.' })
+    .transform((value) => value.split(','))
+    .pipe(z.array(z.uuid()).min(1).max(100)),
+});
+
+export const UserNameResponse = z
+  .object({ id: z.uuid(), name: z.string().nullable() })
+  .meta({ id: 'UserName', description: 'A display name, for staff screens.' });
+
+export const UserNameListResponse = z.object({ users: z.array(UserNameResponse) });

@@ -5,6 +5,8 @@ import { EVENT_TYPE_PATTERN } from './envelope.js';
 import { type EventHandler, Subscribes } from './event-handler.js';
 
 const EVERY_EVENT = '*';
+/** `*.AuditRecorded`: that event from every module. */
+const EVERY_MODULE_PATTERN = /^\*\.[A-Z][A-Za-z0-9]*$/;
 
 /**
  * Which consumer handles which event type, found from every provider decorated with
@@ -46,8 +48,14 @@ export class SubscriptionRegistry implements OnModuleInit {
     const byType = this.handlers.get(consumer) ?? new Map<string, EventHandler[]>();
     this.handlers.set(consumer, byType);
     for (const type of types) {
-      if (type !== EVERY_EVENT && !EVENT_TYPE_PATTERN.test(type)) {
-        throw new Error(`${name} subscribes to ${type}, which is not <module>.<EventName>`);
+      if (
+        type !== EVERY_EVENT &&
+        !EVENT_TYPE_PATTERN.test(type) &&
+        !EVERY_MODULE_PATTERN.test(type)
+      ) {
+        throw new Error(
+          `${name} subscribes to ${type}, which is not <module>.<EventName> or *.<EventName>`,
+        );
       }
       const list = byType.get(type) ?? [];
       list.push(handler);
@@ -68,7 +76,9 @@ export class SubscriptionRegistry implements OnModuleInit {
   handlersFor(consumer: string, type: string): EventHandler[] {
     const byType = this.handlers.get(consumer);
     if (byType === undefined) return [];
-    return [...(byType.get(type) ?? []), ...(byType.get(EVERY_EVENT) ?? [])];
+    const dot = type.indexOf('.');
+    const fromEveryModule = dot === -1 ? [] : (byType.get(`*${type.slice(dot)}`) ?? []);
+    return [...(byType.get(type) ?? []), ...fromEveryModule, ...(byType.get(EVERY_EVENT) ?? [])];
   }
 }
 

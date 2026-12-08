@@ -1,6 +1,7 @@
 import { DomainError } from '@vet/contracts';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
+import { auditEvent } from '../../../shared/events/audit.js';
 import {
   canSubmitVerification,
   type Membership,
@@ -144,6 +145,21 @@ export class BuyerVerification {
           ? 'organizations.BuyerVerified'
           : 'organizations.BuyerVerificationRejected',
         updated,
+      );
+      await this.events.publish(
+        auditEvent({
+          module: 'organizations',
+          aggregateId: updated.id,
+          sequenceNumber: updated.version,
+          record: {
+            action: 'organization.verification_decided',
+            entityType: 'organizations.organization',
+            entityId: updated.id,
+            changedFields: ['verificationStatus'],
+            before: { verificationStatus: 'pending' },
+            after: { verificationStatus: input.decision },
+          },
+        }),
       );
       return { status: updated.verificationStatus, changes: await this.changes.list(updated.id) };
     });

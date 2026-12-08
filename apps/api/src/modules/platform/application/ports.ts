@@ -1,5 +1,7 @@
 import type { FeatureSwitch, FeatureSwitchKey } from '../domain/feature-switch.js';
+import type { AuditEntry, AuditFilter } from '../domain/audit-entry.js';
 import type { RegionName } from '../domain/region.js';
+import type { PlatformSettings, SettingsValues } from '../domain/settings.js';
 
 export interface FeatureSwitchesRepository {
   all(): Promise<readonly FeatureSwitch[]>;
@@ -32,3 +34,23 @@ export interface RegionsRepository {
   isActive(code: string): Promise<boolean>;
 }
 export const REGIONS_REPOSITORY = Symbol('RegionsRepository');
+
+export interface SettingsRepository {
+  current(): Promise<PlatformSettings>;
+  /** Writes `values` if the row still has `expectedVersion`, bumping it; undefined when it moved on. */
+  update(
+    values: SettingsValues,
+    expectedVersion: number,
+    updatedBy: string,
+    now: Date,
+  ): Promise<PlatformSettings | undefined>;
+}
+export const SETTINGS_REPOSITORY = Symbol('SettingsRepository');
+
+export interface AuditEntriesRepository {
+  /** A second insert of the same id changes nothing (an event delivered twice). */
+  insert(entry: AuditEntry): Promise<void>;
+  /** Newest first, at most `limit`; with `before`, only entries older than that id. */
+  list(filter: AuditFilter, limit: number, before?: string): Promise<readonly AuditEntry[]>;
+}
+export const AUDIT_ENTRIES_REPOSITORY = Symbol('AuditEntriesRepository');

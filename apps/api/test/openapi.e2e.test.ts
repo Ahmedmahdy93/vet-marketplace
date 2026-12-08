@@ -152,6 +152,7 @@ describe('OpenAPI from the route schemas', () => {
     }
     expect(Object.keys(document.components?.schemas ?? {})).toEqual([
       'Address',
+      'AuditEntry',
       'Consents',
       'DownloadUrl',
       'Features',
@@ -163,12 +164,15 @@ describe('OpenAPI from the route schemas', () => {
       'Organization',
       'OtpRequested',
       'PendingVerification',
+      'Percent',
       'ProblemDetails',
       'ProblemError',
       'Profile',
       'Region',
       'Session',
+      'Settings',
       'UploadPolicy',
+      'UserName',
       'Verification',
       'VerificationDocument',
     ]);

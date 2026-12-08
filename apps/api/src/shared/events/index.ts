@@ -1,3 +1,11 @@
+export {
+  AUDIT_AGGREGATE_TYPE,
+  AUDIT_EVENT_NAME,
+  type AuditEventInput,
+  type AuditRecord,
+  AuditRecordSchema,
+  auditEvent,
+} from './audit.js';
 export { EVENTS_CONFIG, type EventsConfig, type EventsOptions } from './config.js';
 export {
   consumerQueue,

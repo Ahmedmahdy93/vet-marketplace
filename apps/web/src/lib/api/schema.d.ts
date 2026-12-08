@@ -1,5 +1,25 @@
 // Generated from apps/api/openapi.json by scripts/api-types.js. Do not edit: run `pnpm --filter @vet/web api:types`.
 export interface paths {
+    "/v1/admin/audit-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Who changed what
+         * @description Newest first. Filter by entity or actor; for older entries send the previous answer’s nextCursor as before. Values never include personal data; actor names come from GET /v1/admin/users.
+         */
+        get: operations["adminAuditLog.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/features": {
         parameters: {
             query?: never;
@@ -88,6 +108,47 @@ export interface paths {
          * @description A rejection needs a reason, which the buyer sees (422 organizations.rejection_needs_reason). 409 organizations.verification_not_pending unless the buyer asked and nobody decided yet. Approval publishes organizations.BuyerVerified.
          */
         post: operations["adminVerifications.decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The platform settings */
+        get: operations["adminSettings.current"];
+        /**
+         * Change platform settings
+         * @description Send the version read with GET; a stale one answers 409 common.version_conflict. A missing setting keeps its value. Every change is recorded in the audit log with the admin as its actor.
+         */
+        put: operations["adminSettings.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Display names of users by id
+         * @description For staff screens that show who did what, such as the audit log. Names only, never contact data; erased and unknown ids are left out.
+         */
+        get: operations["adminUsers.names"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -807,6 +868,28 @@ export interface components {
             phone: string;
             regionCode: string;
         };
+        AuditEntry: {
+            /** @description <entity>.<verb>, such as settings.updated. */
+            action: string;
+            /** @description Who made the change; null when the system did. Names come from GET /v1/admin/users. */
+            actorId: string | null;
+            after: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The changed fields before the change; never personal values. */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            changedFields: string[];
+            entityId: string;
+            /** @description <module>.<entity>, such as platform.settings. */
+            entityType: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurredAt: string;
+            requestId: string | null;
+        };
         Consents: {
             consents: {
                 granted: boolean;
@@ -914,6 +997,11 @@ export interface components {
             submittedAt: string;
             taxNumber: string | null;
         };
+        /**
+         * @description A rate from 0 to 100 with at most 2 decimals, as a string: "5.00" is 5%.
+         * @example 5.00
+         */
+        Percent: string;
         /** @description RFC 9457 problem details, sent as application/problem+json for every error. Show detail, branch on code. */
         ProblemDetails: {
             /** @description Stable <module>.<reason> code to branch on; new codes appear without an API version change. */
@@ -980,6 +1068,22 @@ export interface components {
             refreshTokenExpiresAt: string;
             user: components["schemas"]["Profile"];
         };
+        /** @description The platform settings, one typed value each. defaultCommissionPercent is the rate a new seller agreement starts from. */
+        Settings: {
+            /** @description Days after delivery in which a buyer can open a defect claim. */
+            claimWindowDays: number;
+            defaultCommissionPercent: components["schemas"]["Percent"];
+            /** @description Commission-free months a new seller gets; 0 ends the promotion. */
+            promoMonths: number;
+            /** @description Days after a settlement's due date before it counts as overdue. */
+            settlementGraceDays: number;
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description The admin who last changed a setting. */
+            updatedBy: string | null;
+            /** @description Send it back with a change; a stale one answers 409. */
+            version: number;
+        };
         UploadPolicy: {
             /** Format: date-time */
             expiresAt: string;
@@ -992,6 +1096,12 @@ export interface components {
             maxBytes: number;
             /** @description POST a multipart form here. */
             url: string;
+        };
+        /** @description A display name, for staff screens. */
+        UserName: {
+            /** Format: uuid */
+            id: string;
+            name: string | null;
         };
         Verification: {
             /** @description Every step, oldest first. */
@@ -1032,6 +1142,65 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "adminAuditLog.list": {
+        parameters: {
+            query?: {
+                actorId?: string;
+                /** @description The previous page's nextCursor. */
+                before?: string;
+                entityId?: string;
+                entityType?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One page of entries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: components["schemas"]["AuditEntry"][];
+                        /** @description Send as `before` for older entries; null on the last page. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+        };
+    };
     "adminFeatures.list": {
         parameters: {
             query?: {
@@ -1301,6 +1470,167 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Verification"];
+                };
+            };
+        };
+    };
+    "adminSettings.current": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Every setting, with the version to send back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    "adminSettings.update": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    claimWindowDays?: number;
+                    defaultCommissionPercent?: components["schemas"]["Percent"];
+                    promoMonths?: number;
+                    settlementGraceDays?: number;
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The settings after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    "adminUsers.names": {
+        parameters: {
+            query: {
+                /** @description Up to 100 user ids, comma-separated. */
+                ids: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The users found. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        users: components["schemas"]["UserName"][];
+                    };
                 };
             };
         };
