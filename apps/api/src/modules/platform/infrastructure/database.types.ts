@@ -28,6 +28,17 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface FeatureSwitches {
+  createdAt: Generated<Timestamp>;
+  description: string;
+  enabled: boolean;
+  id: Generated<string>;
+  key: string;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -49,6 +60,7 @@ export interface ProcessedEvents {
 }
 
 export interface DB {
+  featureSwitches: FeatureSwitches;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
 }

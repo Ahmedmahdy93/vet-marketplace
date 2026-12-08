@@ -1,6 +1,8 @@
 import type { Language } from '@vet/i18n';
 import type { Principal, StaffRole } from '../../../shared/auth/principal.js';
 import type { Platform } from '../../../shared/context/work-context.js';
+import type { FeatureSwitchKey } from '../../platform/index.js';
+import type { SocialProvider, VerifiedIdentity } from '../domain/external-login.js';
 import type { Identifier } from '../domain/identifier.js';
 import type { Lockout } from '../domain/lockout.js';
 import type { SessionRevokedReason, User } from '../domain/user.js';
@@ -16,9 +18,12 @@ export const PASSWORD_HASHER = Symbol('PasswordHasher');
 
 export interface NewUser {
   readonly identifier: Identifier;
-  readonly passwordHash: string;
+  /** Null for an account opened with Google or Apple. */
+  readonly passwordHash: string | null;
   readonly name: string | null;
   readonly preferredLanguage: Language;
+  /** Set when a provider vouched for the email at sign-up. */
+  readonly emailVerifiedAt: Date | null;
 }
 
 export interface ProfileChanges {
@@ -37,9 +42,37 @@ export interface UsersRepository {
   /** Applies the changes and bumps `version`. */
   update(id: string, changes: ProfileChanges): Promise<User>;
   setPasswordHash(id: string, passwordHash: string): Promise<void>;
+  /** A no-op when the email is already verified. */
+  markEmailVerified(id: string, now: Date): Promise<void>;
   staffRoleOf(userId: string): Promise<StaffRole | undefined>;
 }
 export const USERS_REPOSITORY = Symbol('UsersRepository');
+
+/** Google and Apple subject ids and the users they belong to. */
+export interface ExternalLoginsRepository {
+  findUserId(provider: SocialProvider, subject: string): Promise<string | undefined>;
+  link(provider: SocialProvider, subject: string, userId: string, now: Date): Promise<void>;
+  /** Records a sign-in through the login. */
+  touch(provider: SocialProvider, subject: string, now: Date): Promise<void>;
+}
+export const EXTERNAL_LOGINS_REPOSITORY = Symbol('ExternalLoginsRepository');
+
+/** Checks a provider's ID token; throws `identity.invalid_credentials` or `identity.sign_in_unavailable`. */
+export interface IdentityTokenVerifier {
+  verify(
+    provider: SocialProvider,
+    token: string,
+    nonce: string | undefined,
+  ): Promise<VerifiedIdentity>;
+}
+export const IDENTITY_TOKEN_VERIFIER = Symbol('IdentityTokenVerifier');
+
+/** The Platform module's feature switches, behind a port. */
+export interface FeatureSwitchReader {
+  /** Throws `platform.feature_disabled` when the switch is off. */
+  assertEnabled(key: FeatureSwitchKey): Promise<void>;
+}
+export const FEATURE_SWITCHES = Symbol('FeatureSwitches');
 
 export interface NewSession {
   readonly id: string;

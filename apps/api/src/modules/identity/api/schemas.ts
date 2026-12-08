@@ -18,6 +18,21 @@ export const SignInRequest = z.strictObject({ identifier, password: z.string().m
 
 export const RefreshRequest = z.strictObject({ refreshToken: z.string().min(20).max(200) });
 
+export const ProviderSignInRequest = z.strictObject({
+  idToken: z
+    .string()
+    .min(20)
+    .max(8192)
+    .meta({ description: 'The ID token (a JWT) the provider gave the client.' }),
+  nonce: z.string().min(8).max(255).optional().meta({
+    description: 'The nonce the client sent to the provider, if it sent one: raw, not hashed.',
+  }),
+  name: z.string().trim().min(1).max(120).optional().meta({
+    description:
+      'The name the provider shared with the client. Apple shares it once, on the first sign-in. Used for a new account only.',
+  }),
+});
+
 export const UpdateProfileRequest = z.strictObject({
   name: z.string().trim().min(1).max(120).nullable().optional(),
   preferredLanguage: z.enum(LANGUAGES).optional(),

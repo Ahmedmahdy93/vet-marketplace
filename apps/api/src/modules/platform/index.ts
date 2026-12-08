@@ -5,3 +5,5 @@
  * another module reaches into it.
  */
 export { PlatformModule } from './platform.module.js';
+export { FeatureSwitches } from './application/feature-switches.js';
+export { FEATURE_SWITCH_KEYS, type FeatureSwitchKey } from './domain/feature-switch.js';

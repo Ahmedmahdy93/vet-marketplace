@@ -40,6 +40,18 @@ is also the default `actor` of every event published in the request. Ownership c
 only its organization, a seller only its own orders) belong to the module that owns the rows, and
 answer 404, not 403.
 
+## Feature switches
+
+Optional features (buyer verification, SMS OTP, quotes, social login) sit behind switches that
+the Platform module owns: rows of `platform.feature_switches`, inserted by a changeset and
+flipped by an admin through `PUT /v1/admin/features/:key`, which also publishes
+`platform.FeatureToggled`. Clients read `GET /v1/features` and hide what is off. A module
+that guards work with a switch declares a port in its `application/ports.ts` and binds it to
+the `FeatureSwitches` class from `platform/index.ts` in its module file (see
+`identity/identity.module.ts`); `assertEnabled('social_login')` throws `platform.feature_disabled`
+(403) when the switch is off. A new switch is a line in `platform/domain/feature-switch.ts` and
+a changeset that inserts its row with `ON CONFLICT DO NOTHING`.
+
 ## Events
 
 A module publishes its events through its outbox and reacts to other modules' events with

@@ -51,6 +51,7 @@ export class SignUp {
         passwordHash,
         name: name === '' ? null : name,
         preferredLanguage,
+        emailVerifiedAt: null,
       });
       await this.events.publish({
         type: 'identity.UserRegistered',

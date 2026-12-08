@@ -15,9 +15,17 @@ import { Account } from '../application/account.js';
 import type { ClientInfo } from '../application/ports.js';
 import { RefreshSession } from '../application/refresh-session.js';
 import type { SignedIn } from '../application/sessions.js';
+import { SignInWithProvider } from '../application/sign-in-with-provider.js';
 import { SignIn } from '../application/sign-in.js';
 import { SignUp } from '../application/sign-up.js';
-import { RefreshRequest, SessionResponse, SignInRequest, SignUpRequest } from './schemas.js';
+import type { SocialProvider } from '../domain/external-login.js';
+import {
+  ProviderSignInRequest,
+  RefreshRequest,
+  SessionResponse,
+  SignInRequest,
+  SignUpRequest,
+} from './schemas.js';
 
 /** Twenty tries a minute from one address on the routes that take a password or a token. */
 const SIGN_IN_LIMIT = { default: { limit: 20, ttl: 60_000 } };
@@ -42,6 +50,7 @@ export class AuthController {
   constructor(
     private readonly signUp: SignUp,
     private readonly signIn: SignIn,
+    private readonly signInWithProvider: SignInWithProvider,
     private readonly refresh: RefreshSession,
     private readonly account: Account,
     private readonly context: CurrentContext,
@@ -81,6 +90,38 @@ export class AuthController {
   }
 
   @Public()
+  @Post('sign-in/google')
+  @HttpCode(200)
+  @Throttle(SIGN_IN_LIMIT)
+  @ApiOperation({
+    summary: 'Sign in with Google',
+    description:
+      'Send the ID token that Google Identity Services (web) or the Google Sign-In SDK (iOS, Android) returned for one of our client ids. The first sign-in joins the account that already has the verified Google email, or opens a new one. If the client gave Google a nonce, send the same nonce. Only while the social_login switch is on.',
+  })
+  @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
+  async signInWithGoogle(
+    @Body({ schema: ProviderSignInRequest }) body: z.infer<typeof ProviderSignInRequest>,
+  ): Promise<z.infer<typeof SessionResponse>> {
+    return this.providerSignIn('google', body);
+  }
+
+  @Public()
+  @Post('sign-in/apple')
+  @HttpCode(200)
+  @Throttle(SIGN_IN_LIMIT)
+  @ApiOperation({
+    summary: 'Sign in with Apple',
+    description:
+      'Send the identity token from Sign in with Apple and the nonce the client generated (raw, not hashed). Apple shares the name with the client on the first sign-in only, so send it then; it is kept for a new account only. The first sign-in joins the account that already has the Apple email (a private relay address counts), or opens a new one. Only while the social_login switch is on.',
+  })
+  @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
+  async signInWithApple(
+    @Body({ schema: ProviderSignInRequest }) body: z.infer<typeof ProviderSignInRequest>,
+  ): Promise<z.infer<typeof SessionResponse>> {
+    return this.providerSignIn('apple', body);
+  }
+
+  @Public()
   @Post('refresh')
   @HttpCode(200)
   @Throttle(SIGN_IN_LIMIT)
@@ -93,6 +134,16 @@ export class AuthController {
     @Body({ schema: RefreshRequest }) body: z.infer<typeof RefreshRequest>,
   ): Promise<z.infer<typeof SessionResponse>> {
     return sessionBody(await this.refresh.run(body.refreshToken));
+  }
+
+  private async providerSignIn(
+    provider: SocialProvider,
+    body: z.infer<typeof ProviderSignInRequest>,
+  ): Promise<z.infer<typeof SessionResponse>> {
+    const language = this.context.get()?.language ?? 'ar';
+    return sessionBody(
+      await this.signInWithProvider.run(provider, body, clientInfo(this.context), language),
+    );
   }
 
   @Post('sign-out')

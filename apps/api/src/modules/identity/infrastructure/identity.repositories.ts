@@ -2,10 +2,12 @@ import { isLanguage } from '@vet/i18n';
 import { type Selectable, sql } from 'kysely';
 import { isStaffRole, type StaffRole } from '../../../shared/auth/principal.js';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
+import type { SocialProvider } from '../domain/external-login.js';
 import type { Identifier } from '../domain/identifier.js';
 import type { Lockout } from '../domain/lockout.js';
 import type { SessionRevokedReason, User, UserStatus } from '../domain/user.js';
 import type {
+  ExternalLoginsRepository,
   LockoutsRepository,
   NewSession,
   NewUser,
@@ -72,6 +74,7 @@ export class KyselyUsersRepository implements UsersRepository {
         name: user.name,
         passwordHash: user.passwordHash,
         preferredLanguage: user.preferredLanguage,
+        emailVerifiedAt: user.emailVerifiedAt,
       })
       .returningAll()
       .executeTakeFirstOrThrow();
@@ -100,6 +103,15 @@ export class KyselyUsersRepository implements UsersRepository {
       .updateTable('users')
       .set({ passwordHash, version: sql`version + 1`, updatedAt: new Date() })
       .where('id', '=', id)
+      .execute();
+  }
+
+  async markEmailVerified(id: string, now: Date): Promise<void> {
+    await this.db.query
+      .updateTable('users')
+      .set({ emailVerifiedAt: now, updatedAt: now })
+      .where('id', '=', id)
+      .where('emailVerifiedAt', 'is', null)
       .execute();
   }
 
@@ -251,6 +263,36 @@ export class KyselyLockoutsRepository implements LockoutsRepository {
     await this.db.query
       .deleteFrom('signInLockouts')
       .where('identifierHash', '=', identifierHash)
+      .execute();
+  }
+}
+
+export class KyselyExternalLoginsRepository implements ExternalLoginsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async findUserId(provider: SocialProvider, subject: string): Promise<string | undefined> {
+    const row = await this.db.query
+      .selectFrom('externalLogins')
+      .select('userId')
+      .where('provider', '=', provider)
+      .where('subject', '=', subject)
+      .executeTakeFirst();
+    return row?.userId;
+  }
+
+  async link(provider: SocialProvider, subject: string, userId: string, now: Date): Promise<void> {
+    await this.db.query
+      .insertInto('externalLogins')
+      .values({ provider, subject, userId, createdAt: now, lastSignedInAt: now })
+      .execute();
+  }
+
+  async touch(provider: SocialProvider, subject: string, now: Date): Promise<void> {
+    await this.db.query
+      .updateTable('externalLogins')
+      .set({ lastSignedInAt: now })
+      .where('provider', '=', provider)
+      .where('subject', '=', subject)
       .execute();
   }
 }
