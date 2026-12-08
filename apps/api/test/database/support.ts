@@ -1,8 +1,10 @@
 import { Inject, Injectable, Module } from '@nestjs/common';
-import type { ColumnType, Generated } from 'kysely';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
 import { DatabaseModule, ModuleDatabase } from '../../src/shared/database/index.js';
+import type { OutboxTables } from '../../src/shared/events/index.js';
+
+export type { OutboxTables };
 
 /** The master login, as the CI job and docker-compose define it (locally: DB_MASTER_* in .env). */
 function masterConfig(): pg.ClientConfig {
@@ -51,35 +53,6 @@ export async function createTestDatabase(): Promise<TestDatabase> {
         await client.end();
       }
     },
-  };
-}
-
-type Int8 = ColumnType<string, bigint | number | string, bigint | number | string>;
-type Json = ColumnType<unknown, unknown, unknown>;
-type Timestamp = ColumnType<Date, Date | string, Date | string>;
-
-/**
- * The outbox tables every module owns, as the generated `database.types.ts` files type them.
- * Declared here because a test outside a module may not import the module's internals.
- */
-export interface OutboxTables {
-  outboxEvents: {
-    id: Generated<string>;
-    eventType: string;
-    schemaVersion: Generated<number>;
-    aggregateType: string;
-    aggregateId: string;
-    sequenceNumber: Int8;
-    payload: Json;
-    actor: Json | null;
-    requestContext: Json | null;
-    occurredAt: Generated<Timestamp>;
-    publishedAt: Timestamp | null;
-  };
-  processedEvents: {
-    eventId: string;
-    consumer: string;
-    processedAt: Generated<Timestamp>;
   };
 }
 

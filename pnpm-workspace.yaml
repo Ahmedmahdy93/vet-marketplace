@@ -3,6 +3,8 @@ packages:
   - packages/*
   - tools/*
 
-# Scarf is install-time telemetry inside swagger-ui-dist; its script never runs.
+# Install scripts that never run: Scarf is telemetry inside swagger-ui-dist, and msgpackr (BullMQ)
+# works without its optional native extension.
 allowBuilds:
   '@scarf/scarf': false
+  msgpackr-extract: false

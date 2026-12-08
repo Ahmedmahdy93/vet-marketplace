@@ -33,7 +33,7 @@ jobs:
       - run: pnpm build
 
   database:
-    name: Migrations, table types and query layer on PostgreSQL 18
+    name: Migrations, table types, query layer and events on PostgreSQL 18 and Redis
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -47,7 +47,14 @@ jobs:
           - 5432:5432
         options: >-
           --health-cmd "pg_isready -U vet -d vet" --health-interval 5s --health-timeout 3s --health-retries 10
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     env:
+      REDIS_URL: redis://localhost:6379
       DB_HOST: localhost
       DB_PORT: '5432'
       DB_NAME: vet
@@ -106,7 +113,7 @@ jobs:
         run: pnpm exec turbo run build --filter=@vet/api^...
       - name: Committed table types match the migrated database
         run: pnpm --filter @vet/api db:types:check
-      - name: Query layer tests on the migrated database
+      - name: Query layer and event tests on the migrated database and Redis
         run: pnpm --filter @vet/api test:db
       - name: SQL that this branch would run
         if: always()
