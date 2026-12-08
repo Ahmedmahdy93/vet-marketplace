@@ -10,6 +10,8 @@ import { type ProductBody, type ProductSummaryBody, ProductViews } from './produ
 import {
   BrandListResponse,
   CategoryChildResponse,
+  CategoryDetailsResponse,
+  CategorySlugParam,
   CategoryTreeResponse,
   ProductListQuery,
   ProductListResponse,
@@ -60,6 +62,31 @@ export class CatalogController {
           ...categoryBody(parent),
           children: all.filter((child) => child.parentId === parent.id).map(categoryBody),
         })),
+    };
+  }
+
+  @Public()
+  @Get('categories/:slug')
+  @ApiOperation({
+    summary: 'One category by its address',
+    description:
+      'The slug in the response language, current or old: `slug` in the answer is the current address, so a page fetched by an old one redirects there. `slugs` lists the current address of every language the category has text in. A top-level category lists its sub-categories; a sub-category names its parent.',
+  })
+  @ApiOkResponse({ description: 'The category.', standardSchema: CategoryDetailsResponse })
+  async category(
+    @Param('slug', { schema: CategorySlugParam }) slug: string,
+  ): Promise<z.infer<typeof CategoryDetailsResponse>> {
+    const language = this.language();
+    const found = await this.terms.findBySlug('category', language, slug);
+    if (found === undefined) throw new DomainError('common.not_found');
+    const all = await this.terms.resolve('category', language);
+    const parent = all.find((term) => term.id === found.term.parentId);
+    return {
+      ...categoryBody(found.term),
+      slugs: found.term.slugs,
+      parent:
+        parent === undefined ? null : { id: parent.id, name: parent.name, slug: parent.slug ?? '' },
+      children: all.filter((term) => term.parentId === found.term.id).map(categoryBody),
     };
   }
 

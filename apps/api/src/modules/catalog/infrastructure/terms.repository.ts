@@ -191,6 +191,26 @@ export class KyselyTermsRepository implements TermsRepository {
     return term;
   }
 
+  async findBySlug(
+    kind: TermKind,
+    languageCode: string,
+    slug: string,
+  ): Promise<{ readonly term: Term; readonly current: boolean } | undefined> {
+    const tables = TABLES[kind];
+    if (tables.slugs === null) return undefined;
+    const owner = await sql<{
+      termKey: string;
+    }>`select ${sql.ref(tables.key)} as term_key from ${this.table(tables.slugs)} where language_code = ${languageCode} and slug = ${slug}`.execute(
+      this.db.query,
+    );
+    const key = owner.rows[0]?.termKey;
+    if (key === undefined) return undefined;
+    const [term] = await this.withTranslations(kind, await this.entities(kind, sql`id = ${key}`));
+    if (term === undefined) return undefined;
+    const translation = term.translations.find((row) => row.languageCode === languageCode);
+    return { term, current: translation?.slug === slug };
+  }
+
   async list(kind: TermKind, filter: TermListFilter): Promise<readonly Term[]> {
     const rules = TERM_RULES[kind];
     const conditions: RawBuilder<unknown>[] = [sql`true`];

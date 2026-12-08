@@ -2,6 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { TermCompletenessBadge } from '@/components/catalog/completeness-badge';
+import { ExportFailed } from '@/components/catalog/export-failed';
+import { ExportLink } from '@/components/catalog/export-link';
 import { LaunchTermsButton } from '@/components/catalog/launch-terms-button';
 import { TermFilterForm } from '@/components/catalog/term-filter-form';
 import { TermKindNav } from '@/components/catalog/term-kind-nav';
@@ -11,6 +13,7 @@ import { resolveLocale } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/forms';
 import { requireStaff } from '@/lib/admin/server';
 import { loadLaunchTerms } from '@/lib/catalog/actions';
+import { exportPath } from '@/lib/catalog/csv';
 import {
   byName,
   type CatalogTerm,
@@ -46,7 +49,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function TermsPage({ params, searchParams }: PageProps) {
   const locale = await resolveLocale(params);
   const kind = kindOf((await params).kind);
-  const filter = termFilterFrom(kind, await searchParams);
+  const query = await searchParams;
+  const filter = termFilterFrom(kind, query);
   const [claims, terms, languages, t] = await Promise.all([
     requireStaff(locale, termsPath(kind)),
     loadTerms(locale, kind, filter),
@@ -126,12 +130,16 @@ export default async function TermsPage({ params, searchParams }: PageProps) {
       <TermKindNav current={kind} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h3 className="text-h3">{t(`kinds.${KIND_KEYS[kind]}`)}</h3>
-        {admin && (
-          <Link href={termsPath(kind, '/new')} className={buttonVariants()}>
-            {t('new', { kind: KIND_KEYS[kind] })}
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2">
+          <ExportLink href={exportPath(kind)} />
+          {admin && (
+            <Link href={termsPath(kind, '/new')} className={buttonVariants()}>
+              {t('new', { kind: KIND_KEYS[kind] })}
+            </Link>
+          )}
+        </div>
       </div>
+      <ExportFailed status={query.export} />
       <TermFilterForm kind={kind} filter={filter} languages={languages} />
       {terms.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-body-sm text-muted-foreground">
