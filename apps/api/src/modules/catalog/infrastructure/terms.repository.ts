@@ -2,6 +2,7 @@ import { type RawBuilder, sql } from 'kysely';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
 import type {
   NewTermRecord,
+  ProductsRepository,
   TermListFilter,
   TermRecordChanges,
   TermsRepository,
@@ -110,7 +111,10 @@ function toRecord(kind: TermKind, row: EntityRow): TermRecord {
  * columns exist, so the queries are composed with `sql` and the kind's table names.
  */
 export class KyselyTermsRepository implements TermsRepository {
-  constructor(private readonly db: ModuleDatabase<DB>) {}
+  constructor(
+    private readonly db: ModuleDatabase<DB>,
+    private readonly products: ProductsRepository,
+  ) {}
 
   private table(name: string): RawBuilder<unknown> {
     return sql.table(`${this.db.schema}.${name}`);
@@ -346,8 +350,9 @@ export class KyselyTermsRepository implements TermsRepository {
     return result.rows.length > 0;
   }
 
-  /** Sub-categories point at a category; products, which point at every kind, arrive with the next changeset. */
+  /** Live products point at every kind; sub-categories at a category. */
   async isInUse(term: TermRecord): Promise<boolean> {
-    return TERM_RULES[term.kind].hasParent ? this.hasActiveChildren(term.id) : false;
+    if (TERM_RULES[term.kind].hasParent && (await this.hasActiveChildren(term.id))) return true;
+    return (await this.products.countByTerm(term)) > 0;
   }
 }

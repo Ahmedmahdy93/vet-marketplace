@@ -1,4 +1,15 @@
 import { z } from 'zod';
+import { uploadKeyPattern } from '../../../shared/storage/upload-kinds.js';
+import {
+  BARCODE_PATTERN,
+  DISPENSING_CLASSES,
+  MAX_PRODUCT_DESCRIPTION_LENGTH,
+  MAX_PRODUCT_IMAGES,
+  MAX_PRODUCT_NAME_LENGTH,
+  MAX_STRENGTH_LENGTH,
+  PRODUCT_STATUSES,
+  STORAGE_CLASSES,
+} from '../domain/product.js';
 import { MAX_SLUG_LENGTH, SLUG_PATTERN } from '../domain/slug.js';
 import { TERM_CODE_PATTERN, TERM_PATHS } from '../domain/term.js';
 
@@ -164,3 +175,256 @@ export const SpeciesResponse = z
   .meta({ id: 'Species' });
 
 export const SpeciesListResponse = z.object({ species: z.array(SpeciesResponse) });
+
+// Products
+
+export const ProductIdParam = z.uuid();
+export const ProductSlugParam = z.string().min(1).max(MAX_SLUG_LENGTH);
+
+const Version = z
+  .int()
+  .min(1)
+  .meta({ description: 'The version you read; 409 when it changed since.' });
+
+const Barcode = z
+  .string()
+  .regex(BARCODE_PATTERN)
+  .meta({ description: 'A GTIN: 8, 12, 13 or 14 digits. Unique among live products.' });
+
+const TaxCategory = z
+  .string()
+  .regex(/^[a-z][a-z_]{0,30}$/)
+  .meta({ description: 'A tax category from GET /v1/admin/tax-rates.' });
+
+const TermCode = z.string().regex(TERM_CODE_PATTERN);
+
+export const ProductTranslationRequest = z
+  .strictObject({
+    name: z.string().trim().min(1).max(MAX_PRODUCT_NAME_LENGTH),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_PRODUCT_DESCRIPTION_LENGTH)
+      .nullable()
+      .optional()
+      .meta({ description: 'Needed to publish. Null clears it.' }),
+    slug: TermSlug.optional(),
+  })
+  .meta({ id: 'ProductTranslationInput' });
+
+const ProductTranslations = z
+  .record(LanguageCode, ProductTranslationRequest)
+  .meta({ description: 'Keyed by language code.' });
+
+export const ProductIngredientRequest = z
+  .strictObject({
+    ingredientId: z.uuid(),
+    strength: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_STRENGTH_LENGTH)
+      .nullable()
+      .optional()
+      .meta({ description: 'As printed on the pack, such as 200 mg.' }),
+  })
+  .meta({ id: 'ProductIngredientInput' });
+
+const productFields = {
+  brandId: z.uuid().nullable().optional(),
+  manufacturerId: z.uuid().nullable().optional(),
+  barcode: Barcode.nullable().optional(),
+  packQuantity: z
+    .int()
+    .min(1)
+    .max(1_000_000)
+    .nullable()
+    .optional()
+    .meta({ description: 'With packUnitCode: the pack size, such as 100 ml. Needed to publish.' }),
+  packUnitCode: TermCode.nullable().optional().meta({ description: 'A pack unit code.' }),
+  dispensingClass: z
+    .enum(DISPENSING_CLASSES)
+    .optional()
+    .meta({ description: 'otc unless the product is a regulated item.' }),
+  storageClass: z.enum(STORAGE_CLASSES).optional(),
+  taxCategory: TaxCategory.optional(),
+  speciesCodes: z
+    .array(TermCode)
+    .max(50)
+    .optional()
+    .meta({ description: 'Replaces the list when given.' }),
+  ingredients: z
+    .array(ProductIngredientRequest)
+    .max(20)
+    .optional()
+    .meta({ description: 'Replaces the list when given, in pack order.' }),
+};
+
+export const CreateProductRequest = z
+  .strictObject({
+    categoryId: z.uuid(),
+    ...productFields,
+    translations: ProductTranslations,
+  })
+  .meta({
+    description:
+      'A new product, as a draft, with its text in one or more languages. Classes default to otc and ambient, the tax category to standard.',
+  });
+
+export const UpdateProductRequest = z
+  .strictObject({
+    version: Version,
+    categoryId: z.uuid().optional(),
+    ...productFields,
+    translations: ProductTranslations.optional().meta({
+      description: 'The languages to write; the rest keep their rows.',
+    }),
+  })
+  .meta({ description: 'What to change; a missing field keeps its value.' });
+
+export const ProductVersionRequest = z.strictObject({ version: Version });
+
+export const AttachProductImageRequest = z.strictObject({
+  uploadKey: z
+    .string()
+    .regex(uploadKeyPattern('product_image'))
+    .meta({ description: 'The key POST /v1/uploads gave for a product_image, once uploaded.' }),
+});
+
+export const ReorderProductImagesRequest = z.strictObject({
+  imageIds: z
+    .array(z.uuid())
+    .max(MAX_PRODUCT_IMAGES)
+    .meta({ description: 'Every image of the product, once each, in the new order.' }),
+});
+
+export const ProductImageResponse = z
+  .object({
+    id: z.uuid(),
+    url: z.string().meta({ description: 'Where to fetch it; a signed link may expire.' }),
+    contentType: z.string(),
+    sizeBytes: z.int(),
+    position: z.int(),
+  })
+  .meta({ id: 'ProductImage' });
+
+export const ProductTranslationResponse = z
+  .object({
+    name: z.string(),
+    description: z.string().nullable(),
+    slug: z.string().meta({ description: 'The current address in this language.' }),
+  })
+  .meta({ id: 'ProductTranslation' });
+
+export const ProductIngredientResponse = z
+  .object({ ingredientId: z.uuid(), strength: z.string().nullable() })
+  .meta({ id: 'ProductIngredient' });
+
+export const AdminProductResponse = z
+  .object({
+    id: z.uuid(),
+    status: z.enum(PRODUCT_STATUSES),
+    categoryId: z.uuid(),
+    brandId: z.uuid().nullable(),
+    manufacturerId: z.uuid().nullable(),
+    barcode: z.string().nullable(),
+    packQuantity: z.int().nullable(),
+    packUnitCode: z.string().nullable(),
+    dispensingClass: z.enum(DISPENSING_CLASSES),
+    storageClass: z.enum(STORAGE_CLASSES),
+    taxCategory: z.string(),
+    speciesCodes: z.array(z.string()),
+    ingredients: z.array(ProductIngredientResponse).meta({ description: 'In pack order.' }),
+    images: z
+      .array(ProductImageResponse)
+      .meta({ description: 'By position; the first is the main image.' }),
+    translations: z.record(LanguageCode, ProductTranslationResponse),
+    missingLanguages: z.array(z.string()).meta({
+      description: 'The languages required for publishing that the product has no text in.',
+    }),
+    publishGaps: z.array(z.string()).meta({
+      description:
+        'JSON pointers of what publishing still needs, such as /translations/en/description; empty when it can go live.',
+    }),
+    version: z.int().min(1),
+    publishedAt: z.iso.datetime({ offset: true }).nullable(),
+    deletedAt: z.iso.datetime({ offset: true }).nullable(),
+    createdAt: z.iso.datetime({ offset: true }),
+    updatedAt: z.iso.datetime({ offset: true }),
+    updatedBy: z.uuid().nullable().meta({ description: 'The staff user who last changed it.' }),
+  })
+  .meta({ id: 'CatalogProduct' });
+
+export const AdminProductListResponse = z.object({
+  products: z.array(AdminProductResponse).meta({ description: 'Newest first.' }),
+  nextCursor: z.string().nullable().meta({ description: 'Send as cursor for the next page.' }),
+});
+
+export const AdminProductListQuery = z.strictObject({
+  status: z.enum(PRODUCT_STATUSES).optional(),
+  categoryId: z.uuid().optional(),
+  brandId: z.uuid().optional(),
+  manufacturerId: z.uuid().optional(),
+  speciesCode: TermCode.optional(),
+  missingLanguage: LanguageCode.optional().meta({
+    description: 'Only products with no text in this language.',
+  }),
+  q: z.string().trim().min(1).max(80).optional().meta({
+    description: 'A piece of a name in any language, or a whole barcode.',
+  }),
+  includeDeleted: z.stringbool().optional(),
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+const TermLink = z.object({ id: z.uuid(), name: z.string(), slug: z.string() });
+
+export const ProductSummaryResponse = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    slug: z.string().meta({ description: 'The address in `language`.' }),
+    language: LanguageCode.meta({
+      description: 'The language of the text: the one asked for unless it fell back.',
+    }),
+    image: z.string().nullable().meta({ description: 'The main image, if any.' }),
+    category: TermLink,
+    brand: TermLink.nullable(),
+    pack: z.object({ quantity: z.int(), unitCode: z.string(), unitName: z.string() }).nullable(),
+    speciesCodes: z.array(z.string()),
+  })
+  .meta({ id: 'ProductSummary' });
+
+export const ProductResponse = ProductSummaryResponse.extend({
+  description: z.string().nullable(),
+  slugs: z.record(LanguageCode, z.string()).meta({
+    description:
+      'The current address in every language the product has text in, for hreflang alternates.',
+  }),
+  manufacturer: z.object({ id: z.uuid(), name: z.string() }).nullable(),
+  barcode: z.string().nullable(),
+  dispensingClass: z.enum(DISPENSING_CLASSES),
+  storageClass: z.enum(STORAGE_CLASSES),
+  species: z.array(z.object({ code: z.string(), name: z.string() })),
+  ingredients: z.array(
+    z.object({ id: z.uuid(), name: z.string(), strength: z.string().nullable() }),
+  ),
+  images: z.array(z.object({ id: z.uuid(), url: z.string() })),
+  publishedAt: z.iso.datetime({ offset: true }),
+}).meta({ id: 'Product' });
+
+export const ProductListResponse = z.object({
+  products: z.array(ProductSummaryResponse).meta({ description: 'Newest first.' }),
+  nextCursor: z.string().nullable(),
+});
+
+export const ProductListQuery = z.strictObject({
+  categoryId: z.uuid().optional().meta({
+    description: 'A category; a top-level one includes its sub-categories.',
+  }),
+  brandId: z.uuid().optional(),
+  speciesCode: TermCode.optional(),
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(24),
+});

@@ -15,6 +15,8 @@ const envSchema = z.object({
   UPLOAD_POLICY_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(900),
   /** How long a signed download link for a private document stays valid. */
   DOWNLOAD_URL_TTL_SECONDS: z.coerce.number().int().min(30).max(3600).default(300),
+  /** The public host in front of the bucket's public objects (product images), once it exists. */
+  PUBLIC_FILES_URL: z.url().optional(),
 });
 
 export interface ConfiguredStorage {
@@ -26,6 +28,8 @@ export interface ConfiguredStorage {
   readonly forcePathStyle: boolean;
   readonly uploadTtlSeconds: number;
   readonly downloadTtlSeconds: number;
+  /** Without a trailing slash; undefined until a CDN serves the bucket's public objects. */
+  readonly publicBaseUrl: string | undefined;
 }
 
 export type StorageConfig = ConfiguredStorage | { readonly configured: false };
@@ -45,5 +49,6 @@ export function storageConfig(env: NodeJS.ProcessEnv = process.env): StorageConf
     forcePathStyle: parsed.S3_ENDPOINT !== undefined,
     uploadTtlSeconds: parsed.UPLOAD_POLICY_TTL_SECONDS,
     downloadTtlSeconds: parsed.DOWNLOAD_URL_TTL_SECONDS,
+    publicBaseUrl: parsed.PUBLIC_FILES_URL?.replace(/\/+$/u, ''),
   };
 }

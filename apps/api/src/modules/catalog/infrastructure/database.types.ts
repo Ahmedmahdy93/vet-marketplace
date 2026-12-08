@@ -141,6 +141,64 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface ProductImages {
+  contentType: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  id: Generated<string>;
+  position: Generated<number>;
+  productId: string;
+  sizeBytes: Int8;
+  storageKey: string;
+}
+
+export interface ProductIngredients {
+  ingredientId: string;
+  position: Generated<number>;
+  productId: string;
+  strength: string | null;
+}
+
+export interface Products {
+  barcode: string | null;
+  brandId: string | null;
+  categoryId: string;
+  createdAt: Generated<Timestamp>;
+  deletedAt: Timestamp | null;
+  dispensingClass: Generated<string>;
+  id: Generated<string>;
+  manufacturerId: string | null;
+  packQuantity: number | null;
+  packUnitCode: string | null;
+  publishedAt: Timestamp | null;
+  status: Generated<string>;
+  storageClass: Generated<string>;
+  taxCategory: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
+export interface ProductSlugs {
+  createdAt: Generated<Timestamp>;
+  languageCode: string;
+  productId: string;
+  slug: string;
+}
+
+export interface ProductSpecies {
+  productId: string;
+  speciesCode: string;
+}
+
+export interface ProductTranslations {
+  description: string | null;
+  languageCode: string;
+  name: string;
+  productId: string;
+  slug: string;
+}
+
 export interface Species {
   code: string;
   createdAt: Generated<Timestamp>;
@@ -171,6 +229,12 @@ export interface DB {
   packUnits: PackUnits;
   packUnitTranslations: PackUnitTranslations;
   processedEvents: ProcessedEvents;
+  productImages: ProductImages;
+  productIngredients: ProductIngredients;
+  products: Products;
+  productSlugs: ProductSlugs;
+  productSpecies: ProductSpecies;
+  productTranslations: ProductTranslations;
   species: Species;
   speciesTranslations: SpeciesTranslations;
 }

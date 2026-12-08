@@ -1,3 +1,6 @@
+import { diffFlat, type Flat, type FlatDiff } from './diff.js';
+import { missingLanguages as languagesMissing } from './languages.js';
+
 /**
  * The terms that describe products (see "Core tables" and "Multilingual data" in the
  * architecture doc): categories, brands, manufacturers, species, active ingredients and pack
@@ -193,12 +196,8 @@ export function disallowedFields(kind: TermKind, input: TermFields): string[] {
 
 /** The required languages the term has no row in: what the completeness badge shows. */
 export function missingLanguages(term: Term, required: readonly string[]): string[] {
-  return required.filter(
-    (code) => !term.translations.some((translation) => translation.languageCode === code),
-  );
+  return languagesMissing(term.translations, required);
 }
-
-export type Flat = Record<string, string | number | null>;
 
 /** Every field of the term as one flat map, for the audit log's before and after. */
 export function flattenTerm(term: Term): Flat {
@@ -220,27 +219,11 @@ export function flattenTerm(term: Term): Flat {
   return flat;
 }
 
-export interface TermDiff {
-  readonly changedFields: string[];
-  readonly before: Flat;
-  readonly after: Flat;
-}
+export type TermDiff = FlatDiff;
 
 /** What changed between two states of a term, as the audit log records it. */
 export function diffTerms(before: Term, after: Term): TermDiff {
-  const flatBefore = flattenTerm(before);
-  const flatAfter = flattenTerm(after);
-  const keys = [...new Set([...Object.keys(flatBefore), ...Object.keys(flatAfter)])];
-  const diff: TermDiff = { changedFields: [], before: {}, after: {} };
-  for (const key of keys) {
-    const was = flatBefore[key] ?? null;
-    const is = flatAfter[key] ?? null;
-    if (was === is) continue;
-    diff.changedFields.push(key);
-    diff.before[key] = was;
-    diff.after[key] = is;
-  }
-  return diff;
+  return diffFlat(flattenTerm(before), flattenTerm(after));
 }
 
 /** The payload of `catalog.CatalogTermUpdated`: the term with its text in every language. */

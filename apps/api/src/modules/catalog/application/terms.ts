@@ -2,7 +2,7 @@ import { DomainError } from '@vet/contracts';
 import { pickTranslation } from '@vet/i18n';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import { auditEvent } from '../../../shared/events/audit.js';
-import { isValidSlug, slugify, slugWithSuffix } from '../domain/slug.js';
+import { isValidSlug, slugify } from '../domain/slug.js';
 import {
   diffTerms,
   disallowedFields,
@@ -23,11 +23,9 @@ import type {
   TermsRepository,
   TermListFilter,
 } from './ports.js';
+import { reserveFreeSlug } from './slugs.js';
 
 export const TERM_EVENT = 'catalog.CatalogTermUpdated';
-
-/** How many `-2`, `-3` suffixes to try before giving up on an automatic slug. */
-const SLUG_ATTEMPTS = 50;
 
 export interface NewTermInput {
   readonly code?: string | undefined;
@@ -340,21 +338,15 @@ export class CatalogTerms {
   }
 
   /** The slug, or with `-2`, `-3` when made from the name and taken; 409 for a given slug that is taken. */
-  private async reserveSlug(
+  private reserveSlug(
     term: TermRecord,
     languageCode: string,
     wanted: string,
     fromName: boolean,
   ): Promise<string> {
-    const base = wanted === '' ? term.id.slice(-12) : wanted;
-    if (await this.terms.reserveSlug(term, languageCode, base)) return base;
-    if (fromName) {
-      for (let n = 2; n <= SLUG_ATTEMPTS; n += 1) {
-        const candidate = slugWithSuffix(base, n);
-        if (await this.terms.reserveSlug(term, languageCode, candidate)) return candidate;
-      }
-    }
-    throw new DomainError('catalog.slug_taken', { language: languageCode, slug: base });
+    return reserveFreeSlug(wanted, languageCode, fromName, term.id.slice(-12), (slug) =>
+      this.terms.reserveSlug(term, languageCode, slug),
+    );
   }
 
   private async publish(
