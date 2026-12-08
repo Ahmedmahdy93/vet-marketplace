@@ -39,19 +39,19 @@ export class NetworkStack extends Stack {
 
     this.loadBalancerSecurityGroup = new ec2.SecurityGroup(this, 'LoadBalancerSecurityGroup', {
       vpc: this.vpc,
-      description: 'The API load balancer: HTTP and HTTPS from anywhere',
+      description: 'The load balancer: HTTP and HTTPS from anywhere',
     });
     this.loadBalancerSecurityGroup.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(80));
     this.loadBalancerSecurityGroup.addIngressRule(ec2.Peer.anyIpv4(), ec2.Port.tcp(443));
 
     this.appSecurityGroup = new ec2.SecurityGroup(this, 'AppSecurityGroup', {
       vpc: this.vpc,
-      description: 'API, worker and migration tasks',
+      description: 'API, web, worker and migration tasks',
     });
     this.appSecurityGroup.addIngressRule(
       this.loadBalancerSecurityGroup,
       ec2.Port.tcp(3000),
-      'API from the load balancer',
+      'API and web from the load balancer',
     );
 
     this.databaseSecurityGroup = new ec2.SecurityGroup(this, 'DatabaseSecurityGroup', {

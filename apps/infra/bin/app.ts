@@ -48,7 +48,7 @@ new AppStack(app, `vet-${config.name}-app`, {
   config,
   network,
   data,
-  description: `vet ${config.name}: the API behind its load balancer, and the worker`,
+  description: `vet ${config.name}: the API and the web app behind the load balancer, and the worker`,
 });
 for (const stack of [network, data]) {
   Tags.of(stack).add('Environment', config.name);

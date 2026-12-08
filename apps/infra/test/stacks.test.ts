@@ -51,6 +51,22 @@ function containers(template: Template, family: string): { Secrets?: { Name: str
   return definition.Properties.ContainerDefinitions;
 }
 
+/** The environment variables of the one container of a task definition, by name. */
+function environmentOf(template: Template, family: string): Record<string, unknown> {
+  const [container] = containers(template, family) as {
+    Environment?: { Name: string; Value: unknown }[];
+  }[];
+  return Object.fromEntries(
+    (container?.Environment ?? []).map((variable) => [variable.Name, variable.Value]),
+  );
+}
+
+const forwardTo = (targetGroup: string) =>
+  Match.objectLike({
+    Type: 'forward',
+    TargetGroupArn: { Ref: Match.stringLikeRegexp(`^${targetGroup}`) },
+  });
+
 describe('the staging stacks', () => {
   const stacks = synth();
 
@@ -159,7 +175,7 @@ describe('the staging stacks', () => {
   });
 
   it('runs the API and the worker with a circuit breaker, app secrets only and a shallow health check', () => {
-    stacks.app.resourceCountIs('AWS::ECS::Service', 2);
+    stacks.app.resourceCountIs('AWS::ECS::Service', 3);
     stacks.app.hasResourceProperties('AWS::ECS::Service', {
       ServiceName: 'vet-staging-api',
       DeploymentConfiguration: Match.objectLike({
@@ -201,6 +217,52 @@ describe('the staging stacks', () => {
     });
   });
 
+  it('serves the web app from the same load balancer, without secrets, and sends /v1 to the API', () => {
+    stacks.app.resourceCountIs('AWS::ElasticLoadBalancingV2::LoadBalancer', 1);
+    stacks.app.hasResourceProperties('AWS::ECS::Service', {
+      ServiceName: 'vet-staging-web',
+      DeploymentConfiguration: Match.objectLike({
+        DeploymentCircuitBreaker: { Enable: true, Rollback: true },
+      }),
+      HealthCheckGracePeriodSeconds: 60,
+    });
+    stacks.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
+      HealthCheckPath: '/api/health',
+      Port: 3000,
+    });
+    stacks.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
+      Port: 80,
+      DefaultActions: [forwardTo('WebTargets')],
+    });
+    stacks.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
+      Priority: 10,
+      Conditions: [{ Field: 'path-pattern', PathPatternConfig: { Values: ['/v1/*'] } }],
+      Actions: [forwardTo('ApiTargets')],
+    });
+    const [web] = containers(stacks.app, 'vet-staging-web');
+    expect(web && secretNames(web)).toEqual([]);
+    const loadBalancerUrl = {
+      'Fn::Join': [
+        '',
+        ['http://', { 'Fn::GetAtt': [expect.stringMatching(/^LoadBalancer/u), 'DNSName'] }],
+      ],
+    };
+    const environment = environmentOf(stacks.app, 'vet-staging-web');
+    expect(environment).toMatchObject({
+      NODE_ENV: 'production',
+      APP_VERSION: 'abc123',
+      PORT: '3000',
+      ALLOW_INDEXING: 'false',
+    });
+    expect(environment.API_URL).toEqual(loadBalancerUrl);
+    expect(environment.WEB_URL).toEqual(loadBalancerUrl);
+    expect(environment).not.toHaveProperty('GOOGLE_CLIENT_ID');
+    expect(environmentOf(stacks.app, 'vet-staging-api')).not.toHaveProperty('GOOGLE_CLIENT_IDS');
+    stacks.app.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmDescription: 'A web task failed its health check for five minutes',
+    });
+  });
+
   it('never writes a password into a template', () => {
     for (const template of Object.values(stacks)) {
       const text = JSON.stringify(template.toJSON());
@@ -209,16 +271,26 @@ describe('the staging stacks', () => {
     }
   });
 
-  it('serves HTTPS with a certificate and a DNS name once a domain is set', () => {
+  it('serves HTTPS on both host names with one certificate once a domain is set', () => {
     const withDomain = synth({
       hostedZoneId: 'Z0123456789',
       hostedZoneName: 'example.com',
       apiHostName: 'api.staging.example.com',
+      webHostName: 'staging.example.com',
       sentryDsnSecret: 'vet/staging/sentry-dsn',
+      googleClientId: '1234.apps.googleusercontent.com',
     });
     withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
       Port: 443,
       Protocol: 'HTTPS',
+      DefaultActions: [forwardTo('WebTargets')],
+    });
+    withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
+      Priority: 10,
+      Conditions: [
+        { Field: 'host-header', HostHeaderConfig: { Values: ['api.staging.example.com'] } },
+      ],
+      Actions: [forwardTo('ApiTargets')],
     });
     withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
       Port: 80,
@@ -227,14 +299,41 @@ describe('the staging stacks', () => {
       ],
     });
     withDomain.app.hasResourceProperties('AWS::CertificateManager::Certificate', {
-      DomainName: 'api.staging.example.com',
+      DomainName: 'staging.example.com',
+      SubjectAlternativeNames: ['api.staging.example.com'],
       ValidationMethod: 'DNS',
     });
-    withDomain.app.hasResourceProperties('AWS::Route53::RecordSet', {
-      Name: 'api.staging.example.com.',
-      Type: 'A',
+    for (const name of ['api.staging.example.com.', 'staging.example.com.']) {
+      withDomain.app.hasResourceProperties('AWS::Route53::RecordSet', { Name: name, Type: 'A' });
+    }
+    expect(environmentOf(withDomain.app, 'vet-staging-web')).toMatchObject({
+      API_URL: 'https://api.staging.example.com',
+      WEB_URL: 'https://staging.example.com',
+      GOOGLE_CLIENT_ID: '1234.apps.googleusercontent.com',
     });
     const [api] = containers(withDomain.app, 'vet-staging-api');
     expect(api && secretNames(api)).toContain('SENTRY_DSN');
+    expect(environmentOf(withDomain.app, 'vet-staging-api')).toMatchObject({
+      GOOGLE_CLIENT_IDS: '1234.apps.googleusercontent.com',
+    });
+    // Browser uploads are allowed from the web app's origin only.
+    withDomain.data.hasResourceProperties('AWS::S3::Bucket', {
+      CorsConfiguration: {
+        CorsRules: [Match.objectLike({ AllowedOrigins: ['https://staging.example.com'] })],
+      },
+    });
+  });
+
+  it('wants the four domain values together, and lets search engines into production only', () => {
+    const partial = new App({
+      context: {
+        hostedZoneId: 'Z0123456789',
+        hostedZoneName: 'example.com',
+        apiHostName: 'api.staging.example.com',
+      },
+    });
+    expect(() => environmentConfig('staging', partial.node)).toThrow(/webHostName/u);
+    expect(environmentConfig('staging', new App().node).web.allowIndexing).toBe(false);
+    expect(environmentConfig('production', new App().node).web.allowIndexing).toBe(true);
   });
 });

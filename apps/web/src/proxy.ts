@@ -16,10 +16,11 @@ import {
   sessionCookies,
 } from './lib/auth/session';
 import { newVisitorId, VISITOR_ID_COOKIE, visitorIdCookieOptions } from './lib/consent/visitor-id';
+import { secureCookies } from './lib/web-url';
 
 const withLocale = createMiddleware(routing);
 const refreshSession = createSessionRefresher({ baseUrl: apiBaseUrl() });
-const SECURE = process.env.NODE_ENV === 'production';
+const SECURE = secureCookies();
 /** The pages that hand a nonce to Google and Apple. */
 const SOCIAL_SIGN_IN_PAGES = /^\/(?:[a-z]{2}\/)?(?:sign-in|sign-up)(?:\/|$)/;
 

@@ -4,13 +4,7 @@
   "tasks": {
     "build": {
       "outputs": [".next/**", "!.next/cache/**"],
-      "env": [
-        "API_URL",
-        "ALLOW_INDEXING",
-        "NEXT_TELEMETRY_DISABLED",
-        "NEXT_PUBLIC_GOOGLE_CLIENT_ID",
-        "NEXT_PUBLIC_APPLE_CLIENT_ID"
-      ]
+      "env": ["API_URL", "NEXT_TELEMETRY_DISABLED"]
     },
     "typecheck": {
       "outputs": [".next/types/**", "next-env.d.ts"]

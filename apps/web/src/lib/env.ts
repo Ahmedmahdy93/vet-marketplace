@@ -1,6 +1,7 @@
 import 'server-only';
+import { secureCookies } from './web-url';
 
 export { apiBaseUrl } from './api/base-url';
 
-/** Cookies are marked Secure outside development, where the site runs on plain http://localhost. */
-export const SECURE_COOKIES = process.env.NODE_ENV === 'production';
+/** Whether cookies are marked Secure: decided by WEB_URL, else by running outside development. */
+export const SECURE_COOKIES = secureCookies();
