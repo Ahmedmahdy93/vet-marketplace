@@ -7,10 +7,13 @@ import { ModuleOutbox } from '../../shared/events/module-outbox.js';
 import { AdminAuditLogController } from './api/admin-audit-log.controller.js';
 import { AdminFeaturesController } from './api/admin-features.controller.js';
 import { AdminSettingsController } from './api/admin-settings.controller.js';
+import { AdminTaxRatesController } from './api/admin-tax-rates.controller.js';
 import { FeaturesController } from './api/features.controller.js';
+import { LanguagesController } from './api/languages.controller.js';
 import { RegionsController } from './api/regions.controller.js';
 import { AuditLog } from './application/audit-log.js';
 import { FeatureSwitches } from './application/feature-switches.js';
+import { Languages } from './application/languages.js';
 import {
   AUDIT_ENTRIES_REPOSITORY,
   type AuditEntriesRepository,
@@ -18,25 +21,32 @@ import {
   type EventPublisher,
   FEATURE_SWITCHES_REPOSITORY,
   type FeatureSwitchesRepository,
+  LANGUAGES_REPOSITORY,
+  type LanguagesRepository,
   REGIONS_REPOSITORY,
   type RegionsRepository,
   SETTINGS_REPOSITORY,
   type SettingsRepository,
+  TAX_RATES_REPOSITORY,
+  type TaxRatesRepository,
 } from './application/ports.js';
 import { Regions } from './application/regions.js';
 import { Settings } from './application/settings.js';
+import { TaxRates } from './application/tax-rates.js';
 import { KyselyAuditEntriesRepository } from './infrastructure/audit-entries.repository.js';
 import type { DB } from './infrastructure/database.types.js';
 import { KyselyFeatureSwitchesRepository } from './infrastructure/feature-switches.repository.js';
+import { KyselyLanguagesRepository } from './infrastructure/languages.repository.js';
 import { OnAuditRecorded } from './infrastructure/on-audit-recorded.js';
 import { KyselyRegionsRepository } from './infrastructure/regions.repository.js';
 import { KyselySettingsRepository } from './infrastructure/settings.repository.js';
+import { KyselyTaxRatesRepository } from './infrastructure/tax-rates.repository.js';
 
 /**
  * Platform module. Owns the `platform` database schema; no other module may read its tables.
  * Owns: feature switches, typed settings, regions (Egypt's governorates), languages, VAT rates
  * per tax category, audit log. Publishes: FeatureToggled, AuditRecorded. Consumes every module's
- * AuditRecorded into the audit log. VAT rates follow with the catalog's tax categories.
+ * AuditRecorded into the audit log.
  */
 @Module({
   imports: [DatabaseModule.forModule('platform'), EventsModule.forModule('platform')],
@@ -45,7 +55,9 @@ import { KyselySettingsRepository } from './infrastructure/settings.repository.j
     AdminFeaturesController,
     AdminSettingsController,
     AdminAuditLogController,
+    AdminTaxRatesController,
     RegionsController,
+    LanguagesController,
   ],
   providers: [
     {
@@ -61,6 +73,16 @@ import { KyselySettingsRepository } from './infrastructure/settings.repository.j
     {
       provide: SETTINGS_REPOSITORY,
       useFactory: (db: ModuleDatabase<DB>) => new KyselySettingsRepository(db),
+      inject: [ModuleDatabase],
+    },
+    {
+      provide: LANGUAGES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyLanguagesRepository(db),
+      inject: [ModuleDatabase],
+    },
+    {
+      provide: TAX_RATES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyTaxRatesRepository(db),
       inject: [ModuleDatabase],
     },
     {
@@ -87,12 +109,23 @@ import { KyselySettingsRepository } from './infrastructure/settings.repository.j
       inject: [SETTINGS_REPOSITORY, UNIT_OF_WORK, EVENT_PUBLISHER],
     },
     {
+      provide: Languages,
+      useFactory: (languages: LanguagesRepository) => new Languages(languages),
+      inject: [LANGUAGES_REPOSITORY],
+    },
+    {
+      provide: TaxRates,
+      useFactory: (rates: TaxRatesRepository, uow: UnitOfWork, events: EventPublisher) =>
+        new TaxRates(rates, uow, events),
+      inject: [TAX_RATES_REPOSITORY, UNIT_OF_WORK, EVENT_PUBLISHER],
+    },
+    {
       provide: AuditLog,
       useFactory: (entries: AuditEntriesRepository) => new AuditLog(entries),
       inject: [AUDIT_ENTRIES_REPOSITORY],
     },
     OnAuditRecorded,
   ],
-  exports: [FeatureSwitches, Regions, Settings],
+  exports: [FeatureSwitches, Regions, Settings, Languages, TaxRates],
 })
 export class PlatformModule {}

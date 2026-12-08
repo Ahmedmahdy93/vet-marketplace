@@ -25,3 +25,4 @@ export {
   type ErrorText,
   type MessageParams,
 } from './messages.js';
+export { fallbackOrder, pickTranslation, type Translated } from './translations.js';

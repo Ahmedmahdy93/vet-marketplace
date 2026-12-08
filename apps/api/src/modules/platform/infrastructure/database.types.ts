@@ -106,6 +106,16 @@ export interface Settings {
   version: Generated<Int8>;
 }
 
+export interface TaxRates {
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  endsAt: Timestamp | null;
+  id: Generated<string>;
+  startsAt: Timestamp;
+  taxCategory: string;
+  vatPercent: DecimalString;
+}
+
 export interface DB {
   auditEntries: AuditEntries;
   featureSwitches: FeatureSwitches;
@@ -115,4 +125,5 @@ export interface DB {
   regions: Regions;
   regionTranslations: RegionTranslations;
   settings: Settings;
+  taxRates: TaxRates;
 }
