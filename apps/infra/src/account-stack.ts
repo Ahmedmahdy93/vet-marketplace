@@ -25,7 +25,7 @@ export class AccountStack extends Stack {
   constructor(scope: Construct, id: string, props: AccountStackProps) {
     super(scope, id, props);
 
-    const repositories = ['api', 'db-migrate'].map(
+    const repositories = ['api', 'db-migrate', 'web'].map(
       (name) =>
         new ecr.Repository(this, `${name}Repository`, {
           repositoryName: `vet/${name}`,

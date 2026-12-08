@@ -1,9 +1,10 @@
-# The API image builds from the repository root (apps/api/Dockerfile).
+# The API and web images build from the repository root (apps/api/Dockerfile, apps/web/Dockerfile).
 .git
 .github
 docs
 **/node_modules
 **/dist
+**/.next
 **/.turbo
 **/coverage
 **/cdk.out

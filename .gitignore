@@ -9,6 +9,8 @@ coverage/
 .DS_Store
 *.tsbuildinfo
 cdk.out/
+.next/
+next-env.d.ts
 
 # Editors (keep shared VS Code settings if we add them later)
 .idea/

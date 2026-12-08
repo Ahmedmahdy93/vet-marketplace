@@ -1,0 +1,220 @@
+{
+  "color": {
+    "$type": "color",
+    "background": {
+      "$value": "{color.neutral.50}",
+      "$description": "Page background behind cards. Tailwind `bg-background`."
+    },
+    "foreground": {
+      "$value": "{color.neutral.950}",
+      "$description": "Default text and icons on `background`, `card`, `popover`, `muted`, `accent`."
+    },
+    "card": {
+      "$value": "#ffffff",
+      "$description": "Cards, panels, tables, the order summary."
+    },
+    "card-foreground": {
+      "$value": "{color.neutral.950}",
+      "$description": "Text on `card`."
+    },
+    "popover": {
+      "$value": "#ffffff",
+      "$description": "Menus, select lists, popovers, dialogs, the sticky mobile cart bar."
+    },
+    "popover-foreground": {
+      "$value": "{color.neutral.950}",
+      "$description": "Text on `popover`."
+    },
+    "primary": {
+      "$value": "{color.teal.700}",
+      "$description": "Brand teal: the main action, links, selected and active states. One `primary` button per view."
+    },
+    "primary-foreground": {
+      "$value": "#ffffff",
+      "$description": "Text and icons on `primary`."
+    },
+    "secondary": {
+      "$value": "{color.teal.100}",
+      "$description": "Teal tint: secondary buttons, the active price tier, selected rows and choice cards."
+    },
+    "secondary-foreground": {
+      "$value": "{color.teal.800}",
+      "$description": "Text and icons on `secondary`."
+    },
+    "muted": {
+      "$value": "{color.neutral.100}",
+      "$description": "Quiet grounds: image wells, table headers, neutral badges, skeletons."
+    },
+    "muted-foreground": {
+      "$value": "{color.neutral.600}",
+      "$description": "Secondary text: brand lines, meta, captions, placeholders, table headers. Reads on `background`, `card`, `muted`."
+    },
+    "accent": {
+      "$value": "{color.neutral.100}",
+      "$description": "Hover and focus ground of ghost buttons, menu items and table rows (shadcn meaning, not a brand colour)."
+    },
+    "accent-foreground": {
+      "$value": "{color.neutral.950}",
+      "$description": "Text on `accent`."
+    },
+    "destructive": {
+      "$value": "{color.red.700}",
+      "$description": "Errors, delete and cancel-order actions, overdue settlements. Text on `card`/`background`, or a fill."
+    },
+    "destructive-foreground": {
+      "$value": "#ffffff",
+      "$description": "Text on a `destructive` fill."
+    },
+    "success": {
+      "$value": "{color.green.700}",
+      "$description": "Positive states: In stock, Delivered, paid settlement, KPI up. Text on `card`/`background`, a fill, or `bg-success/10`."
+    },
+    "success-foreground": {
+      "$value": "#ffffff",
+      "$description": "Text on a `success` fill."
+    },
+    "warning": {
+      "$value": "{color.orange.700}",
+      "$description": "Needs attention: low stock, return requested, settlement due soon. Same rules as `success`."
+    },
+    "warning-foreground": {
+      "$value": "#ffffff",
+      "$description": "Text on a `warning` fill."
+    },
+    "info": {
+      "$value": "{color.blue.700}",
+      "$description": "Neutral news: new order, shipped, delivery notes. Same rules as `success`."
+    },
+    "info-foreground": {
+      "$value": "#ffffff",
+      "$description": "Text on an `info` fill."
+    },
+    "deal": {
+      "$value": "{color.amber.400}",
+      "$description": "Amber for money-saving signals only: Best offer flag, volume-price savings, promotions. Always a fill, never text."
+    },
+    "deal-foreground": {
+      "$value": "{color.amber.950}",
+      "$description": "Text and icons on a `deal` fill."
+    },
+    "border": {
+      "$value": "{color.neutral.200}",
+      "$description": "Hairlines: card edges, dividers, table rules. Decorative, never the only edge of a control."
+    },
+    "input": {
+      "$value": "{color.neutral.500}",
+      "$description": "Borders of inputs, selects, steppers, radios and checkboxes (3:1 on `card` and `background`)."
+    },
+    "ring": {
+      "$value": "{color.teal.600}",
+      "$description": "Focus ring: `ring-2` at full strength (not shadcn's `ring-ring/50`), offset 2px."
+    },
+    "chart-1": {
+      "$value": "{color.teal.600}",
+      "$description": "First data series (revenue, orders)."
+    },
+    "chart-2": {
+      "$value": "{color.amber.600}",
+      "$description": "Second series."
+    },
+    "chart-3": {
+      "$value": "{color.blue.600}",
+      "$description": "Third series."
+    },
+    "chart-4": {
+      "$value": "{color.red.500}",
+      "$description": "Fourth series (cancellations, refunds)."
+    },
+    "chart-5": {
+      "$value": "{color.neutral.500}",
+      "$description": "Comparison series (previous period)."
+    },
+    "sidebar": {
+      "$value": "#ffffff",
+      "$description": "Seller and admin dashboard side navigation."
+    },
+    "sidebar-foreground": {
+      "$value": "{color.neutral.950}",
+      "$description": "Text on `sidebar`."
+    },
+    "sidebar-primary": {
+      "$value": "{color.teal.700}",
+      "$description": "Active navigation item fill."
+    },
+    "sidebar-primary-foreground": {
+      "$value": "#ffffff",
+      "$description": "Text on `sidebar-primary`."
+    },
+    "sidebar-accent": {
+      "$value": "{color.neutral.100}",
+      "$description": "Hovered navigation item."
+    },
+    "sidebar-accent-foreground": {
+      "$value": "{color.neutral.950}",
+      "$description": "Text on `sidebar-accent`."
+    },
+    "sidebar-border": {
+      "$value": "{color.neutral.200}",
+      "$description": "Sidebar edge and group dividers."
+    },
+    "sidebar-ring": {
+      "$value": "{color.teal.600}",
+      "$description": "Focus ring inside the sidebar."
+    },
+    "overlay": {
+      "$value": "rgba(12, 19, 18, 0.48)",
+      "$description": "Scrim behind dialogs and the mobile filter sheet."
+    }
+  },
+  "elevation": {
+    "$type": "shadow",
+    "sm": {
+      "$value": {
+        "offsetX": "0",
+        "offsetY": "1px",
+        "blur": "2px",
+        "spread": "0",
+        "color": "rgba(12, 19, 18, 0.06)"
+      },
+      "$description": "Sticky table header and toolbars once content scrolls under them."
+    },
+    "md": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "4px",
+          "blur": "12px",
+          "spread": "0",
+          "color": "rgba(12, 19, 18, 0.08)"
+        },
+        {
+          "offsetX": "0",
+          "offsetY": "1px",
+          "blur": "3px",
+          "spread": "0",
+          "color": "rgba(12, 19, 18, 0.06)"
+        }
+      ],
+      "$description": "Product card on hover."
+    },
+    "lg": {
+      "$value": [
+        {
+          "offsetX": "0",
+          "offsetY": "12px",
+          "blur": "32px",
+          "spread": "0",
+          "color": "rgba(12, 19, 18, 0.14)"
+        },
+        {
+          "offsetX": "0",
+          "offsetY": "2px",
+          "blur": "6px",
+          "spread": "0",
+          "color": "rgba(12, 19, 18, 0.06)"
+        }
+      ],
+      "$description": "Menus, dialogs, the sticky mobile cart bar."
+    }
+  }
+}

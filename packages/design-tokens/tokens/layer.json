@@ -1,0 +1,26 @@
+{
+  "layer": {
+    "$type": "number",
+    "$description": "z-index layers, lowest first.",
+    "sticky": {
+      "$value": 100,
+      "$description": "Sticky header, sticky cart bar, sticky table header."
+    },
+    "dropdown": {
+      "$value": 200,
+      "$description": "Menus, select lists, search suggestions."
+    },
+    "overlay": {
+      "$value": 300,
+      "$description": "Scrim behind dialogs and sheets."
+    },
+    "modal": {
+      "$value": 400,
+      "$description": "Dialogs and bottom sheets."
+    },
+    "toast": {
+      "$value": 500,
+      "$description": "Toasts (Added to cart)."
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@vet/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The design system as W3C DTCG token files, built with Style Dictionary into the theme CSS the web app imports (and, later, into values for the native apps).",
+  "type": "module",
+  "exports": {
+    "./theme.css": "./dist/theme.css"
+  },
+  "scripts": {
+    "build": "node build.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "style-dictionary": "^5.8.0"
+  }
+}

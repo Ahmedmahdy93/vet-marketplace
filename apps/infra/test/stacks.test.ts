@@ -73,7 +73,7 @@ describe('the staging stacks', () => {
         ],
       },
     });
-    stacks.account.resourceCountIs('AWS::ECR::Repository', 2);
+    stacks.account.resourceCountIs('AWS::ECR::Repository', 3);
     stacks.account.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: { BudgetLimit: { Amount: 150, Unit: 'USD' }, TimeUnit: 'MONTHLY' },
     });
