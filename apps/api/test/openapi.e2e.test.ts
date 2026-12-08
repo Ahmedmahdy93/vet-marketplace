@@ -162,12 +162,14 @@ describe('OpenAPI from the route schemas', () => {
       'Money',
       'Organization',
       'OtpRequested',
+      'PendingVerification',
       'ProblemDetails',
       'ProblemError',
       'Profile',
       'Region',
       'Session',
       'UploadPolicy',
+      'Verification',
       'VerificationDocument',
     ]);
   });

@@ -6,13 +6,15 @@ import { EventsModule } from '../../shared/events/events.module.js';
 import { ModuleOutbox } from '../../shared/events/module-outbox.js';
 import { OBJECT_STORAGE } from '../../shared/storage/object-storage.js';
 import { IdentityModule, UserDirectory } from '../identity/index.js';
-import { PlatformModule, Regions } from '../platform/index.js';
+import { FeatureSwitches, PlatformModule, Regions } from '../platform/index.js';
 import { AddressesController } from './api/addresses.controller.js';
+import { AdminVerificationsController } from './api/admin-verifications.controller.js';
 import { DocumentsController } from './api/documents.controller.js';
 import { InvitesController, JoinController } from './api/invites.controller.js';
 import { MembersController } from './api/members.controller.js';
 import { OrganizationScope } from './api/organization-scope.js';
 import { OrganizationsController } from './api/organizations.controller.js';
+import { VerificationController } from './api/verification.controller.js';
 import { OrganizationAccess } from './application/access.js';
 import { Addresses } from './application/addresses.js';
 import { Documents } from './application/documents.js';
@@ -20,6 +22,7 @@ import { UserErasure } from './application/erasure.js';
 import { Invites } from './application/invites.js';
 import { Members } from './application/members.js';
 import { Organizations } from './application/organizations.js';
+import { BuyerVerification } from './application/verification.js';
 import {
   ADDRESSES_REPOSITORY,
   type AddressesRepository,
@@ -29,6 +32,8 @@ import {
   type DocumentsRepository,
   EVENT_PUBLISHER,
   type EventPublisher,
+  FEATURE_CHECK,
+  type FeatureCheck,
   INVITES_REPOSITORY,
   type InvitesRepository,
   MEMBER_DIRECTORY,
@@ -39,6 +44,8 @@ import {
   type OrganizationsRepository,
   REGION_CHECK,
   type RegionCheck,
+  VERIFICATION_CHANGES_REPOSITORY,
+  type VerificationChangesRepository,
 } from './application/ports.js';
 import type { DB } from './infrastructure/database.types.js';
 import { OnUserErased } from './infrastructure/on-user-erased.js';
@@ -48,14 +55,16 @@ import {
   KyselyInvitesRepository,
   KyselyMembersRepository,
   KyselyOrganizationsRepository,
+  KyselyVerificationChangesRepository,
 } from './infrastructure/organizations.repositories.js';
 
 /**
  * Organizations module. Owns the `organizations` database schema; no other module may read its
  * tables. Owns: buyer organizations (clinics, shops, farms, consumers), buyer type, members and
- * invites, addresses, verification documents. Publishes: OrganizationCreated, MemberJoined,
- * MemberRoleChanged, MemberRemoved, BuyerVerified. Consumes: identity.UserErased. Asks Identity
- * for display names through `UserDirectory`.
+ * invites, addresses, verification documents and history. Publishes: OrganizationCreated,
+ * MemberJoined, MemberRoleChanged, MemberRemoved, BuyerVerificationRequested, BuyerVerified,
+ * BuyerVerificationRejected. Consumes: identity.UserErased. Asks Identity for display names
+ * through `UserDirectory` and Platform for the buyer_verification switch.
  */
 @Module({
   imports: [
@@ -71,6 +80,8 @@ import {
     JoinController,
     AddressesController,
     DocumentsController,
+    VerificationController,
+    AdminVerificationsController,
   ],
   providers: [
     {
@@ -99,6 +110,12 @@ import {
       inject: [ModuleDatabase],
     },
     { provide: MEMBER_DIRECTORY, useExisting: UserDirectory },
+    {
+      provide: VERIFICATION_CHANGES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyVerificationChangesRepository(db),
+      inject: [ModuleDatabase],
+    },
+    { provide: FEATURE_CHECK, useExisting: FeatureSwitches },
     { provide: REGION_CHECK, useExisting: Regions },
     { provide: DOCUMENT_STORAGE, useExisting: OBJECT_STORAGE },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
@@ -164,6 +181,25 @@ import {
       inject: [DOCUMENTS_REPOSITORY, DOCUMENT_STORAGE, UNIT_OF_WORK],
     },
     {
+      provide: BuyerVerification,
+      useFactory: (
+        organizations: OrganizationsRepository,
+        documents: DocumentsRepository,
+        changes: VerificationChangesRepository,
+        features: FeatureCheck,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new BuyerVerification(organizations, documents, changes, features, uow, events),
+      inject: [
+        ORGANIZATIONS_REPOSITORY,
+        DOCUMENTS_REPOSITORY,
+        VERIFICATION_CHANGES_REPOSITORY,
+        FEATURE_CHECK,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+      ],
+    },
+    {
       provide: UserErasure,
       useFactory: (
         members: MembersRepository,
@@ -175,5 +211,6 @@ import {
     OnUserErased,
     OrganizationScope,
   ],
+  exports: [BuyerVerification],
 })
 export class OrganizationsModule {}

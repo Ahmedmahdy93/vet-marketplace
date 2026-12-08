@@ -93,6 +93,17 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface VerificationChanges {
+  changedBy: string;
+  createdAt: Generated<Timestamp>;
+  fromStatus: string;
+  id: Generated<string>;
+  organizationId: string;
+  reason: string | null;
+  source: string;
+  toStatus: string;
+}
+
 export interface VerificationDocuments {
   contentType: string;
   createdAt: Generated<Timestamp>;
@@ -111,5 +122,6 @@ export interface DB {
   organizations: Organizations;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  verificationChanges: VerificationChanges;
   verificationDocuments: VerificationDocuments;
 }

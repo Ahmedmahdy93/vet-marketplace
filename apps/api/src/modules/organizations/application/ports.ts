@@ -1,3 +1,4 @@
+import type { FeatureSwitchKey } from '../../platform/index.js';
 import type { Invite } from '../domain/invite.js';
 import type {
   Address,
@@ -5,6 +6,9 @@ import type {
   MemberRole,
   Membership,
   Organization,
+  VerificationChange,
+  VerificationSource,
+  VerificationStatus,
 } from '../domain/organization.js';
 import type { DocumentKind, VerificationDocument } from '../domain/verification-document.js';
 
@@ -34,6 +38,22 @@ export interface OrganizationsRepository {
   anonymize(id: string, now: Date): Promise<void>;
   /** Records a change of the members: `version` grows and numbers the event; locks the row for the transaction. */
   touch(id: string, now: Date): Promise<Organization>;
+  /** Moves the verification status when it still is `from`; undefined when it is not. `version` grows. */
+  setVerificationStatus(
+    id: string,
+    from: VerificationStatus,
+    to: VerificationStatus,
+    now: Date,
+  ): Promise<Organization | undefined>;
+  /** The staff queue: buyers awaiting a decision, oldest request first. */
+  listPendingVerification(limit: number): Promise<readonly PendingVerification[]>;
+}
+
+export interface PendingVerification {
+  readonly organization: Organization;
+  /** When the buyer asked. */
+  readonly submittedAt: Date;
+  readonly documentCount: number;
 }
 export const ORGANIZATIONS_REPOSITORY = Symbol('OrganizationsRepository');
 
@@ -157,6 +177,7 @@ export interface NewDocument {
 
 export interface DocumentsRepository {
   list(organizationId: string): Promise<readonly VerificationDocument[]>;
+  count(organizationId: string): Promise<number>;
   find(organizationId: string, documentId: string): Promise<VerificationDocument | undefined>;
   /** Undefined when the key is already attached. */
   insert(document: NewDocument): Promise<VerificationDocument | undefined>;
@@ -173,3 +194,27 @@ export interface DocumentStorage {
   signedDownloadUrl(key: string): Promise<{ readonly url: string; readonly expiresAt: Date }>;
 }
 export const DOCUMENT_STORAGE = Symbol('DocumentStorage');
+
+export interface NewVerificationChange {
+  readonly organizationId: string;
+  readonly fromStatus: VerificationStatus;
+  readonly toStatus: VerificationStatus;
+  readonly source: VerificationSource;
+  readonly changedBy: string;
+  readonly reason: string | null;
+}
+
+/** The append-only history of a buyer's verification. */
+export interface VerificationChangesRepository {
+  insert(change: NewVerificationChange): Promise<VerificationChange>;
+  /** Oldest first. */
+  list(organizationId: string): Promise<readonly VerificationChange[]>;
+}
+export const VERIFICATION_CHANGES_REPOSITORY = Symbol('VerificationChangesRepository');
+
+/** Platform's feature switches, behind a port. */
+export interface FeatureCheck {
+  /** Throws `platform.feature_disabled` when the switch is off. */
+  assertEnabled(key: FeatureSwitchKey): Promise<void>;
+}
+export const FEATURE_CHECK = Symbol('FeatureCheck');

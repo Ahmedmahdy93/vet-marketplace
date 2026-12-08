@@ -1,6 +1,6 @@
 import { def } from './catalog.js';
 
-/** Errors of the Organizations module: buyer organizations, members, invites and addresses. */
+/** Errors of the Organizations module: buyer organizations, members, invites, addresses and verification. */
 export const organizations = {
   /** Not one of Egypt's active governorate codes. */
   unknown_region: def(422),
@@ -21,4 +21,14 @@ export const organizations = {
   too_many_invites: def<{ max: number }>(422),
   /** The only owner cannot become a member or leave. */
   last_owner: def(422),
+  /** Verification is for clinics, pet shops and farms. */
+  consumer_not_verifiable: def(422),
+  /** Asking for verification needs at least one document. */
+  verification_needs_documents: def(422),
+  /** A request is pending, or the buyer is verified already. */
+  verification_not_submittable: def(409),
+  /** Nothing to decide: no pending request. */
+  verification_not_pending: def(409),
+  /** A rejection needs a reason the buyer can read. */
+  rejection_needs_reason: def(422),
 } as const;

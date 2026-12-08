@@ -8,6 +8,19 @@ export type BuyerType = (typeof BUYER_TYPES)[number];
 export const VERIFICATION_STATUSES = ['unverified', 'pending', 'verified', 'rejected'] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
+/** What staff may decide about a pending verification. */
+export const VERIFICATION_DECISIONS = ['verified', 'rejected'] as const;
+export type VerificationDecision = (typeof VERIFICATION_DECISIONS)[number];
+
+/** Who made a verification step: the buyer asks, staff decide. */
+export const VERIFICATION_SOURCES = ['buyer', 'staff'] as const;
+export type VerificationSource = (typeof VERIFICATION_SOURCES)[number];
+
+/** A buyer may ask for verification when nothing is pending and it is not verified yet. */
+export function canSubmitVerification(status: VerificationStatus): boolean {
+  return status === 'unverified' || status === 'rejected';
+}
+
 /** What a consumer's organization is called once the person is erased (architecture doc, "Data protection"). */
 export const ERASED_ORGANIZATION_NAME = '[erased]';
 
@@ -24,6 +37,24 @@ export function isVerificationStatus(value: string): value is VerificationStatus
 
 export function isMemberRole(value: string): value is MemberRole {
   return (MEMBER_ROLES as readonly string[]).includes(value);
+}
+
+export function isVerificationSource(value: string): value is VerificationSource {
+  return (VERIFICATION_SOURCES as readonly string[]).includes(value);
+}
+
+/** One step of a buyer's verification; the rows are append-only. */
+export interface VerificationChange {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly fromStatus: VerificationStatus;
+  readonly toStatus: VerificationStatus;
+  readonly source: VerificationSource;
+  /** The owner who asked, or the staff member who decided. */
+  readonly changedBy: string;
+  /** Staff's reason for a rejection, shown to the buyer. */
+  readonly reason: string | null;
+  readonly createdAt: Date;
 }
 
 export interface Organization {
