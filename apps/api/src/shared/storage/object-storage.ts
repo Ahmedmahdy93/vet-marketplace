@@ -28,6 +28,11 @@ export interface ObjectStorage {
   }): Promise<UploadPolicy>;
   /** Undefined when no object has the key. */
   head(key: string): Promise<StoredObject | undefined>;
+  /**
+   * The object's bytes, for a file the API itself must read, such as a CSV import; undefined when
+   * no object has the key. 422 `uploads.too_large` when it is over `maxBytes`.
+   */
+  read(key: string, maxBytes: number): Promise<Uint8Array | undefined>;
   delete(key: string): Promise<void>;
   signedDownloadUrl(key: string): Promise<SignedUrl>;
 }

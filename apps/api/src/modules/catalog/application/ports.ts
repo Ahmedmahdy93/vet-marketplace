@@ -209,3 +209,10 @@ export interface ProductsRepository {
   countByTerm(term: TermRecord): Promise<number>;
 }
 export const PRODUCTS_REPOSITORY = Symbol('ProductsRepository');
+
+/** The uploads bucket, behind a port: the CSV file staff uploaded for an import, read back whole. */
+export interface ImportFiles {
+  /** Undefined when no object has the key; 422 `uploads.too_large` over `maxBytes`. */
+  read(key: string, maxBytes: number): Promise<Uint8Array | undefined>;
+}
+export const IMPORT_FILES = Symbol('ImportFiles');

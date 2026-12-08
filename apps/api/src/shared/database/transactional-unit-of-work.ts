@@ -32,6 +32,10 @@ export class TransactionalUnitOfWork implements UnitOfWork {
     const propagation =
       options.propagation === 'requires_new' ? Propagation.RequiresNew : Propagation.Required;
     if (propagation === Propagation.Required && this.host.isTransactionActive()) {
+      if (options.propagation === 'nested') {
+        // A savepoint: a failure undoes this work only, and the outer work decides what to do.
+        return this.host.withTransaction(Propagation.Nested, work);
+      }
       // Joins the open transaction. A failure aborts it, and the call that opened it reruns everything.
       return this.host.withTransaction(Propagation.Required, work);
     }
