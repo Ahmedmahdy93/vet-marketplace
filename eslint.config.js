@@ -5,6 +5,12 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 import vetRules from '@vet/eslint-rules';
 
+/** big.js is the engine inside @vet/money; every other package uses Money and Percent. */
+const DECIMAL_LIBRARIES = {
+  group: ['big.js', 'bignumber.js', 'decimal.js'],
+  message: 'Use Money and Percent from @vet/money.',
+};
+
 /** Packages that must stay out of business rules and use cases. */
 const FRAMEWORK_AND_DB = [
   {
@@ -30,6 +36,8 @@ export default tseslint.config(
       // Nest modules are classes with decorators and no body.
       '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
       '@typescript-eslint/consistent-type-imports': 'error',
+      // `static of(this: void, ...)` lets `const m = Money.of` pass the unbound-method check.
+      '@typescript-eslint/no-invalid-void-type': ['error', { allowAsThisParameter: true }],
       // Money must never be a JavaScript float.
       'no-restricted-globals': [
         'error',
@@ -43,7 +51,14 @@ export default tseslint.config(
           message: 'Use Money from @vet/money for amounts.',
         },
       ],
+      // `'' + money` or `+amount` would silently make a float; be explicit instead.
+      'no-implicit-coercion': 'error',
+      'no-restricted-imports': ['error', { patterns: [DECIMAL_LIBRARIES] }],
     },
+  },
+  {
+    files: ['packages/money/**/*.ts'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   {
     files: ['**/*.js'],
@@ -56,7 +71,9 @@ export default tseslint.config(
   },
   {
     files: ['apps/api/src/modules/*/domain/**/*.ts', 'apps/api/src/modules/*/application/**/*.ts'],
-    rules: { 'no-restricted-imports': ['error', { patterns: FRAMEWORK_AND_DB }] },
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [DECIMAL_LIBRARIES, ...FRAMEWORK_AND_DB] }],
+    },
   },
   {
     // NestJS decorators need the runtime import of injected classes, so type-only

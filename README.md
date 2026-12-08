@@ -19,8 +19,8 @@ design live in three documents: the
 | `docker-compose.yml`       | PostgreSQL 18 and Redis for local development.                                                                                                                      |
 | `.github/workflows/ci.yml` | The checks every pull request must pass.                                                                                                                            |
 
-Coming in later milestones: `packages/money` (exact decimal money, plan week 3), Liquibase
-migrations in `apps/db-migrate`, and the Next.js web app in `apps/web` (Phase 3).
+Coming in later milestones: Liquibase migrations in `apps/db-migrate`, and the Next.js web app
+in `apps/web` (Phase 3).
 
 ## Getting started
 
@@ -57,7 +57,8 @@ of modules are in [`apps/api/src/modules/README.md`](apps/api/src/modules/README
 - code imports another module's internals instead of its `index.ts`;
 - a layer points outwards (for example `domain/` importing `infrastructure/`);
 - `domain/` or `application/` imports NestJS, Kysely, `pg`, Redis or BullMQ;
-- anything calls `parseFloat` (money will never be a JavaScript float).
+- anything calls `parseFloat`, uses implicit coercion such as `+text`, or imports big.js outside
+  `packages/money` (money will never be a JavaScript float).
 
 **TypeScript is strict**, with the extra checks in `tsconfig.base.json` (for example
 `noUncheckedIndexedAccess`, so reading `list[0]` forces you to handle "nothing there", much
