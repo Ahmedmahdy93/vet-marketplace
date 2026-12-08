@@ -64,7 +64,7 @@ describe('S3 object storage', () => {
     const config = storageConfig({
       S3_BUCKET_UPLOADS: 'vet-test',
       S3_ENDPOINT: endpoint,
-      AWS_REGION: 'me-south-1',
+      AWS_REGION: 'eu-north-1',
       UPLOAD_POLICY_TTL_SECONDS: '600',
       DOWNLOAD_URL_TTL_SECONDS: '120',
     });
@@ -87,7 +87,7 @@ describe('S3 object storage', () => {
     expect(storageConfig({})).toEqual({ configured: false });
     expect(() => storageConfig({ S3_BUCKET_UPLOADS: 'vet-uploads' })).toThrow(/AWS_REGION/);
     expect(
-      storageConfig({ S3_BUCKET_UPLOADS: 'vet-uploads', AWS_REGION: 'me-south-1' }),
+      storageConfig({ S3_BUCKET_UPLOADS: 'vet-uploads', AWS_REGION: 'eu-north-1' }),
     ).toMatchObject({
       configured: true,
       forcePathStyle: false,
@@ -111,7 +111,7 @@ describe('S3 object storage', () => {
     });
     expect(policy.fields['X-Amz-Signature']).toMatch(/^[0-9a-f]{64}$/);
     expect(policy.fields['X-Amz-Credential']).toMatch(
-      /^test\/[0-9]{8}\/me-south-1\/s3\/aws4_request$/,
+      /^test\/[0-9]{8}\/eu-north-1\/s3\/aws4_request$/,
     );
     expect(policy.expiresAt.getTime()).toBeGreaterThanOrEqual(before + 600_000);
 

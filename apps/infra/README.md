@@ -27,9 +27,11 @@ the public launch, not for staging, which goes straight to the load balancer.
 
 ## One-time setup (you, with admin credentials)
 
-1. In the AWS account, enable the region (Bahrain `me-south-1` and the UAE `me-central-1` are
-   opt-in regions) and check that RDS PostgreSQL 18, ElastiCache and Fargate on ARM are offered
-   there. Set `AWS_REGION` accordingly below.
+1. The region is Stockholm, `eu-north-1`. The AWS account is a project on the new AWS
+   experience, which can create resources only in its own Region, so every stack goes there
+   (`us-east-1` is allowed only for CloudFront, the WAF and their logs). Sign in on your machine
+   with `aws login --region eu-north-1 --profile vet` and run the commands below with
+   `AWS_PROFILE=vet`. Set `AWS_REGION=eu-north-1` below.
 2. Bootstrap CDK and create the account stack, giving the email that receives the budget and the
    alarms:
 

@@ -164,7 +164,7 @@ export function environmentConfig(name: EnvironmentName, node: Node): Environmen
   return {
     ...fixed,
     account: contextString(node, 'account') ?? process.env.CDK_DEFAULT_ACCOUNT,
-    region: contextString(node, 'region') ?? process.env.CDK_DEFAULT_REGION ?? 'me-south-1',
+    region: contextString(node, 'region') ?? process.env.CDK_DEFAULT_REGION ?? 'eu-north-1',
     imageTag: contextString(node, 'imageTag') ?? 'latest',
     alertEmail: contextString(node, 'alertEmail'),
     sentryDsnSecretName: contextString(node, 'sentryDsnSecret'),
