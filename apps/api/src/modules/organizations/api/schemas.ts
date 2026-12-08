@@ -1,7 +1,13 @@
 import { z } from 'zod';
 import { uploadKeyPattern } from '../../../shared/storage/upload-kinds.js';
 import { INVITE_CODE_PATTERN } from '../application/invite-codes.js';
-import { BUYER_TYPES, MEMBER_ROLES, VERIFICATION_STATUSES } from '../domain/organization.js';
+import {
+  BUYER_TYPES,
+  MEMBER_ROLES,
+  VERIFICATION_DECISIONS,
+  VERIFICATION_SOURCES,
+  VERIFICATION_STATUSES,
+} from '../domain/organization.js';
 import { DOCUMENT_KINDS } from '../domain/verification-document.js';
 
 const name = z.string().trim().min(1).max(160);
@@ -133,6 +139,47 @@ export const AcceptInviteRequest = z.strictObject({
     .string()
     .regex(INVITE_CODE_PATTERN)
     .meta({ description: 'The code the owner passed on.' }),
+});
+
+export const VerificationChangeResponse = z.object({
+  fromStatus: z.enum(VERIFICATION_STATUSES),
+  toStatus: z.enum(VERIFICATION_STATUSES),
+  source: z.enum(VERIFICATION_SOURCES).meta({ description: 'The buyer asked, or staff decided.' }),
+  reason: z.string().nullable().meta({ description: "Staff's reason for a rejection." }),
+  at: z.iso.datetime({ offset: true }),
+});
+
+export const VerificationResponse = z
+  .object({
+    status: z.enum(VERIFICATION_STATUSES),
+    changes: z.array(VerificationChangeResponse).meta({ description: 'Every step, oldest first.' }),
+  })
+  .meta({ id: 'Verification' });
+
+export const DecideVerificationRequest = z.strictObject({
+  decision: z.enum(VERIFICATION_DECISIONS),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(500)
+    .optional()
+    .meta({ description: 'Required for a rejection; the buyer sees it.' }),
+});
+
+export const PendingVerificationResponse = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    buyerType: z.enum(BUYER_TYPES),
+    taxNumber: z.string().nullable(),
+    submittedAt: z.iso.datetime({ offset: true }),
+    documentCount: z.number().int(),
+  })
+  .meta({ id: 'PendingVerification' });
+
+export const PendingVerificationListResponse = z.object({
+  organizations: z.array(PendingVerificationResponse),
 });
 
 export const DocumentIdParam = z.uuid();

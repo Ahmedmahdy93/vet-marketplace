@@ -21,7 +21,7 @@ import {
   OrganizationIdParam,
 } from './schemas.js';
 
-function documentBody(document: VerificationDocument): z.infer<typeof DocumentResponse> {
+export function documentBody(document: VerificationDocument): z.infer<typeof DocumentResponse> {
   return {
     id: document.id,
     kind: document.kind,

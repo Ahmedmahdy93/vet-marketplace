@@ -6,9 +6,12 @@ import {
   ERASED_ORGANIZATION_NAME,
   isBuyerType,
   isMemberRole,
+  isVerificationSource,
   isVerificationStatus,
   type Membership,
   type Organization,
+  type VerificationChange,
+  type VerificationStatus,
 } from '../domain/organization.js';
 import { isDocumentKind, type VerificationDocument } from '../domain/verification-document.js';
 import type {
@@ -18,11 +21,14 @@ import type {
   InvitesRepository,
   MembersRepository,
   NewAddress,
-  NewInvite,
   NewDocument,
+  NewInvite,
   NewOrganization,
+  NewVerificationChange,
   OrganizationChanges,
   OrganizationsRepository,
+  PendingVerification,
+  VerificationChangesRepository,
 } from '../application/ports.js';
 import type {
   Addresses,
@@ -30,6 +36,7 @@ import type {
   Invites,
   Members,
   Organizations,
+  VerificationChanges,
   VerificationDocuments,
 } from './database.types.js';
 
@@ -43,6 +50,19 @@ function toOrganization(row: Selectable<Organizations>): Organization {
       ? row.verificationStatus
       : 'unverified',
     version: Number(row.version),
+    createdAt: row.createdAt,
+  };
+}
+
+function toVerificationChange(row: Selectable<VerificationChanges>): VerificationChange {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    fromStatus: isVerificationStatus(row.fromStatus) ? row.fromStatus : 'unverified',
+    toStatus: isVerificationStatus(row.toStatus) ? row.toStatus : 'unverified',
+    source: isVerificationSource(row.source) ? row.source : 'staff',
+    changedBy: row.changedBy,
+    reason: row.reason,
     createdAt: row.createdAt,
   };
 }
@@ -157,6 +177,80 @@ export class KyselyOrganizationsRepository implements OrganizationsRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
     return toOrganization(row);
+  }
+
+  async setVerificationStatus(
+    id: string,
+    from: VerificationStatus,
+    to: VerificationStatus,
+    now: Date,
+  ): Promise<Organization | undefined> {
+    const row = await this.db.query
+      .updateTable('organizations')
+      .set({ verificationStatus: to, version: sql`version + 1`, updatedAt: now })
+      .where('id', '=', id)
+      .where('verificationStatus', '=', from)
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toOrganization(row);
+  }
+
+  async listPendingVerification(limit: number): Promise<readonly PendingVerification[]> {
+    const rows = await this.db.query
+      .selectFrom('organizations')
+      .innerJoin(
+        (eb) =>
+          eb
+            .selectFrom('verificationChanges')
+            .select(['organizationId', eb.fn.max('createdAt').as('submittedAt')])
+            .where('toStatus', '=', 'pending')
+            .groupBy('organizationId')
+            .as('requests'),
+        (join) => join.onRef('requests.organizationId', '=', 'organizations.id'),
+      )
+      .leftJoin(
+        (eb) =>
+          eb
+            .selectFrom('verificationDocuments')
+            .select(['organizationId', eb.fn.countAll<string>().as('documentCount')])
+            .groupBy('organizationId')
+            .as('documents'),
+        (join) => join.onRef('documents.organizationId', '=', 'organizations.id'),
+      )
+      .selectAll('organizations')
+      .select(['requests.submittedAt', 'documents.documentCount'])
+      .where('organizations.verificationStatus', '=', 'pending')
+      .orderBy('requests.submittedAt')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => ({
+      organization: toOrganization(row),
+      submittedAt: row.submittedAt,
+      documentCount: Number(row.documentCount ?? 0),
+    }));
+  }
+}
+
+export class KyselyVerificationChangesRepository implements VerificationChangesRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async insert(change: NewVerificationChange): Promise<VerificationChange> {
+    const row = await this.db.query
+      .insertInto('verificationChanges')
+      .values(change)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toVerificationChange(row);
+  }
+
+  async list(organizationId: string): Promise<readonly VerificationChange[]> {
+    const rows = await this.db.query
+      .selectFrom('verificationChanges')
+      .selectAll()
+      .where('organizationId', '=', organizationId)
+      .orderBy('createdAt')
+      .execute();
+    return rows.map(toVerificationChange);
   }
 }
 
@@ -423,6 +517,15 @@ function toDocument(row: Selectable<VerificationDocuments>): VerificationDocumen
 
 export class KyselyDocumentsRepository implements DocumentsRepository {
   constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async count(organizationId: string): Promise<number> {
+    const row = await this.db.query
+      .selectFrom('verificationDocuments')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('organizationId', '=', organizationId)
+      .executeTakeFirstOrThrow();
+    return Number(row.count);
+  }
 
   async list(organizationId: string): Promise<readonly VerificationDocument[]> {
     const rows = await this.db.query
