@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AccessTokens } from '../../shared/auth/access-tokens.js';
+import { AuthModule } from '../../shared/auth/auth.module.js';
 import { AUTH_CONFIG, type AuthConfig } from '../../shared/auth/config.js';
 import { DatabaseModule } from '../../shared/database/database.module.js';
 import { ModuleDatabase } from '../../shared/database/module-database.js';
@@ -78,6 +79,8 @@ import {
  */
 @Module({
   imports: [
+    // Sign-in issues access tokens: the module names that need itself, so the worker has it too.
+    AuthModule,
     DatabaseModule.forModule('identity'),
     EventsModule.forModule('identity'),
     PlatformModule,
