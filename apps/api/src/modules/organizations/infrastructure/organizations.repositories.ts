@@ -1,5 +1,6 @@
 import { type Selectable, sql } from 'kysely';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
+import type { Invite } from '../domain/invite.js';
 import {
   type Address,
   ERASED_ORGANIZATION_NAME,
@@ -14,8 +15,10 @@ import type {
   AddressChanges,
   AddressesRepository,
   DocumentsRepository,
+  InvitesRepository,
   MembersRepository,
   NewAddress,
+  NewInvite,
   NewDocument,
   NewOrganization,
   OrganizationChanges,
@@ -24,6 +27,7 @@ import type {
 import type {
   Addresses,
   DB,
+  Invites,
   Members,
   Organizations,
   VerificationDocuments,
@@ -40,6 +44,20 @@ function toOrganization(row: Selectable<Organizations>): Organization {
       : 'unverified',
     version: Number(row.version),
     createdAt: row.createdAt,
+  };
+}
+
+function toInvite(row: Selectable<Invites>): Invite {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    role: isMemberRole(row.role) ? row.role : 'member',
+    createdBy: row.createdBy,
+    createdAt: row.createdAt,
+    expiresAt: row.expiresAt,
+    acceptedBy: row.acceptedBy,
+    acceptedAt: row.acceptedAt,
+    revokedAt: row.revokedAt,
   };
 }
 
@@ -130,6 +148,16 @@ export class KyselyOrganizationsRepository implements OrganizationsRepository {
       .where('id', '=', id)
       .execute();
   }
+
+  async touch(id: string, now: Date): Promise<Organization> {
+    const row = await this.db.query
+      .updateTable('organizations')
+      .set({ version: sql`version + 1`, updatedAt: now })
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toOrganization(row);
+  }
 }
 
 export class KyselyMembersRepository implements MembersRepository {
@@ -184,6 +212,124 @@ export class KyselyMembersRepository implements MembersRepository {
       .orderBy('joinedAt')
       .execute();
     return rows.map(toMembership);
+  }
+
+  async list(organizationId: string): Promise<readonly Membership[]> {
+    const rows = await this.db.query
+      .selectFrom('members')
+      .selectAll()
+      .where('organizationId', '=', organizationId)
+      .orderBy('joinedAt')
+      .execute();
+    return rows.map(toMembership);
+  }
+
+  async countOwners(organizationId: string): Promise<number> {
+    const row = await this.db.query
+      .selectFrom('members')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('organizationId', '=', organizationId)
+      .where('role', '=', 'owner')
+      .executeTakeFirstOrThrow();
+    return Number(row.count);
+  }
+
+  async updateRole(
+    organizationId: string,
+    userId: string,
+    role: Membership['role'],
+  ): Promise<Membership | undefined> {
+    const row = await this.db.query
+      .updateTable('members')
+      .set({ role })
+      .where('organizationId', '=', organizationId)
+      .where('userId', '=', userId)
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toMembership(row);
+  }
+
+  async delete(organizationId: string, userId: string): Promise<boolean> {
+    const row = await this.db.query
+      .deleteFrom('members')
+      .where('organizationId', '=', organizationId)
+      .where('userId', '=', userId)
+      .returning('userId')
+      .executeTakeFirst();
+    return row !== undefined;
+  }
+}
+
+export class KyselyInvitesRepository implements InvitesRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async insert(invite: NewInvite): Promise<Invite> {
+    const row = await this.db.query
+      .insertInto('invites')
+      .values(invite)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toInvite(row);
+  }
+
+  async listOpen(organizationId: string, now: Date): Promise<readonly Invite[]> {
+    const rows = await this.db.query
+      .selectFrom('invites')
+      .selectAll()
+      .where('organizationId', '=', organizationId)
+      .where('acceptedAt', 'is', null)
+      .where('revokedAt', 'is', null)
+      .where('expiresAt', '>', now)
+      .orderBy('createdAt', 'desc')
+      .execute();
+    return rows.map(toInvite);
+  }
+
+  async countOpen(organizationId: string, now: Date): Promise<number> {
+    const row = await this.db.query
+      .selectFrom('invites')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('organizationId', '=', organizationId)
+      .where('acceptedAt', 'is', null)
+      .where('revokedAt', 'is', null)
+      .where('expiresAt', '>', now)
+      .executeTakeFirstOrThrow();
+    return Number(row.count);
+  }
+
+  async findByCodeHash(codeHash: string): Promise<Invite | undefined> {
+    const row = await this.db.query
+      .selectFrom('invites')
+      .selectAll()
+      .where('codeHash', '=', codeHash)
+      .executeTakeFirst();
+    return row === undefined ? undefined : toInvite(row);
+  }
+
+  async accept(id: string, userId: string, now: Date): Promise<Invite | undefined> {
+    const row = await this.db.query
+      .updateTable('invites')
+      .set({ acceptedBy: userId, acceptedAt: now })
+      .where('id', '=', id)
+      .where('acceptedAt', 'is', null)
+      .where('revokedAt', 'is', null)
+      .where('expiresAt', '>', now)
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toInvite(row);
+  }
+
+  async revoke(organizationId: string, id: string, now: Date): Promise<boolean> {
+    const row = await this.db.query
+      .updateTable('invites')
+      .set({ revokedAt: now })
+      .where('id', '=', id)
+      .where('organizationId', '=', organizationId)
+      .where('acceptedAt', 'is', null)
+      .where('revokedAt', 'is', null)
+      .returning('id')
+      .executeTakeFirst();
+    return row !== undefined;
   }
 }
 

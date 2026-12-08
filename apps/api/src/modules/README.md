@@ -50,7 +50,11 @@ role?)` (`api/organization-scope.ts`), which runs the `OrganizationAccess` use c
 `common.not_found` for a non-member, 403 `common.forbidden` for a member without the role), then
 records the organization in the work context, so events carry it, and adds `orgId` to the request's
 log lines. A write that clients can race carries the `version` the client read; a stale one answers
-409 `common.version_conflict` and the client reads again.
+409 `common.version_conflict` and the client reads again. People join an organization through
+invites: an owner creates one (`POST /v1/organizations/{organizationId}/invites`) and passes the
+one-time code on; `POST /v1/invites/accept` makes the signed-in caller a member with the invite's
+role. Member lists show display names that Organizations gets from Identity's `UserDirectory`
+(bound to its `MEMBER_DIRECTORY` port), never emails or phones.
 
 ## Feature switches
 

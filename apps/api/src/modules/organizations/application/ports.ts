@@ -1,3 +1,4 @@
+import type { Invite } from '../domain/invite.js';
 import type {
   Address,
   BuyerType,
@@ -31,6 +32,8 @@ export interface OrganizationsRepository {
   ): Promise<Organization | undefined>;
   /** Erasure of a consumer: the name, which is the person's, becomes a placeholder; `version` grows. */
   anonymize(id: string, now: Date): Promise<void>;
+  /** Records a change of the members: `version` grows and numbers the event; locks the row for the transaction. */
+  touch(id: string, now: Date): Promise<Organization>;
 }
 export const ORGANIZATIONS_REPOSITORY = Symbol('OrganizationsRepository');
 
@@ -42,11 +45,49 @@ export interface MembersRepository {
   }): Promise<Membership>;
   find(organizationId: string, userId: string): Promise<Membership | undefined>;
   listForUser(userId: string): Promise<readonly Membership[]>;
+  /** By when they joined. */
+  list(organizationId: string): Promise<readonly Membership[]>;
   count(organizationId: string): Promise<number>;
+  countOwners(organizationId: string): Promise<number>;
+  /** Undefined when the user is not a member. */
+  updateRole(
+    organizationId: string,
+    userId: string,
+    role: MemberRole,
+  ): Promise<Membership | undefined>;
+  /** False when the user was not a member. */
+  delete(organizationId: string, userId: string): Promise<boolean>;
   /** Erasure: the user's memberships go; returns what went. */
   deleteForUser(userId: string): Promise<readonly Membership[]>;
 }
 export const MEMBERS_REPOSITORY = Symbol('MembersRepository');
+
+export interface NewInvite {
+  readonly organizationId: string;
+  readonly role: MemberRole;
+  readonly codeHash: string;
+  readonly createdBy: string;
+  readonly expiresAt: Date;
+}
+
+export interface InvitesRepository {
+  insert(invite: NewInvite): Promise<Invite>;
+  /** Not accepted, not revoked and not expired, newest first. */
+  listOpen(organizationId: string, now: Date): Promise<readonly Invite[]>;
+  countOpen(organizationId: string, now: Date): Promise<number>;
+  findByCodeHash(codeHash: string): Promise<Invite | undefined>;
+  /** Marks an open invite accepted; undefined when it was no longer open. */
+  accept(id: string, userId: string, now: Date): Promise<Invite | undefined>;
+  /** False when the invite is not the organization's or is no longer open. */
+  revoke(organizationId: string, id: string, now: Date): Promise<boolean>;
+}
+export const INVITES_REPOSITORY = Symbol('InvitesRepository');
+
+/** Identity's directory, behind a port: display names for member lists, never contact data. */
+export interface MemberDirectory {
+  namesOf(userIds: readonly string[]): Promise<ReadonlyMap<string, string | null>>;
+}
+export const MEMBER_DIRECTORY = Symbol('MemberDirectory');
 
 export interface NewAddress {
   readonly organizationId: string;

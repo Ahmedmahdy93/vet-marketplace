@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { uploadKeyPattern } from '../../../shared/storage/upload-kinds.js';
+import { INVITE_CODE_PATTERN } from '../application/invite-codes.js';
 import { BUYER_TYPES, MEMBER_ROLES, VERIFICATION_STATUSES } from '../domain/organization.js';
 import { DOCUMENT_KINDS } from '../domain/verification-document.js';
 
@@ -81,6 +82,58 @@ export const AddressResponse = z
   .meta({ id: 'Address' });
 
 export const AddressListResponse = z.object({ addresses: z.array(AddressResponse) });
+
+export const UserIdParam = z.uuid();
+export const InviteIdParam = z.uuid();
+
+export const MemberResponse = z
+  .object({
+    userId: z.uuid(),
+    name: z
+      .string()
+      .nullable()
+      .meta({ description: 'The display name from their profile; null when they set none.' }),
+    role: z.enum(MEMBER_ROLES),
+    joinedAt: z.iso.datetime({ offset: true }),
+    isYou: z.boolean(),
+  })
+  .meta({ id: 'Member' });
+
+export const MemberListResponse = z.object({ members: z.array(MemberResponse) });
+
+export const ChangeMemberRoleRequest = z.strictObject({ role: z.enum(MEMBER_ROLES) });
+
+export const CreateInviteRequest = z.strictObject({
+  role: z.enum(MEMBER_ROLES).default('member').meta({ description: 'The role the person gets.' }),
+});
+
+const inviteFields = {
+  id: z.uuid(),
+  role: z.enum(MEMBER_ROLES),
+  createdAt: z.iso.datetime({ offset: true }),
+  expiresAt: z.iso.datetime({ offset: true }),
+};
+
+export const InviteResponse = z.object(inviteFields).meta({ id: 'Invite' });
+
+export const InviteCreatedResponse = z
+  .object({
+    ...inviteFields,
+    code: z.string().meta({
+      description:
+        'Shown once. Pass it to the person; after signing in they send it to POST /v1/invites/accept.',
+    }),
+  })
+  .meta({ id: 'InviteCreated' });
+
+export const InviteListResponse = z.object({ invites: z.array(InviteResponse) });
+
+export const AcceptInviteRequest = z.strictObject({
+  code: z
+    .string()
+    .regex(INVITE_CODE_PATTERN)
+    .meta({ description: 'The code the owner passed on.' }),
+});
 
 export const DocumentIdParam = z.uuid();
 

@@ -53,6 +53,17 @@ export class KyselyUsersRepository implements UsersRepository {
     return row === undefined ? undefined : { ...toUser(row), passwordHash: row.passwordHash };
   }
 
+  async findByIds(ids: readonly string[]): Promise<readonly User[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.db.query
+      .selectFrom('users')
+      .selectAll()
+      .where('id', 'in', [...ids])
+      .where('status', '!=', 'erased')
+      .execute();
+    return rows.map(toUser);
+  }
+
   async findById(id: string): Promise<User | undefined> {
     const row = await this.db.query
       .selectFrom('users')

@@ -5,15 +5,20 @@ import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/database/unit-of-wor
 import { EventsModule } from '../../shared/events/events.module.js';
 import { ModuleOutbox } from '../../shared/events/module-outbox.js';
 import { OBJECT_STORAGE } from '../../shared/storage/object-storage.js';
+import { IdentityModule, UserDirectory } from '../identity/index.js';
 import { PlatformModule, Regions } from '../platform/index.js';
 import { AddressesController } from './api/addresses.controller.js';
 import { DocumentsController } from './api/documents.controller.js';
+import { InvitesController, JoinController } from './api/invites.controller.js';
+import { MembersController } from './api/members.controller.js';
 import { OrganizationScope } from './api/organization-scope.js';
 import { OrganizationsController } from './api/organizations.controller.js';
 import { OrganizationAccess } from './application/access.js';
 import { Addresses } from './application/addresses.js';
 import { Documents } from './application/documents.js';
 import { UserErasure } from './application/erasure.js';
+import { Invites } from './application/invites.js';
+import { Members } from './application/members.js';
 import { Organizations } from './application/organizations.js';
 import {
   ADDRESSES_REPOSITORY,
@@ -24,6 +29,10 @@ import {
   type DocumentsRepository,
   EVENT_PUBLISHER,
   type EventPublisher,
+  INVITES_REPOSITORY,
+  type InvitesRepository,
+  MEMBER_DIRECTORY,
+  type MemberDirectory,
   MEMBERS_REPOSITORY,
   type MembersRepository,
   ORGANIZATIONS_REPOSITORY,
@@ -36,23 +45,33 @@ import { OnUserErased } from './infrastructure/on-user-erased.js';
 import {
   KyselyAddressesRepository,
   KyselyDocumentsRepository,
+  KyselyInvitesRepository,
   KyselyMembersRepository,
   KyselyOrganizationsRepository,
 } from './infrastructure/organizations.repositories.js';
 
 /**
  * Organizations module. Owns the `organizations` database schema; no other module may read its
- * tables. Owns: buyer organizations (clinics, shops, farms, consumers), buyer type, members,
- * addresses, verification documents. Publishes: OrganizationCreated, BuyerVerified. Consumes:
- * identity.UserErased.
+ * tables. Owns: buyer organizations (clinics, shops, farms, consumers), buyer type, members and
+ * invites, addresses, verification documents. Publishes: OrganizationCreated, MemberJoined,
+ * MemberRoleChanged, MemberRemoved, BuyerVerified. Consumes: identity.UserErased. Asks Identity
+ * for display names through `UserDirectory`.
  */
 @Module({
   imports: [
     DatabaseModule.forModule('organizations'),
     EventsModule.forModule('organizations'),
     PlatformModule,
+    IdentityModule,
   ],
-  controllers: [OrganizationsController, AddressesController, DocumentsController],
+  controllers: [
+    OrganizationsController,
+    MembersController,
+    InvitesController,
+    JoinController,
+    AddressesController,
+    DocumentsController,
+  ],
   providers: [
     {
       provide: ORGANIZATIONS_REPOSITORY,
@@ -74,6 +93,12 @@ import {
       useFactory: (db: ModuleDatabase<DB>) => new KyselyDocumentsRepository(db),
       inject: [ModuleDatabase],
     },
+    {
+      provide: INVITES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyInvitesRepository(db),
+      inject: [ModuleDatabase],
+    },
+    { provide: MEMBER_DIRECTORY, useExisting: UserDirectory },
     { provide: REGION_CHECK, useExisting: Regions },
     { provide: DOCUMENT_STORAGE, useExisting: OBJECT_STORAGE },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
@@ -91,6 +116,40 @@ import {
         events: EventPublisher,
       ) => new Organizations(organizations, members, uow, events),
       inject: [ORGANIZATIONS_REPOSITORY, MEMBERS_REPOSITORY, UNIT_OF_WORK, EVENT_PUBLISHER],
+    },
+    {
+      provide: Members,
+      useFactory: (
+        members: MembersRepository,
+        organizations: OrganizationsRepository,
+        directory: MemberDirectory,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new Members(members, organizations, directory, uow, events),
+      inject: [
+        MEMBERS_REPOSITORY,
+        ORGANIZATIONS_REPOSITORY,
+        MEMBER_DIRECTORY,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+      ],
+    },
+    {
+      provide: Invites,
+      useFactory: (
+        invites: InvitesRepository,
+        members: MembersRepository,
+        organizations: OrganizationsRepository,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new Invites(invites, members, organizations, uow, events),
+      inject: [
+        INVITES_REPOSITORY,
+        MEMBERS_REPOSITORY,
+        ORGANIZATIONS_REPOSITORY,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+      ],
     },
     {
       provide: Addresses,
