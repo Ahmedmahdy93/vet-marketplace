@@ -2,14 +2,18 @@ import { isLanguage } from '@vet/i18n';
 import { type Selectable, sql } from 'kysely';
 import { isStaffRole, type StaffRole } from '../../../shared/auth/principal.js';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
+import { isPlatform } from '../../../shared/context/work-context.js';
+import { type ConsentRecord, type ConsentSubject, isConsentPurpose } from '../domain/consent.js';
 import type { SocialProvider } from '../domain/external-login.js';
 import type { Identifier } from '../domain/identifier.js';
 import type { Lockout } from '../domain/lockout.js';
-import type { OtpCode } from '../domain/otp.js';
+import type { OtpCode, OtpPurpose } from '../domain/otp.js';
 import type { SessionRevokedReason, User, UserStatus } from '../domain/user.js';
 import type {
+  ConsentsRepository,
   ExternalLoginsRepository,
   LockoutsRepository,
+  NewConsentRecord,
   NewOtpCode,
   NewSession,
   NewUser,
@@ -108,6 +112,27 @@ export class KyselyUsersRepository implements UsersRepository {
       .set({ passwordHash, version: sql`version + 1`, updatedAt: new Date() })
       .where('id', '=', id)
       .execute();
+  }
+
+  async erase(id: string, now: Date): Promise<User> {
+    await this.db.query.deleteFrom('staffRoles').where('userId', '=', id).execute();
+    const row = await this.db.query
+      .updateTable('users')
+      .set({
+        email: null,
+        phone: null,
+        name: null,
+        passwordHash: null,
+        emailVerifiedAt: null,
+        phoneVerifiedAt: null,
+        status: 'erased',
+        version: sql`version + 1`,
+        updatedAt: now,
+      })
+      .where('id', '=', id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toUser(row);
   }
 
   async markEmailVerified(id: string, now: Date): Promise<void> {
@@ -230,6 +255,11 @@ export class KyselySessionsRepository implements SessionsRepository {
     if (exceptSessionId !== undefined) query = query.where('id', '!=', exceptSessionId);
     await query.execute();
   }
+
+  async deleteUserSessions(userId: string): Promise<void> {
+    // The refresh tokens go with their sessions (ON DELETE CASCADE).
+    await this.db.query.deleteFrom('sessions').where('userId', '=', userId).execute();
+  }
 }
 
 export class KyselyLockoutsRepository implements LockoutsRepository {
@@ -291,11 +321,16 @@ export class KyselyLockoutsRepository implements LockoutsRepository {
 export class KyselyOtpCodesRepository implements OtpCodesRepository {
   constructor(private readonly db: ModuleDatabase<DB>) {}
 
-  async sentAtSince(identifierHash: string, since: Date): Promise<readonly Date[]> {
+  async sentAtSince(
+    identifierHash: string,
+    purpose: OtpPurpose,
+    since: Date,
+  ): Promise<readonly Date[]> {
     const rows = await this.db.query
       .selectFrom('otpCodes')
       .select('createdAt')
       .where('identifierHash', '=', identifierHash)
+      .where('purpose', '=', purpose)
       .where('createdAt', '>=', since)
       .execute();
     return rows.map((row) => row.createdAt);
@@ -307,6 +342,7 @@ export class KyselyOtpCodesRepository implements OtpCodesRepository {
       .values({
         id: code.id,
         identifierHash: code.identifierHash,
+        purpose: code.purpose,
         codeHash: code.codeHash,
         createdAt: code.createdAt,
         expiresAt: code.expiresAt,
@@ -314,11 +350,12 @@ export class KyselyOtpCodesRepository implements OtpCodesRepository {
       .execute();
   }
 
-  async findLatest(identifierHash: string): Promise<OtpCode | undefined> {
+  async findLatest(identifierHash: string, purpose: OtpPurpose): Promise<OtpCode | undefined> {
     const row = await this.db.query
       .selectFrom('otpCodes')
       .selectAll()
       .where('identifierHash', '=', identifierHash)
+      .where('purpose', '=', purpose)
       .orderBy('createdAt', 'desc')
       .limit(1)
       .executeTakeFirst();
@@ -386,5 +423,68 @@ export class KyselyExternalLoginsRepository implements ExternalLoginsRepository 
       .where('provider', '=', provider)
       .where('subject', '=', subject)
       .execute();
+  }
+
+  async deleteForUser(userId: string): Promise<void> {
+    await this.db.query.deleteFrom('externalLogins').where('userId', '=', userId).execute();
+  }
+}
+
+export class KyselyConsentsRepository implements ConsentsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async insert(record: NewConsentRecord): Promise<void> {
+    await this.db.query
+      .insertInto('consentRecords')
+      .values({
+        subjectKind: record.subject.kind,
+        subjectId: record.subject.id,
+        purpose: record.purpose,
+        granted: record.granted,
+        policyVersion: record.policyVersion,
+        platform: record.platform,
+        recordedAt: record.recordedAt,
+      })
+      .execute();
+  }
+
+  async current(subject: ConsentSubject): Promise<readonly ConsentRecord[]> {
+    const rows = await this.db.query
+      .selectFrom('consentRecords')
+      .selectAll()
+      .distinctOn('purpose')
+      .where('subjectKind', '=', subject.kind)
+      .where('subjectId', '=', subject.id)
+      .orderBy('purpose')
+      .orderBy('recordedAt', 'desc')
+      .execute();
+    const records: ConsentRecord[] = [];
+    for (const row of rows) {
+      if (!isConsentPurpose(row.purpose)) continue;
+      records.push({
+        purpose: row.purpose,
+        granted: row.granted,
+        policyVersion: row.policyVersion,
+        platform: isPlatform(row.platform) ? row.platform : 'web',
+        recordedAt: row.recordedAt,
+      });
+    }
+    return records;
+  }
+
+  async deleteSubjectsInactiveBefore(cutoff: Date): Promise<number> {
+    const result = await this.db.query
+      .deleteFrom('consentRecords')
+      .where(
+        sql`(subject_kind, subject_id)`,
+        'in',
+        this.db.query
+          .selectFrom('consentRecords')
+          .select(['subjectKind', 'subjectId'])
+          .groupBy(['subjectKind', 'subjectId'])
+          .having(sql`max(recorded_at)`, '<', cutoff),
+      )
+      .executeTakeFirst();
+    return Number(result.numDeletedRows);
   }
 }

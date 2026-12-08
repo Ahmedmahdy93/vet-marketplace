@@ -2,6 +2,8 @@ import { DomainError } from '@vet/contracts';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import type {
+  EventPublisher,
+  ExternalLoginsRepository,
   PasswordHasher,
   ProfileChanges,
   SessionsRepository,
@@ -14,8 +16,10 @@ export class Account {
   constructor(
     private readonly users: UsersRepository,
     private readonly sessions: SessionsRepository,
+    private readonly externalLogins: ExternalLoginsRepository,
     private readonly hasher: PasswordHasher,
     private readonly uow: UnitOfWork,
+    private readonly events: EventPublisher,
   ) {}
 
   async profile(principal: Principal): Promise<Profile> {
@@ -51,6 +55,40 @@ export class Account {
         now,
         principal.sessionId,
       );
+    });
+  }
+
+  /**
+   * Erasure (architecture doc, "Data protection"): the personal columns go, the status becomes
+   * erased, every session and external login is deleted, and `identity.UserErased` tells the
+   * other modules to clear what they hold. The row itself stays for the orders that point at it.
+   * An account with a password must give it; one opened with Google, Apple or an SMS code has
+   * none, and the bearer token is the proof.
+   */
+  async erase(
+    principal: Principal,
+    input: { readonly password?: string | undefined },
+    now: Date = new Date(),
+  ): Promise<void> {
+    const user = await this.users.findById(principal.userId);
+    if (user === undefined || user.status === 'erased')
+      throw new DomainError('common.unauthenticated');
+    const hash = await this.users.findPasswordHash(user.id);
+    if (hash !== null && hash !== undefined) {
+      const ok = input.password !== undefined && (await this.hasher.verify(hash, input.password));
+      if (!ok) throw new DomainError('identity.current_password_wrong');
+    }
+    await this.uow.run(async () => {
+      const erased = await this.users.erase(user.id, now);
+      await this.sessions.deleteUserSessions(user.id);
+      await this.externalLogins.deleteForUser(user.id);
+      await this.events.publish({
+        type: 'identity.UserErased',
+        aggregateType: 'user',
+        aggregateId: user.id,
+        sequenceNumber: erased.version,
+        payload: { userId: user.id },
+      });
     });
   }
 

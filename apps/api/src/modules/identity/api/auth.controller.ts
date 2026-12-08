@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post } from '@nestjs/common';
+import { Body, Controller, Headers, HttpCode, Logger, Post } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiBearerAuth,
@@ -13,17 +13,21 @@ import type { Principal } from '../../../shared/auth/principal.js';
 import { CurrentContext } from '../../../shared/context/work-context.js';
 import { Account } from '../application/account.js';
 import { RequestOtp, VerifyOtp } from '../application/otp-sign-in.js';
+import { ConfirmPasswordReset, RequestPasswordReset } from '../application/password-reset.js';
 import type { ClientInfo } from '../application/ports.js';
 import { RefreshSession } from '../application/refresh-session.js';
 import type { SignedIn } from '../application/sessions.js';
 import { SignInWithProvider } from '../application/sign-in-with-provider.js';
 import { SignIn } from '../application/sign-in.js';
 import { SignUp } from '../application/sign-up.js';
+import { VISITOR_ID_PATTERN } from '../domain/consent.js';
 import type { SocialProvider } from '../domain/external-login.js';
 import {
   OtpRequest,
   OtpRequestedResponse,
   OtpVerifyRequest,
+  PasswordResetConfirmRequest,
+  PasswordResetRequest,
   ProviderSignInRequest,
   RefreshRequest,
   SessionResponse,
@@ -34,9 +38,15 @@ import {
 /** Twenty tries a minute from one address on the routes that take a password or a token. */
 const SIGN_IN_LIMIT = { default: { limit: 20, ttl: 60_000 } };
 
-function clientInfo(context: CurrentContext): ClientInfo {
+/** X-Platform and X-App-Version come from the request context; X-Visitor-Id is read here and ignored unless well-formed. */
+function clientInfo(context: CurrentContext, visitorHeader: string | undefined): ClientInfo {
   const current = context.get();
-  return { platform: current?.platform ?? 'web', appVersion: current?.appVersion ?? null };
+  return {
+    platform: current?.platform ?? 'web',
+    appVersion: current?.appVersion ?? null,
+    visitorId:
+      visitorHeader !== undefined && VISITOR_ID_PATTERN.test(visitorHeader) ? visitorHeader : null,
+  };
 }
 
 function sessionBody(signedIn: SignedIn): z.infer<typeof SessionResponse> {
@@ -51,12 +61,16 @@ function sessionBody(signedIn: SignedIn): z.infer<typeof SessionResponse> {
 
 @Controller('auth')
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly signUp: SignUp,
     private readonly signIn: SignIn,
     private readonly signInWithProvider: SignInWithProvider,
     private readonly otpRequest: RequestOtp,
     private readonly otpVerify: VerifyOtp,
+    private readonly passwordResetRequest: RequestPasswordReset,
+    private readonly passwordResetConfirm: ConfirmPasswordReset,
     private readonly refresh: RefreshSession,
     private readonly account: Account,
     private readonly context: CurrentContext,
@@ -74,9 +88,10 @@ export class AuthController {
   @ApiAcceptedResponse({ description: 'The account exists now, or its owner was told.' })
   async create(
     @Body({ schema: SignUpRequest }) body: z.infer<typeof SignUpRequest>,
+    @Headers('x-visitor-id') visitorId: string | undefined,
   ): Promise<void> {
     const language = this.context.get()?.language ?? 'ar';
-    await this.signUp.run(body, clientInfo(this.context), language);
+    await this.signUp.run(body, clientInfo(this.context, visitorId), language);
   }
 
   @Public()
@@ -91,8 +106,9 @@ export class AuthController {
   @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
   async signInWithPassword(
     @Body({ schema: SignInRequest }) body: z.infer<typeof SignInRequest>,
+    @Headers('x-visitor-id') visitorId: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
-    return sessionBody(await this.signIn.run(body, clientInfo(this.context)));
+    return sessionBody(await this.signIn.run(body, clientInfo(this.context, visitorId)));
   }
 
   @Public()
@@ -107,8 +123,9 @@ export class AuthController {
   @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
   async signInWithGoogle(
     @Body({ schema: ProviderSignInRequest }) body: z.infer<typeof ProviderSignInRequest>,
+    @Headers('x-visitor-id') visitorId: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
-    return this.providerSignIn('google', body);
+    return this.providerSignIn('google', body, visitorId);
   }
 
   @Public()
@@ -123,8 +140,9 @@ export class AuthController {
   @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
   async signInWithApple(
     @Body({ schema: ProviderSignInRequest }) body: z.infer<typeof ProviderSignInRequest>,
+    @Headers('x-visitor-id') visitorId: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
-    return this.providerSignIn('apple', body);
+    return this.providerSignIn('apple', body, visitorId);
   }
 
   @Public()
@@ -155,9 +173,57 @@ export class AuthController {
   @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
   async verifyOtp(
     @Body({ schema: OtpVerifyRequest }) body: z.infer<typeof OtpVerifyRequest>,
+    @Headers('x-visitor-id') visitorId: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
     const language = this.context.get()?.language ?? 'ar';
-    return sessionBody(await this.otpVerify.run(body, clientInfo(this.context), language));
+    return sessionBody(
+      await this.otpVerify.run(body, clientInfo(this.context, visitorId), language),
+    );
+  }
+
+  @Public()
+  @Post('password-reset/request')
+  @HttpCode(202)
+  @Throttle(SIGN_IN_LIMIT)
+  @ApiOperation({
+    summary: 'Send a password reset code',
+    description:
+      'By SMS to a phone or by email to an address. Answers 202 whether or not the identifier has an account, so nobody can learn who has one. One code a minute and five an hour per identifier; a code works for ten minutes and five wrong tries.',
+  })
+  @ApiAcceptedResponse({
+    description: 'The code was sent, if an account exists.',
+    standardSchema: OtpRequestedResponse,
+  })
+  async requestPasswordReset(
+    @Body({ schema: PasswordResetRequest }) body: z.infer<typeof PasswordResetRequest>,
+  ): Promise<z.infer<typeof OtpRequestedResponse>> {
+    const result = await this.passwordResetRequest.run(body, this.context.get()?.language ?? 'ar');
+    if (result.delivery === 'not_sent') {
+      this.logger.warn({
+        msg: 'password reset code not sent: the provider failed or is not set up',
+      });
+    }
+    return {
+      resendAfterSeconds: result.resendAfterSeconds,
+      expiresInSeconds: result.expiresInSeconds,
+    };
+  }
+
+  @Public()
+  @Post('password-reset/confirm')
+  @HttpCode(204)
+  @Throttle(SIGN_IN_LIMIT)
+  @ApiOperation({
+    summary: 'Set a new password with the reset code',
+    description:
+      'Every session of the account is signed out: sign in again with the new password. A sign-in lockout on the identifier is lifted, and the email or phone counts as verified.',
+  })
+  @ApiNoContentResponse({ description: 'The password changed.' })
+  async confirmPasswordReset(
+    @Body({ schema: PasswordResetConfirmRequest })
+    body: z.infer<typeof PasswordResetConfirmRequest>,
+  ): Promise<void> {
+    await this.passwordResetConfirm.run(body);
   }
 
   @Public()
@@ -178,10 +244,16 @@ export class AuthController {
   private async providerSignIn(
     provider: SocialProvider,
     body: z.infer<typeof ProviderSignInRequest>,
+    visitorId: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
     const language = this.context.get()?.language ?? 'ar';
     return sessionBody(
-      await this.signInWithProvider.run(provider, body, clientInfo(this.context), language),
+      await this.signInWithProvider.run(
+        provider,
+        body,
+        clientInfo(this.context, visitorId),
+        language,
+      ),
     );
   }
 

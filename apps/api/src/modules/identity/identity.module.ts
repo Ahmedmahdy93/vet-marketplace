@@ -8,10 +8,17 @@ import { EventsModule } from '../../shared/events/events.module.js';
 import { ModuleOutbox } from '../../shared/events/module-outbox.js';
 import { FeatureSwitches, PlatformModule } from '../platform/index.js';
 import { AuthController } from './api/auth.controller.js';
+import { ConsentsController } from './api/consents.controller.js';
 import { MeController } from './api/me.controller.js';
 import { Account } from './application/account.js';
+import { Consents } from './application/consents.js';
 import { RequestOtp, VerifyOtp } from './application/otp-sign-in.js';
+import { ConfirmPasswordReset, RequestPasswordReset } from './application/password-reset.js';
 import {
+  CONSENTS_REPOSITORY,
+  type ConsentsRepository,
+  EMAIL_SENDER,
+  type EmailSender,
   EVENT_PUBLISHER,
   type EventPublisher,
   EXTERNAL_LOGINS_REPOSITORY,
@@ -45,7 +52,9 @@ import { SignUp } from './application/sign-up.js';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher.js';
 import type { DB } from './infrastructure/database.types.js';
 import { IdentityMaintenance } from './infrastructure/identity-maintenance.js';
+import { emailSenderFromEnv } from './infrastructure/email-sender.js';
 import {
+  KyselyConsentsRepository,
   KyselyExternalLoginsRepository,
   KyselyLockoutsRepository,
   KyselyOtpCodesRepository,
@@ -71,7 +80,8 @@ import {
     EventsModule.forModule('identity'),
     PlatformModule,
   ],
-  controllers: [AuthController, MeController],
+  controllers: [AuthController, MeController, ConsentsController],
+  exports: [Consents],
   providers: [
     {
       provide: USERS_REPOSITORY,
@@ -98,8 +108,19 @@ import {
       useFactory: (db: ModuleDatabase<DB>) => new KyselyOtpCodesRepository(db),
       inject: [ModuleDatabase],
     },
+    {
+      provide: CONSENTS_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyConsentsRepository(db),
+      inject: [ModuleDatabase],
+    },
     { provide: PASSWORD_HASHER, useClass: Argon2PasswordHasher },
     { provide: SMS_SENDER, useFactory: () => smsSenderFromEnv() },
+    { provide: EMAIL_SENDER, useFactory: () => emailSenderFromEnv() },
+    {
+      provide: Consents,
+      useFactory: (consents: ConsentsRepository, uow: UnitOfWork) => new Consents(consents, uow),
+      inject: [CONSENTS_REPOSITORY, UNIT_OF_WORK],
+    },
     { provide: SOCIAL_SIGN_IN_CONFIG, useFactory: () => socialSignInConfig() },
     {
       provide: IDENTITY_TOKEN_VERIFIER,
@@ -125,8 +146,9 @@ import {
         sessions: SessionsRepository,
         tokens: TokenIssuer,
         settings: SessionSettings,
-      ) => new SessionOpener(users, sessions, tokens, settings),
-      inject: [USERS_REPOSITORY, SESSIONS_REPOSITORY, TOKEN_ISSUER, SESSION_SETTINGS],
+        consents: Consents,
+      ) => new SessionOpener(users, sessions, tokens, settings, consents),
+      inject: [USERS_REPOSITORY, SESSIONS_REPOSITORY, TOKEN_ISSUER, SESSION_SETTINGS, Consents],
     },
     {
       provide: SignUp,
@@ -199,6 +221,36 @@ import {
         SessionOpener,
       ],
     },
+    {
+      provide: RequestPasswordReset,
+      useFactory: (
+        users: UsersRepository,
+        codes: OtpCodesRepository,
+        sms: SmsSender,
+        email: EmailSender,
+        uow: UnitOfWork,
+      ) => new RequestPasswordReset(users, codes, sms, email, uow),
+      inject: [USERS_REPOSITORY, OTP_CODES_REPOSITORY, SMS_SENDER, EMAIL_SENDER, UNIT_OF_WORK],
+    },
+    {
+      provide: ConfirmPasswordReset,
+      useFactory: (
+        users: UsersRepository,
+        codes: OtpCodesRepository,
+        lockouts: LockoutsRepository,
+        hasher: PasswordHasher,
+        sessions: SessionsRepository,
+        uow: UnitOfWork,
+      ) => new ConfirmPasswordReset(users, codes, lockouts, hasher, sessions, uow),
+      inject: [
+        USERS_REPOSITORY,
+        OTP_CODES_REPOSITORY,
+        LOCKOUTS_REPOSITORY,
+        PASSWORD_HASHER,
+        SESSIONS_REPOSITORY,
+        UNIT_OF_WORK,
+      ],
+    },
     IdentityMaintenance,
     {
       provide: RefreshSession,
@@ -222,10 +274,19 @@ import {
       useFactory: (
         users: UsersRepository,
         sessions: SessionsRepository,
+        externalLogins: ExternalLoginsRepository,
         hasher: PasswordHasher,
         uow: UnitOfWork,
-      ) => new Account(users, sessions, hasher, uow),
-      inject: [USERS_REPOSITORY, SESSIONS_REPOSITORY, PASSWORD_HASHER, UNIT_OF_WORK],
+        events: EventPublisher,
+      ) => new Account(users, sessions, externalLogins, hasher, uow, events),
+      inject: [
+        USERS_REPOSITORY,
+        SESSIONS_REPOSITORY,
+        EXTERNAL_LOGINS_REPOSITORY,
+        PASSWORD_HASHER,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+      ],
     },
   ],
 })

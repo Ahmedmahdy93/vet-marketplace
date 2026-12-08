@@ -1,0 +1,9 @@
+# Columns of the platform schema whose names look personal but are not (architecture doc, "Data
+# protection"): reference data about languages and governorates.
+columns:
+  languages.native_name:
+    erasure: none
+    note: The name of a language in itself, not of a person.
+  region_translations.name:
+    erasure: none
+    note: The name of a governorate.

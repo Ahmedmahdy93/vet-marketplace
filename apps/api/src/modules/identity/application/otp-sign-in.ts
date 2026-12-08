@@ -1,6 +1,5 @@
 import { DomainError } from '@vet/contracts';
 import { formatMessage, type Language } from '@vet/i18n';
-import { timingSafeEqual } from 'node:crypto';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import { uuidv7 } from '../../../shared/ids/uuidv7.js';
 import { type Identifier, normalizePhone } from '../domain/identifier.js';
@@ -15,12 +14,8 @@ import type {
   UsersRepository,
 } from './ports.js';
 import type { SessionOpener, SignedIn } from './sessions.js';
-import { identifierHash, newOtpCode, otpCodeHash } from './tokens.js';
-
-/** What the client is told to wait after a failed send. */
-const SEND_RETRY_AFTER_SECONDS = 30;
-/** The SMS provider gets this long (architecture doc, "External providers and jobs"). */
-const SEND_TIMEOUT_MS = 5_000;
+import { identifierHash, newOtpCode, otpCodeHash, otpCodeMatches } from './tokens.js';
+import { SEND_RETRY_AFTER_SECONDS, SEND_TIMEOUT_MS, withTimeout } from './with-timeout.js';
 
 export interface OtpRequested {
   readonly resendAfterSeconds: number;
@@ -31,20 +26,6 @@ function phoneIdentifier(raw: string): Identifier {
   const phone = normalizePhone(raw);
   if (phone === undefined) throw new DomainError('identity.invalid_phone');
   return { kind: 'phone', value: phone };
-}
-
-async function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
-  let timer: NodeJS.Timeout | undefined;
-  const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => {
-      reject(new Error(`Timed out after ${String(ms)} ms`));
-    }, ms);
-  });
-  try {
-    return await Promise.race([work, timeout]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 /**
@@ -72,7 +53,11 @@ export class RequestOtp {
     const code = newOtpCode();
 
     await this.uow.run(async () => {
-      const recent = await this.codes.sentAtSince(key, new Date(now.getTime() - 60 * 60 * 1000));
+      const recent = await this.codes.sentAtSince(
+        key,
+        'sign_in',
+        new Date(now.getTime() - 60 * 60 * 1000),
+      );
       const retryAfterSeconds = otpRetryAfter(recent, now);
       if (retryAfterSeconds > 0) {
         throw new DomainError('identity.otp_requested_too_often', { retryAfterSeconds });
@@ -80,6 +65,7 @@ export class RequestOtp {
       await this.codes.insert({
         id,
         identifierHash: key,
+        purpose: 'sign_in',
         codeHash: otpCodeHash(id, code),
         createdAt: now,
         expiresAt: new Date(now.getTime() + OTP_POLICY.ttlSeconds * 1000),
@@ -128,11 +114,9 @@ export class VerifyOtp {
   ): Promise<SignedIn> {
     await this.features.assertEnabled('sms_otp');
     const phone = phoneIdentifier(input.phone);
-    const latest = await this.codes.findLatest(identifierHash(phone));
+    const latest = await this.codes.findLatest(identifierHash(phone), 'sign_in');
     if (!otpUsable(latest, now)) throw new DomainError('identity.invalid_otp');
-    const expected = Buffer.from(latest.codeHash, 'hex');
-    const given = Buffer.from(otpCodeHash(latest.id, input.code), 'hex');
-    if (expected.length !== given.length || !timingSafeEqual(expected, given)) {
+    if (!otpCodeMatches(latest, input.code)) {
       await this.uow.run(() => this.codes.recordWrongAttempt(latest.id), {
         propagation: 'requires_new',
       });

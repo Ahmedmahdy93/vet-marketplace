@@ -1,8 +1,12 @@
 /**
- * One-time codes by SMS (see "API" in the architecture doc), behind the `sms_otp` switch:
- * a six-digit code per request, one request a minute and five an hour per phone, ten
- * minutes to use it, five wrong tries, and each code works once.
+ * One-time codes (see "API" in the architecture doc): sign-in by SMS behind the `sms_otp`
+ * switch, and password resets by SMS or email. A six-digit code per request, one request a
+ * minute and five an hour per identifier and purpose, ten minutes to use it, five wrong tries,
+ * and each code works once.
  */
+export const OTP_PURPOSES = ['sign_in', 'password_reset'] as const;
+export type OtpPurpose = (typeof OTP_PURPOSES)[number];
+
 export const OTP_POLICY = {
   codeLength: 6,
   ttlSeconds: 10 * 60,

@@ -207,7 +207,7 @@ describe('identity: sign-in with an SMS code', () => {
       ['a'.repeat(64), 'b'.repeat(64)],
     );
     const deleted = await app.get(IdentityMaintenance).deleteStaleRows();
-    expect(deleted).toEqual({ codes: 3, lockouts: 1 });
+    expect(deleted).toEqual({ codes: 3, lockouts: 1, consents: 0 });
     expect(await master('select 1 from identity.otp_codes')).toHaveLength(0);
     expect(await master('select 1 from identity.sign_in_lockouts')).toHaveLength(1);
   });

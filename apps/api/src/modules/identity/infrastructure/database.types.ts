@@ -28,6 +28,17 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface ConsentRecords {
+  granted: boolean;
+  id: Generated<string>;
+  platform: Generated<string>;
+  policyVersion: string;
+  purpose: string;
+  recordedAt: Generated<Timestamp>;
+  subjectId: string;
+  subjectKind: string;
+}
+
 export interface ExternalLogins {
   createdAt: Generated<Timestamp>;
   lastSignedInAt: Generated<Timestamp>;
@@ -118,6 +129,7 @@ export interface Users {
 }
 
 export interface DB {
+  consentRecords: ConsentRecords;
   externalLogins: ExternalLogins;
   otpCodes: OtpCodes;
   outboxEvents: OutboxEvents;

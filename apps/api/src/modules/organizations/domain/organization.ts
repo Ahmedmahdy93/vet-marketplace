@@ -8,6 +8,9 @@ export type BuyerType = (typeof BUYER_TYPES)[number];
 export const VERIFICATION_STATUSES = ['unverified', 'pending', 'verified', 'rejected'] as const;
 export type VerificationStatus = (typeof VERIFICATION_STATUSES)[number];
 
+/** What a consumer's organization is called once the person is erased (architecture doc, "Data protection"). */
+export const ERASED_ORGANIZATION_NAME = '[erased]';
+
 export const MEMBER_ROLES = ['owner', 'member'] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
 

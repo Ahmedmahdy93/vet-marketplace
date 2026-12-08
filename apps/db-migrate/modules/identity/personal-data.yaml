@@ -1,0 +1,14 @@
+# Personal data in the identity schema and what erasure does to each column (architecture doc,
+# "Data protection"). CI runs bin/personal-data-check.js after the migrations: it fails when a
+# column whose name suggests personal data is missing here.
+columns:
+  users.email: { erasure: clear }
+  users.phone: { erasure: clear }
+  users.name: { erasure: clear }
+  users.password_hash: { erasure: clear }
+  otp_codes.identifier_hash:
+    erasure: none
+    note: SHA-256 of the email or phone, never the value; rows go a day after the code expires.
+  sign_in_lockouts.identifier_hash:
+    erasure: none
+    note: SHA-256 of the identifier, never the value; rows go a day after the last failure.

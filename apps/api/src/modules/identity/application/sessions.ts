@@ -1,6 +1,7 @@
 import type { Principal } from '../../../shared/auth/principal.js';
 import { uuidv7 } from '../../../shared/ids/uuidv7.js';
 import type { User } from '../domain/user.js';
+import type { Consents } from './consents.js';
 import type {
   ClientInfo,
   SessionSettings,
@@ -29,6 +30,7 @@ export class SessionOpener {
     private readonly sessions: SessionsRepository,
     private readonly tokens: TokenIssuer,
     private readonly settings: SessionSettings,
+    private readonly consents: Consents,
   ) {}
 
   async open(user: User, client: ClientInfo, now: Date): Promise<SignedIn> {
@@ -47,6 +49,9 @@ export class SessionOpener {
       },
       { hash: refresh.hash, expiresAt: refreshTokenExpiresAt },
     );
+    if (client.visitorId !== null) {
+      await this.consents.adoptVisitorChoices(client.visitorId, user.id, client.platform, now);
+    }
     return this.signedIn(user, sessionId, refresh.token, refreshTokenExpiresAt);
   }
 

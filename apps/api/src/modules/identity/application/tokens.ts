@@ -1,6 +1,6 @@
-import { createHash, randomBytes, randomInt } from 'node:crypto';
+import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import type { Identifier } from '../domain/identifier.js';
-import { OTP_POLICY } from '../domain/otp.js';
+import { OTP_POLICY, type OtpCode } from '../domain/otp.js';
 
 /** A refresh token is 256 random bits; only its SHA-256 is stored. */
 export function newRefreshToken(): { token: string; hash: string } {
@@ -29,4 +29,11 @@ export function newOtpCode(): string {
 /** Salted by the code's id, so equal codes never share a hash. */
 export function otpCodeHash(codeId: string, code: string): string {
   return createHash('sha256').update(`${codeId}:${code}`, 'utf8').digest('hex');
+}
+
+/** Whether `given` is the code behind the stored hash, compared in constant time. */
+export function otpCodeMatches(stored: OtpCode, given: string): boolean {
+  const expected = Buffer.from(stored.codeHash, 'hex');
+  const actual = Buffer.from(otpCodeHash(stored.id, given), 'hex');
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
 }

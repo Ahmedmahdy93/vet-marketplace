@@ -122,7 +122,12 @@ safe to rerun, and must throw `UnrecoverableError` for a failure retrying cannot
 that keeps a copy of another module's data applies an event only when its `sequenceNumber` is
 higher than the one it holds. `events: '*'` subscribes to everything (Analytics' archive).
 Inside a handler the request context of the original request is current, so logs and any
-events it publishes carry the same `requestId`.
+events it publishes carry the same `requestId`. The first real handler is
+`organizations/infrastructure/on-user-erased.ts`: Identity publishes `identity.UserErased` when
+an account is erased, and Organizations forgets the person's memberships and a consumer's
+addresses. Erasure itself is `identity/application/account.ts` (`erase`); every column that holds
+personal data is listed in the module's `apps/db-migrate/modules/<module>/personal-data.yaml`
+with what erasure does to it, and CI fails when one is missing (`bin/personal-data-check.js`).
 
 ## Modules
 

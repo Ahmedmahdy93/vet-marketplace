@@ -2,6 +2,7 @@ import { type Selectable, sql } from 'kysely';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
 import {
   type Address,
+  ERASED_ORGANIZATION_NAME,
   isBuyerType,
   isMemberRole,
   isVerificationStatus,
@@ -121,10 +122,36 @@ export class KyselyOrganizationsRepository implements OrganizationsRepository {
       .executeTakeFirst();
     return row === undefined ? undefined : toOrganization(row);
   }
+
+  async anonymize(id: string, now: Date): Promise<void> {
+    await this.db.query
+      .updateTable('organizations')
+      .set({ name: ERASED_ORGANIZATION_NAME, version: sql`version + 1`, updatedAt: now })
+      .where('id', '=', id)
+      .execute();
+  }
 }
 
 export class KyselyMembersRepository implements MembersRepository {
   constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async count(organizationId: string): Promise<number> {
+    const row = await this.db.query
+      .selectFrom('members')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('organizationId', '=', organizationId)
+      .executeTakeFirstOrThrow();
+    return Number(row.count);
+  }
+
+  async deleteForUser(userId: string): Promise<readonly Membership[]> {
+    const rows = await this.db.query
+      .deleteFrom('members')
+      .where('userId', '=', userId)
+      .returningAll()
+      .execute();
+    return rows.map(toMembership);
+  }
 
   async insert(membership: {
     readonly organizationId: string;
@@ -224,6 +251,14 @@ export class KyselyAddressesRepository implements AddressesRepository {
       .where('organizationId', '=', organizationId)
       .where('isDefault', '=', true)
       .execute();
+  }
+
+  async deleteAll(organizationId: string): Promise<number> {
+    const result = await this.db.query
+      .deleteFrom('addresses')
+      .where('organizationId', '=', organizationId)
+      .executeTakeFirst();
+    return Number(result.numDeletedRows);
   }
 }
 
