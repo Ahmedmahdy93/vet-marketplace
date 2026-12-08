@@ -6,7 +6,10 @@
   "nav": {
     "home": "Home",
     "skipToContent": "Skip to content",
-    "language": "Change language"
+    "language": "Change language",
+    "account": "Account",
+    "signIn": "Sign in",
+    "signOut": "Sign out"
   },
   "home": {
     "eyebrow": "For veterinary clinics in Egypt",
@@ -26,7 +29,103 @@
         "text": "Pay the way that suits you and follow every order until it reaches your clinic."
       }
     },
-    "soon": "Sign-up for clinics opens soon."
+    "cta": {
+      "signUp": "Create your clinic's account",
+      "signIn": "Sign in",
+      "account": "Go to your account"
+    },
+    "erased": "Your account has been deleted. We are sorry to see you go."
+  },
+  "auth": {
+    "fields": {
+      "identifier": "Email or mobile number",
+      "identifierHint": "An email address, or an Egyptian mobile number such as 01012345678.",
+      "password": "Password",
+      "passwordHint": "At least 8 characters.",
+      "newPassword": "New password",
+      "currentPassword": "Current password",
+      "name": "Your name",
+      "nameHint": "Optional. Shown to your clinic's team.",
+      "code": "Verification code",
+      "codeHint": "The 6 digits we sent you."
+    },
+    "signIn": {
+      "title": "Sign in",
+      "intro": "Welcome back. Sign in to manage your clinic's orders.",
+      "submit": "Sign in",
+      "forgot": "Forgot your password?",
+      "noAccount": "New here?",
+      "signUp": "Create an account"
+    },
+    "signUp": {
+      "title": "Create an account",
+      "intro": "For veterinary clinics and their teams in Egypt.",
+      "submit": "Create account",
+      "haveAccount": "Already have an account?",
+      "signIn": "Sign in",
+      "existingAccount": "We could not open a new account with these details. If you already have one, sign in or reset your password.",
+      "terms": "By creating an account you agree to our terms of use and privacy notice."
+    },
+    "social": {
+      "or": "or",
+      "apple": "Continue with Apple"
+    },
+    "reset": {
+      "title": "Reset your password",
+      "intro": "Enter your email or mobile number and we will send you a code.",
+      "submit": "Send code",
+      "sent": "If an account exists for <id>{identifier}</id>, a 6-digit code is on its way. It is valid for 10 minutes.",
+      "confirmTitle": "Choose a new password",
+      "confirm": "Change password",
+      "again": "Did not get a code? Try again",
+      "done": "Your password has been changed. Sign in with the new one."
+    }
+  },
+  "account": {
+    "title": "Your account",
+    "nav": {
+      "profile": "Profile",
+      "security": "Security",
+      "privacy": "Privacy"
+    },
+    "none": "Not set",
+    "profile": {
+      "title": "Profile",
+      "intro": "Your name and the language we use with you.",
+      "email": "Email",
+      "phone": "Mobile number",
+      "language": "Language",
+      "submit": "Save",
+      "saved": "Saved."
+    },
+    "security": {
+      "password": {
+        "title": "Password",
+        "intro": "Choose a password of at least 8 characters that you use nowhere else.",
+        "submit": "Change password",
+        "saved": "Your password has been changed."
+      },
+      "sessions": {
+        "title": "Signed-in devices",
+        "intro": "Sign out of every device, including this one. You will need to sign in again.",
+        "submit": "Sign out everywhere"
+      }
+    },
+    "privacy": {
+      "analytics": {
+        "title": "Analytics",
+        "text": "Allow anonymous usage analytics to help us improve the store. You can change this at any time.",
+        "label": "Allow analytics",
+        "submit": "Save",
+        "saved": "Saved."
+      },
+      "erasure": {
+        "title": "Delete account",
+        "text": "Your email, mobile number, name and password are deleted and every device is signed out. Orders keep their delivery copies for as long as tax law requires. This cannot be undone.",
+        "confirm": "I understand that this cannot be undone.",
+        "submit": "Delete my account"
+      }
+    }
   },
   "errors": {
     "title": "Something went wrong",

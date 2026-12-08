@@ -1,16 +1,51 @@
-import { getTranslations } from 'next-intl/server';
+import { LogOut, UserRound } from 'lucide-react';
+import { getLocale, getTranslations } from 'next-intl/server';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
+import { signOut } from '@/lib/auth/actions';
+import { currentClaims } from '@/lib/auth/server';
 import { LanguageSwitcher } from './language-switcher';
 
 export async function SiteHeader() {
-  const t = await getTranslations('app');
+  const [t, locale, claims] = await Promise.all([getTranslations(), getLocale(), currentClaims()]);
   return (
     <header className="sticky top-0 z-(--z-sticky) border-b bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
-        <Link href="/" className="text-title text-primary">
-          {t('name')}
+        <Link href="/" className="shrink-0 text-title whitespace-nowrap text-primary">
+          {t('app.name')}
         </Link>
-        <LanguageSwitcher />
+        <nav aria-label={t('nav.account')} className="flex items-center gap-1">
+          {claims !== undefined ? (
+            <>
+              {/* Icons alone on phones, with their names for assistive technology. */}
+              <Link
+                href="/account"
+                aria-label={t('nav.account')}
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              >
+                <UserRound aria-hidden="true" />
+                <span className="hidden sm:inline">{t('nav.account')}</span>
+              </Link>
+              <form action={signOut.bind(null, locale)}>
+                <Button
+                  type="submit"
+                  variant="ghost"
+                  size="sm"
+                  aria-label={t('nav.signOut')}
+                  className="max-sm:size-9 max-sm:px-0"
+                >
+                  <LogOut aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('nav.signOut')}</span>
+                </Button>
+              </form>
+            </>
+          ) : (
+            <Link href="/sign-in" className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {t('nav.signIn')}
+            </Link>
+          )}
+          <LanguageSwitcher />
+        </nav>
       </div>
     </header>
   );
