@@ -1,0 +1,23 @@
+{
+  "name": "@vet/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Languages (Arabic default, English), per-request language resolution, Arabic text normalisation, and the ICU message files for UI and error text.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@vet/contracts": "workspace:*",
+    "intl-messageformat": "^12.2.1"
+  }
+}
