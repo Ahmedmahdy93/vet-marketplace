@@ -1,5 +1,6 @@
 import { DomainError } from '@vet/contracts';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
+import { auditEvent } from '../../../shared/events/audit.js';
 import {
   FEATURE_SWITCH_KEYS,
   type FeatureSwitch,
@@ -11,7 +12,7 @@ import type { EventPublisher, FeatureSwitchesRepository } from './ports.js';
  * Feature switches, the Platform module's first public interface (see "Extensibility" in the
  * architecture doc). Another module binds a port of its own to this class and asks
  * `assertEnabled` before the work behind a switch; staff flip switches through
- * `/v1/admin/features`, and every flip is a `platform.FeatureToggled` event.
+ * `/v1/admin/features`, and every flip is a `platform.FeatureToggled` event and an audit entry.
  */
 export class FeatureSwitches {
   constructor(
@@ -66,6 +67,21 @@ export class FeatureSwitches {
         sequenceNumber: changed.version,
         payload: { key, enabled },
       });
+      await this.events.publish(
+        auditEvent({
+          module: 'platform',
+          aggregateId: changed.id,
+          sequenceNumber: changed.version,
+          record: {
+            action: 'feature_switch.toggled',
+            entityType: 'platform.feature_switch',
+            entityId: key,
+            changedFields: ['enabled'],
+            before: { enabled: current.enabled },
+            after: { enabled },
+          },
+        }),
+      );
       return changed;
     });
   }

@@ -2013,6 +2013,112 @@
         "tags": ["Consents"]
       }
     },
+    "/v1/admin/users": {
+      "get": {
+        "description": "For staff screens that show who did what, such as the audit log. Names only, never contact data; erased and unknown ids are left out.",
+        "operationId": "adminUsers.names",
+        "parameters": [
+          {
+            "name": "ids",
+            "required": true,
+            "in": "query",
+            "description": "Up to 100 user ids, comma-separated.",
+            "schema": {
+              "type": "string",
+              "description": "Up to 100 user ids, comma-separated."
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The users found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "users": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/UserName"
+                      }
+                    }
+                  },
+                  "required": ["users"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Display names of users by id",
+        "tags": ["AdminUsers"]
+      }
+    },
     "/v1/features": {
       "get": {
         "description": "Clients show sign-in with Google and Apple, the SMS code option, quotes and the buyer verification step only while the switch is on. Staff flip switches under /v1/admin/features.",
@@ -2299,6 +2405,374 @@
         ],
         "summary": "Turn a feature on or off",
         "tags": ["AdminFeatures"]
+      }
+    },
+    "/v1/admin/settings": {
+      "get": {
+        "operationId": "adminSettings.current",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every setting, with the version to send back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The platform settings",
+        "tags": ["AdminSettings"]
+      },
+      "put": {
+        "description": "Send the version read with GET; a stale one answers 409 common.version_conflict. A missing setting keeps its value. Every change is recorded in the audit log with the admin as its actor.",
+        "operationId": "adminSettings.update",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "defaultCommissionPercent": {
+                    "$ref": "#/components/schemas/Percent"
+                  },
+                  "promoMonths": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 120
+                  },
+                  "claimWindowDays": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                  },
+                  "settlementGraceDays": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 365
+                  }
+                },
+                "required": ["version"],
+                "additionalProperties": false,
+                "description": "The version the client read, and the settings to change."
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settings after the change.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Settings"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change platform settings",
+        "tags": ["AdminSettings"]
+      }
+    },
+    "/v1/admin/audit-log": {
+      "get": {
+        "description": "Newest first. Filter by entity or actor; for older entries send the previous answer’s nextCursor as before. Values never include personal data; actor names come from GET /v1/admin/users.",
+        "operationId": "adminAuditLog.list",
+        "parameters": [
+          {
+            "name": "entityType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$"
+            }
+          },
+          {
+            "name": "entityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          },
+          {
+            "name": "actorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "before",
+            "required": false,
+            "in": "query",
+            "description": "The previous page's nextCursor.",
+            "schema": {
+              "description": "The previous page's nextCursor.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of entries.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "entries": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/AuditEntry"
+                      }
+                    },
+                    "nextCursor": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "Send as `before` for older entries; null on the last page."
+                    }
+                  },
+                  "required": ["entries", "nextCursor"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Who changed what",
+        "tags": ["AdminAuditLog"]
       }
     },
     "/v1/regions": {
@@ -5202,6 +5676,96 @@
         ],
         "additionalProperties": false
       },
+      "AuditEntry": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "actorId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who made the change; null when the system did. Names come from GET /v1/admin/users."
+          },
+          "action": {
+            "type": "string",
+            "description": "<entity>.<verb>, such as settings.updated."
+          },
+          "entityType": {
+            "type": "string",
+            "description": "<module>.<entity>, such as platform.settings."
+          },
+          "entityId": {
+            "type": "string"
+          },
+          "changedFields": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "before": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The changed fields before the change; never personal values."
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {}
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "type": ["string", "null"]
+          },
+          "occurredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "id",
+          "actorId",
+          "action",
+          "entityType",
+          "entityId",
+          "changedFields",
+          "before",
+          "after",
+          "requestId",
+          "occurredAt"
+        ],
+        "additionalProperties": false
+      },
       "Consents": {
         "type": "object",
         "properties": {
@@ -5495,6 +6059,12 @@
         "required": ["id", "name", "buyerType", "taxNumber", "submittedAt", "documentCount"],
         "additionalProperties": false
       },
+      "Percent": {
+        "type": "string",
+        "pattern": "^(?:100(?:\\.00?)?|\\d{1,2}(?:\\.\\d{1,2})?)$",
+        "description": "A rate from 0 to 100 with at most 2 decimals, as a string: \"5.00\" is 5%.",
+        "example": "5.00"
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -5660,6 +6230,67 @@
         ],
         "additionalProperties": false
       },
+      "Settings": {
+        "type": "object",
+        "properties": {
+          "defaultCommissionPercent": {
+            "$ref": "#/components/schemas/Percent"
+          },
+          "promoMonths": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Commission-free months a new seller gets; 0 ends the promotion."
+          },
+          "claimWindowDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Days after delivery in which a buyer can open a defect claim."
+          },
+          "settlementGraceDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Days after a settlement's due date before it counts as overdue."
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "Send it back with a change; a stale one answers 409."
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "updatedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The admin who last changed a setting."
+          }
+        },
+        "required": [
+          "defaultCommissionPercent",
+          "promoMonths",
+          "claimWindowDays",
+          "settlementGraceDays",
+          "version",
+          "updatedAt",
+          "updatedBy"
+        ],
+        "additionalProperties": false,
+        "description": "The platform settings, one typed value each. defaultCommissionPercent is the rate a new seller agreement starts from."
+      },
       "UploadPolicy": {
         "type": "object",
         "properties": {
@@ -5694,6 +6325,22 @@
         },
         "required": ["key", "url", "fields", "expiresAt", "maxBytes"],
         "additionalProperties": false
+      },
+      "UserName": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "name"],
+        "additionalProperties": false,
+        "description": "A display name, for staff screens."
       },
       "Verification": {
         "type": "object",

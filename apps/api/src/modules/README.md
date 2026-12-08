@@ -72,6 +72,15 @@ update (so two staff cannot decide the same request), and exports `BuyerVerifica
 for the checkout rule that will need it. A new switch is a line in `platform/domain/feature-switch.ts` and
 a changeset that inserts its row with `ON CONFLICT DO NOTHING`.
 
+## Platform settings
+
+Typed settings (the default commission, the promo months, the claim window, the settlement grace
+period) are one row of `platform.settings`: a column each, so a new setting is a column, a
+migration and a line in `platform/domain/settings.ts`. A module reads them through a port of its
+own bound to `Settings` from `platform/index.ts` (`current()`). Admins change them with
+`PUT /v1/admin/settings`, which carries the `version` they read and answers 409 when it is stale;
+every change is an audit entry (below).
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first
@@ -130,7 +139,17 @@ safe to rerun, and must throw `UnrecoverableError` for a failure retrying cannot
 that keeps a copy of another module's data applies an event only when its `sequenceNumber` is
 higher than the one it holds. `events: '*'` subscribes to everything (Analytics' archive).
 Inside a handler the request context of the original request is current, so logs and any
-events it publishes carry the same `requestId`. The first real handler is
+events it publishes carry the same `requestId`.
+
+**Audit.** A change staff may need to trace later (a setting, a switch, a verification decision;
+later orders and payments) also publishes `<module>.AuditRecorded` in the same transaction, built
+with `auditEvent()` from `shared/events/audit.ts`: the action, the entity, the changed fields and
+their values before and after, never personal values (the module masks or leaves them out).
+Platform's `infrastructure/on-audit-recorded.ts` subscribes to `*.AuditRecorded` from every module
+and writes `platform.audit_entries` (append-only; the entry's id is the event's, so a redelivery
+changes nothing), which staff read at `GET /v1/admin/audit-log`; names for the actor ids come from
+Identity's `GET /v1/admin/users`. `platform/application/settings.ts` and `feature-switches.ts`, and
+`organizations/application/verification.ts`, show the shape. The first real handler is
 `organizations/infrastructure/on-user-erased.ts`: Identity publishes `identity.UserErased` when
 an account is erased, and Organizations forgets the person's memberships and a consumer's
 addresses. Erasure itself is `identity/application/account.ts` (`erase`); every column that holds
@@ -139,20 +158,20 @@ with what erasure does to it, and CI fails when one is missing (`bin/personal-da
 
 ## Modules
 
-| Module          | Owns                                                                                                                                                       | Publishes events                                                                                                                          |
-| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `identity`      | Users, credentials, social logins, sessions, OTP, staff roles, language preference, consent records                                                        | UserRegistered, UserErased                                                                                                                |
-| `organizations` | Buyer organizations (clinics, shops, farms), buyer type, members and invites, addresses, verification documents and history                                | OrganizationCreated, MemberJoined, MemberRoleChanged, MemberRemoved, BuyerVerificationRequested, BuyerVerified, BuyerVerificationRejected |
-| `sellers`       | Seller profiles, location, delivery regions and fees, team members, status and its history, tax and VAT registration                                       | SellerUpdated, SellerApproved, SellerSuspended, SellerReinstated, SellerClosed                                                            |
-| `catalog`       | Products, categories, brands, manufacturers, species, active ingredients, pack units, tax categories, product requests, translations and slug history      | ProductPublished, ProductUpdated, CatalogTermUpdated                                                                                      |
-| `offers`        | Seller offers on products: price, tiers, MOQ, expiry; stock levels, reservations and own-stock receipts; read copies of seller status and delivery regions | OfferChanged, StockLow                                                                                                                    |
-| `search`        | One search document per product and language, built from Catalog and Offers events; stop words and synonyms                                                | SearchPerformed (transient)                                                                                                               |
-| `checkout`      | Carts, and checkout that splits into one order per seller                                                                                                  | CheckoutCompleted                                                                                                                         |
-| `orders`        | Orders, lines (price, tier, VAT, commission and product names frozen at checkout), status history, shipments                                               | OrderPlaced, OrderAccepted, OrderRejected, OrderShipped, OrderDelivered, OrderDeliveryFailed, OrderCancelled, OrderClosed                 |
-| `payments`      | Payment methods (COD, InstaPay now; gateways later), payment proofs and their review, confirmation                                                         | PaymentConfirmed, PaymentProofRejected                                                                                                    |
-| `quotes`        | Requests for quote, seller quotes on their own offers, expiry, conversion to order                                                                         | QuoteRequested, QuoteAccepted                                                                                                             |
-| `claims`        | Defect and expiry claims, photos, resolution                                                                                                               | ClaimOpened, ClaimResolved                                                                                                                |
-| `commission`    | Commission agreements and promo periods (append-only), commission calculation, monthly statements, adjustments, seller payments                            | SettlementIssued, SettlementPaymentRecorded, SettlementOverdue                                                                            |
-| `notifications` | SMS, WhatsApp, email, later push; templates with one translation row per language; deliveries                                                              | none                                                                                                                                      |
-| `platform`      | Feature switches, typed settings, regions (Egypt's governorates), languages, VAT rates per tax category, audit log                                         | FeatureToggled                                                                                                                            |
-| `analytics`     | Event inbox and archive; reporting facts; daily view and search counts; first-touch attribution                                                            | none                                                                                                                                      |
+| Module          | Owns                                                                                                                                                       | Publishes events                                                                                                                                         |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `identity`      | Users, credentials, social logins, sessions, OTP, staff roles, language preference, consent records                                                        | UserRegistered, UserErased                                                                                                                               |
+| `organizations` | Buyer organizations (clinics, shops, farms), buyer type, members and invites, addresses, verification documents and history                                | OrganizationCreated, MemberJoined, MemberRoleChanged, MemberRemoved, BuyerVerificationRequested, BuyerVerified, BuyerVerificationRejected, AuditRecorded |
+| `sellers`       | Seller profiles, location, delivery regions and fees, team members, status and its history, tax and VAT registration                                       | SellerUpdated, SellerApproved, SellerSuspended, SellerReinstated, SellerClosed                                                                           |
+| `catalog`       | Products, categories, brands, manufacturers, species, active ingredients, pack units, tax categories, product requests, translations and slug history      | ProductPublished, ProductUpdated, CatalogTermUpdated                                                                                                     |
+| `offers`        | Seller offers on products: price, tiers, MOQ, expiry; stock levels, reservations and own-stock receipts; read copies of seller status and delivery regions | OfferChanged, StockLow                                                                                                                                   |
+| `search`        | One search document per product and language, built from Catalog and Offers events; stop words and synonyms                                                | SearchPerformed (transient)                                                                                                                              |
+| `checkout`      | Carts, and checkout that splits into one order per seller                                                                                                  | CheckoutCompleted                                                                                                                                        |
+| `orders`        | Orders, lines (price, tier, VAT, commission and product names frozen at checkout), status history, shipments                                               | OrderPlaced, OrderAccepted, OrderRejected, OrderShipped, OrderDelivered, OrderDeliveryFailed, OrderCancelled, OrderClosed                                |
+| `payments`      | Payment methods (COD, InstaPay now; gateways later), payment proofs and their review, confirmation                                                         | PaymentConfirmed, PaymentProofRejected                                                                                                                   |
+| `quotes`        | Requests for quote, seller quotes on their own offers, expiry, conversion to order                                                                         | QuoteRequested, QuoteAccepted                                                                                                                            |
+| `claims`        | Defect and expiry claims, photos, resolution                                                                                                               | ClaimOpened, ClaimResolved                                                                                                                               |
+| `commission`    | Commission agreements and promo periods (append-only), commission calculation, monthly statements, adjustments, seller payments                            | SettlementIssued, SettlementPaymentRecorded, SettlementOverdue                                                                                           |
+| `notifications` | SMS, WhatsApp, email, later push; templates with one translation row per language; deliveries                                                              | none                                                                                                                                                     |
+| `platform`      | Feature switches, typed settings, regions (Egypt's governorates), languages, VAT rates per tax category, audit log                                         | FeatureToggled, AuditRecorded                                                                                                                            |
+| `analytics`     | Event inbox and archive; reporting facts; daily view and search counts; first-touch attribution                                                            | none                                                                                                                                                     |

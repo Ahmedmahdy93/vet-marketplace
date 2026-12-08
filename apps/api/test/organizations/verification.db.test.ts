@@ -324,6 +324,22 @@ describe('organizations: buyer verification', () => {
       ),
     ).toBe(true);
 
+    // Every staff decision is also an audit record for Platform's audit log.
+    const audits = await master<{ payload: Record<string, unknown> }>(
+      "select payload from organizations.outbox_events where aggregate_id = $1 and event_type = 'organizations.AuditRecorded' order by sequence_number",
+      [clinic.id],
+    );
+    expect(audits.map((event) => event.payload)).toEqual(
+      ['rejected', 'verified'].map((decision) => ({
+        action: 'organization.verification_decided',
+        entityType: 'organizations.organization',
+        entityId: clinic.id,
+        changedFields: ['verificationStatus'],
+        before: { verificationStatus: 'pending' },
+        after: { verificationStatus: decision },
+      })),
+    );
+
     const buyerVerification = app.get(BuyerVerification);
     expect(await buyerVerification.isVerified(clinic.id)).toBe(true);
     expect(await buyerVerification.isVerified(household.id)).toBe(false);

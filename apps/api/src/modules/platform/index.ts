@@ -9,3 +9,5 @@ export { FeatureSwitches } from './application/feature-switches.js';
 export { FEATURE_SWITCH_KEYS, type FeatureSwitchKey } from './domain/feature-switch.js';
 export { Regions } from './application/regions.js';
 export type { RegionName } from './domain/region.js';
+export { Settings } from './application/settings.js';
+export type { PlatformSettings } from './domain/settings.js';

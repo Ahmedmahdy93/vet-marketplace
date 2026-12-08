@@ -4,7 +4,10 @@ import type { DomainEvent } from './envelope.js';
 export interface SubscriptionOptions {
   /** The consuming module's schema name: its `processed_events` table records what it handled. */
   readonly consumer: string;
-  /** Event types such as `orders.OrderPlaced`, or `'*'` for every event (Analytics' archive). */
+  /**
+   * Event types such as `orders.OrderPlaced`; `*.AuditRecorded` for that event from every module
+   * (Platform's audit log); `'*'` for every event (Analytics' archive).
+   */
   readonly events: readonly string[] | '*';
 }
 

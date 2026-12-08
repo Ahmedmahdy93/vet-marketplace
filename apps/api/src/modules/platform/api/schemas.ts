@@ -1,3 +1,4 @@
+import { PercentAmount } from '@vet/contracts';
 import { z } from 'zod';
 import { FEATURE_SWITCH_KEYS, type FeatureSwitchKey } from '../domain/feature-switch.js';
 
@@ -38,3 +39,78 @@ export const RegionResponse = z
   .meta({ id: 'Region' });
 
 export const RegionListResponse = z.object({ regions: z.array(RegionResponse) });
+
+const AUDIT_NAME_PATTERN = /^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$/;
+
+export const SettingsResponse = z
+  .object({
+    defaultCommissionPercent: PercentAmount,
+    promoMonths: z
+      .int()
+      .min(0)
+      .meta({ description: 'Commission-free months a new seller gets; 0 ends the promotion.' }),
+    claimWindowDays: z
+      .int()
+      .min(1)
+      .meta({ description: 'Days after delivery in which a buyer can open a defect claim.' }),
+    settlementGraceDays: z
+      .int()
+      .min(0)
+      .meta({ description: "Days after a settlement's due date before it counts as overdue." }),
+    version: z
+      .int()
+      .min(1)
+      .meta({ description: 'Send it back with a change; a stale one answers 409.' }),
+    updatedAt: z.iso.datetime({ offset: true }),
+    updatedBy: z.uuid().nullable().meta({ description: 'The admin who last changed a setting.' }),
+  })
+  .meta({
+    id: 'Settings',
+    description:
+      'The platform settings, one typed value each. defaultCommissionPercent is the rate a new seller agreement starts from.',
+  });
+
+export const UpdateSettingsRequest = z
+  .strictObject({
+    version: z.int().min(1),
+    defaultCommissionPercent: PercentAmount.optional(),
+    promoMonths: z.int().min(0).max(120).optional(),
+    claimWindowDays: z.int().min(1).max(365).optional(),
+    settlementGraceDays: z.int().min(0).max(365).optional(),
+  })
+  .meta({ description: 'The version the client read, and the settings to change.' });
+
+export const AuditEntryResponse = z
+  .object({
+    id: z.uuid(),
+    actorId: z.uuid().nullable().meta({
+      description:
+        'Who made the change; null when the system did. Names come from GET /v1/admin/users.',
+    }),
+    action: z.string().meta({ description: '<entity>.<verb>, such as settings.updated.' }),
+    entityType: z.string().meta({ description: '<module>.<entity>, such as platform.settings.' }),
+    entityId: z.string(),
+    changedFields: z.array(z.string()),
+    before: z.record(z.string(), z.unknown()).nullable().meta({
+      description: 'The changed fields before the change; never personal values.',
+    }),
+    after: z.record(z.string(), z.unknown()).nullable(),
+    requestId: z.string().nullable(),
+    occurredAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'AuditEntry' });
+
+export const AuditLogQuery = z.strictObject({
+  entityType: z.string().regex(AUDIT_NAME_PATTERN).optional(),
+  entityId: z.string().min(1).max(200).optional(),
+  actorId: z.uuid().optional(),
+  before: z.uuid().optional().meta({ description: "The previous page's nextCursor." }),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export const AuditLogResponse = z.object({
+  entries: z.array(AuditEntryResponse),
+  nextCursor: z.uuid().nullable().meta({
+    description: 'Send as `before` for older entries; null on the last page.',
+  }),
+});
