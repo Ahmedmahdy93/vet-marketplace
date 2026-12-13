@@ -280,7 +280,8 @@
       "settings": "Settings",
       "features": "Features",
       "verifications": "Verifications",
-      "auditLog": "Audit log"
+      "auditLog": "Audit log",
+      "catalog": "Catalog"
     },
     "readOnly": "Only administrators can change these values. You can read them.",
     "unknownUser": "Unknown user",
@@ -395,12 +396,25 @@
       "entities": {
         "settings": "Platform settings",
         "featureSwitch": "Feature switch",
-        "organization": "Organization"
+        "organization": "Organization",
+        "product": "Product",
+        "category": "Category",
+        "brand": "Brand",
+        "manufacturer": "Manufacturer",
+        "species": "Species",
+        "activeIngredient": "Active ingredient",
+        "packUnit": "Pack unit"
       },
       "actions": {
         "settingsUpdated": "Settings changed",
         "featureToggled": "Feature switch flipped",
-        "verificationDecided": "Verification decided"
+        "verificationDecided": "Verification decided",
+        "productCreated": "Product created",
+        "productUpdated": "Product changed",
+        "productPublished": "Product published",
+        "productUnpublished": "Product taken off the storefront",
+        "productDeleted": "Product deleted",
+        "term": "{verb, select, created {{kind} added} updated {{kind} changed} other {{kind} deleted}}"
       },
       "fields": {
         "enabled": "Enabled",
@@ -408,7 +422,23 @@
         "defaultCommissionPercent": "Default commission",
         "promoMonths": "Commission-free months",
         "claimWindowDays": "Claim window (days)",
-        "settlementGraceDays": "Settlement grace (days)"
+        "settlementGraceDays": "Settlement grace (days)",
+        "status": "Status",
+        "barcode": "Barcode",
+        "categoryId": "Category",
+        "brandId": "Brand",
+        "manufacturerId": "Manufacturer",
+        "packQuantity": "Pack size",
+        "packUnitCode": "Pack unit",
+        "dispensingClass": "Dispensing",
+        "storageClass": "Storage",
+        "taxCategory": "VAT category",
+        "speciesCodes": "Species",
+        "ingredients": "Active ingredients",
+        "images": "Images",
+        "code": "Code",
+        "parentId": "Parent category",
+        "position": "Position"
       },
       "on": "On",
       "off": "Off",
@@ -417,6 +447,211 @@
       "percent": "{value}%",
       "request": "Request",
       "older": "Older entries"
+    },
+    "catalog": {
+      "nav": {
+        "label": "Catalog sections",
+        "products": "Products",
+        "terms": "Terms"
+      },
+      "languages": {
+        "required": "Needed to publish",
+        "missing": "No text yet"
+      },
+      "translations": {
+        "name": "Name",
+        "description": "Description",
+        "descriptionHint": "What a buyer should know. A product needs one before it is published.",
+        "slug": "Address (slug)",
+        "slugHint": "Left empty, it is made from the name: lowercase words joined by hyphens, Arabic words for Arabic. Public pages use it, and old addresses keep working."
+      },
+      "completeness": {
+        "deleted": "Deleted",
+        "published": "Published",
+        "ready": "Ready to publish",
+        "incomplete": "{count, plural, one {{n} gap} other {{n} gaps}}",
+        "complete": "Complete",
+        "missing": "{count, plural, one {Missing {n} language} other {Missing {n} languages}}"
+      },
+      "gaps": {
+        "none": "Everything publishing needs is there.",
+        "translation": "{field} in {language}",
+        "packQuantity": "The pack size",
+        "packUnitCode": "The pack unit"
+      },
+      "products": {
+        "title": "Products",
+        "intro": "Every product of the catalog, newest first. A product stays a draft until it has a name, a description and an address in every language, plus a pack size, and is published.",
+        "new": "New product",
+        "newIntro": "The product starts as a draft. Publish it from its page once the text is complete.",
+        "empty": "No products match.",
+        "more": "More products",
+        "untitled": "Untitled product",
+        "noCategory": "No category",
+        "noBrand": "No brand",
+        "noBarcode": "No barcode",
+        "edit": "Edit",
+        "details": "Details",
+        "updated": "Changed {date}",
+        "created": "Created on {date}",
+        "changedBy": "Changed by {name} on {date}",
+        "filters": {
+          "q": "Name or barcode",
+          "status": "Status",
+          "anyStatus": "Any status",
+          "category": "Category",
+          "anyCategory": "Any category",
+          "brand": "Brand",
+          "anyBrand": "Any brand",
+          "missingLanguage": "Missing text in",
+          "anyLanguage": "Any language",
+          "apply": "Apply",
+          "clear": "Clear"
+        },
+        "statuses": {
+          "draft": "Draft",
+          "published": "Published"
+        },
+        "form": {
+          "saved": "Saved.",
+          "classification": "Classification",
+          "category": "Category",
+          "categoryPlaceholder": "Choose a category",
+          "brand": "Brand",
+          "none": "None",
+          "manufacturer": "Manufacturer",
+          "barcode": "Barcode (GTIN)",
+          "barcodeHint": "8, 12, 13 or 14 digits as printed on the pack. Unique among live products.",
+          "pack": "Pack and classes",
+          "packQuantity": "Pack size",
+          "packHint": "With the unit: 100 ml, 50 tablets. Needed to publish.",
+          "packUnit": "Pack unit",
+          "packUnitPlaceholder": "Choose a unit",
+          "dispensingClass": "Dispensing",
+          "dispensing": {
+            "otc": "Over the counter",
+            "prescription": "Prescription",
+            "controlled": "Controlled"
+          },
+          "storageClass": "Storage",
+          "storage": {
+            "ambient": "Room temperature",
+            "chilled": "Chilled (2–8 °C)",
+            "frozen": "Frozen"
+          },
+          "taxCategory": "VAT category",
+          "tax": {
+            "standard": "Standard rate",
+            "exempt": "Exempt",
+            "reduced": "Reduced rate"
+          },
+          "species": "Species",
+          "speciesHint": "Every animal the product is for.",
+          "noSpecies": "No species yet. Add them under Terms first.",
+          "ingredients": "Active ingredients",
+          "ingredientsHint": "In the order printed on the pack, with the strength of each.",
+          "noIngredients": "No active ingredients yet. Add them under Terms first.",
+          "ingredient": "Ingredient",
+          "ingredientPlaceholder": "Choose an ingredient",
+          "strength": "Strength",
+          "strengthPlaceholder": "200 mg",
+          "addIngredient": "Add an ingredient",
+          "removeIngredient": "Remove this ingredient",
+          "texts": "Text in every language",
+          "textsHint": "Side by side, one column per language. A column left empty keeps what it had.",
+          "create": "Create the product",
+          "save": "Save changes"
+        },
+        "publish": {
+          "title": "Publishing",
+          "intro": "Buyers see published products only. Publishing checks the text and the pack size; taking a product off the storefront can be undone.",
+          "live": "On the storefront since {date}.",
+          "draft": "Not on the storefront.",
+          "publish": "Publish",
+          "unpublish": "Take off the storefront",
+          "confirmUnpublish": "Take this product off the storefront? Buyers stop seeing it until it is published again."
+        },
+        "images": {
+          "title": "Images",
+          "intro": "Up to {max} images; the first is the main one. JPEG, PNG or WebP, up to {size} MB each.",
+          "empty": "No images yet.",
+          "alt": "Product image {n}",
+          "main": "Main image",
+          "position": "Image {n}",
+          "moveUp": "Move up",
+          "moveDown": "Move down",
+          "remove": "Remove",
+          "confirmRemove": "Remove this image? The file is deleted.",
+          "full": "No more images fit. Remove one to add another.",
+          "upload": "Add an image",
+          "uploading": "Uploading…",
+          "attaching": "Saving…",
+          "tooLarge": "The file is larger than {size} MB.",
+          "wrongType": "Choose a JPEG, PNG or WebP image.",
+          "uploadFailed": "The upload did not finish. Check the connection and try again."
+        },
+        "delete": {
+          "title": "Delete",
+          "intro": "The product leaves the storefront and the lists. The record is kept, so past orders stay readable.",
+          "button": "Delete the product",
+          "confirm": "Delete \"{name}\"?",
+          "deleted": "This product was deleted on {date}. It can be read, not changed."
+        }
+      },
+      "terms": {
+        "title": "Terms",
+        "intro": "The lists products point at: categories, brands, manufacturers, species, active ingredients and pack units, each in every language.",
+        "kindsLabel": "Kinds of terms",
+        "kinds": {
+          "categories": "Categories",
+          "brands": "Brands",
+          "manufacturers": "Manufacturers",
+          "species": "Species",
+          "activeIngredients": "Active ingredients",
+          "packUnits": "Pack units"
+        },
+        "new": "{kind, select, categories {New category} brands {New brand} manufacturers {New manufacturer} species {New species} activeIngredients {New active ingredient} packUnits {New pack unit} other {New term}}",
+        "empty": "Nothing matches.",
+        "untitled": "Untitled",
+        "edit": "Edit",
+        "details": "Details",
+        "created": "Created on {date}",
+        "changedBy": "Changed by {name} on {date}",
+        "deletedOn": "Deleted on {date}. It can be read, not changed.",
+        "filters": {
+          "q": "Name or code",
+          "missingLanguage": "Missing text in",
+          "anyLanguage": "Any language",
+          "includeDeleted": "Show deleted ones too",
+          "apply": "Apply",
+          "clear": "Clear"
+        },
+        "launch": {
+          "intro": "Load the spec's launch list: the categories, species and pack units a vet store starts with. Running it again adds only what is missing.",
+          "button": "Load the launch terms",
+          "created": "{count, plural, =0 {Nothing new was added.} one {{n} term was added.} other {{n} terms were added.}}",
+          "existing": "{count, plural, =0 {Nothing was there before.} one {{n} was already there.} other {{n} were already there.}}"
+        },
+        "form": {
+          "saved": "Saved.",
+          "code": "Code",
+          "codeHint": "A short stable code, such as dog or box: letters, digits and underscores. It cannot change later.",
+          "codeFixed": "The code is fixed once the term exists.",
+          "parent": "Parent category",
+          "parentHint": "A category sits at the top level or under one top-level category.",
+          "topLevel": "Top level (no parent)",
+          "position": "Position",
+          "positionHint": "The order among its siblings, lowest first.",
+          "create": "Create",
+          "save": "Save changes"
+        },
+        "delete": {
+          "title": "Delete",
+          "intro": "A term that products or categories still point at cannot be deleted; the error says so.",
+          "button": "Delete",
+          "confirm": "Delete \"{name}\"?"
+        }
+      }
     }
   }
 }

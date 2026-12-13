@@ -9,6 +9,7 @@ const ITEMS = [
   { sub: '/settings', key: 'settings' },
   { sub: '/features', key: 'features' },
   { sub: '/verifications', key: 'verifications' },
+  { sub: '/catalog', key: 'catalog' },
   { sub: '/audit-log', key: 'auditLog' },
 ] as const;
 
