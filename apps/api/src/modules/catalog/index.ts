@@ -5,3 +5,5 @@
  * another module reaches into it.
  */
 export { CatalogModule } from './catalog.module.js';
+export { CatalogTerms, type ResolvedTerm } from './application/terms.js';
+export { TERM_KINDS, type TermKind } from './domain/term.js';

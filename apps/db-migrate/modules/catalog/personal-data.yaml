@@ -1,0 +1,21 @@
+# Columns of the catalog schema whose names look personal but are not (architecture doc, "Data
+# protection"): the catalog holds products and the terms that describe them, never people.
+columns:
+  category_translations.name:
+    erasure: none
+    note: The name of a product category in one language.
+  brand_translations.name:
+    erasure: none
+    note: The name of a brand in one language.
+  manufacturer_translations.name:
+    erasure: none
+    note: The name of a manufacturer, a company, in one language.
+  species_translations.name:
+    erasure: none
+    note: The name of an animal species in one language.
+  active_ingredient_translations.name:
+    erasure: none
+    note: The name of an active ingredient in one language.
+  pack_unit_translations.name:
+    erasure: none
+    note: The name of a pack unit, such as box or vial, in one language.

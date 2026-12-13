@@ -28,6 +28,84 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface ActiveIngredients {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
+export interface ActiveIngredientTranslations {
+  activeIngredientId: string;
+  languageCode: string;
+  name: string;
+}
+
+export interface Brands {
+  createdAt: Generated<Timestamp>;
+  deletedAt: Timestamp | null;
+  id: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
+export interface BrandSlugs {
+  brandId: string;
+  createdAt: Generated<Timestamp>;
+  languageCode: string;
+  slug: string;
+}
+
+export interface BrandTranslations {
+  brandId: string;
+  languageCode: string;
+  name: string;
+  slug: string;
+}
+
+export interface Categories {
+  createdAt: Generated<Timestamp>;
+  deletedAt: Timestamp | null;
+  id: Generated<string>;
+  level: number;
+  parentId: string | null;
+  position: Generated<number>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
+export interface CategorySlugs {
+  categoryId: string;
+  createdAt: Generated<Timestamp>;
+  languageCode: string;
+  slug: string;
+}
+
+export interface CategoryTranslations {
+  categoryId: string;
+  description: string | null;
+  languageCode: string;
+  name: string;
+  slug: string;
+}
+
+export interface Manufacturers {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
+export interface ManufacturerTranslations {
+  languageCode: string;
+  manufacturerId: string;
+  name: string;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -42,13 +120,57 @@ export interface OutboxEvents {
   sequenceNumber: Int8;
 }
 
+export interface PackUnits {
+  code: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
+export interface PackUnitTranslations {
+  languageCode: string;
+  name: string;
+  packUnitCode: string;
+}
+
 export interface ProcessedEvents {
   consumer: string;
   eventId: string;
   processedAt: Generated<Timestamp>;
 }
 
+export interface Species {
+  code: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
+export interface SpeciesTranslations {
+  languageCode: string;
+  name: string;
+  speciesCode: string;
+}
+
 export interface DB {
+  activeIngredients: ActiveIngredients;
+  activeIngredientTranslations: ActiveIngredientTranslations;
+  brands: Brands;
+  brandSlugs: BrandSlugs;
+  brandTranslations: BrandTranslations;
+  categories: Categories;
+  categorySlugs: CategorySlugs;
+  categoryTranslations: CategoryTranslations;
+  manufacturers: Manufacturers;
+  manufacturerTranslations: ManufacturerTranslations;
   outboxEvents: OutboxEvents;
+  packUnits: PackUnits;
+  packUnitTranslations: PackUnitTranslations;
   processedEvents: ProcessedEvents;
+  species: Species;
+  speciesTranslations: SpeciesTranslations;
 }

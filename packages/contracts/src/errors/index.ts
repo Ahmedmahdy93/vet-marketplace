@@ -1,4 +1,5 @@
-import type { Catalog, CodesOf, ErrorDefinition, ErrorParams, ParamsOf } from './catalog.js';
+import type { Catalog, CodesOf, ErrorDefinition, ErrorParams, ParamsOf } from './definition.js';
+import { catalog } from './catalog.js';
 import { common } from './common.js';
 import { identity } from './identity.js';
 import { organizations } from './organizations.js';
@@ -10,6 +11,7 @@ import { uploads } from './uploads.js';
  * line here; the ErrorCode union, the message files and the API filter follow from it.
  */
 export const catalogs = {
+  catalog,
   common,
   identity,
   organizations,
@@ -58,14 +60,14 @@ export function errorDefinition(code: ErrorCode): ErrorDefinition<ErrorParams> {
   return definition;
 }
 
-export { def } from './catalog.js';
+export { def } from './definition.js';
 export type {
   ErrorDefinition,
   ErrorParams,
   ErrorParamValue,
   HttpErrorStatus,
   NoParams,
-} from './catalog.js';
+} from './definition.js';
 export { common } from './common.js';
 export { DomainError } from './domain-error.js';
 export { isValidationIssueCode, validationIssues } from './validation.js';

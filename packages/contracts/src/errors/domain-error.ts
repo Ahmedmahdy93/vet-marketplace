@@ -1,4 +1,4 @@
-import type { ErrorParams, NoParams } from './catalog.js';
+import type { ErrorParams, NoParams } from './definition.js';
 import type { ErrorCode, ParamsFor } from './index.js';
 
 /** Params are required exactly when the code declares some. */

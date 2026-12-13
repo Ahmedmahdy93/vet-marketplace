@@ -20,6 +20,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/launch-terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Load the launch terms
+         * @description The spec's nine launch categories, the species and the pack units, in Arabic and English, created like any other term. Safe to call again: what exists is left as staff have it.
+         */
+        post: operations["adminTerms.loadLaunchTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/terms/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the terms of a kind
+         * @description Every term with its text in every language and the languages it still lacks, for the translation editor and its "missing a language" filter. Categories come by position, then creation.
+         */
+        get: operations["adminTerms.list"];
+        put?: never;
+        /**
+         * Create a term
+         * @description With its text in one or more languages (422 catalog.translation_required without any). A category or brand gets an address per language from its name unless one is given; an address another term has or once had answers 409 catalog.slug_taken. Species and pack units need a code (409 catalog.code_taken when used). Publishes catalog.CatalogTermUpdated and an audit entry.
+         */
+        post: operations["adminTerms.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/terms/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One term
+         * @description A deleted category or brand is returned with deletedAt set.
+         */
+        get: operations["adminTerms.get"];
+        /**
+         * Change a term
+         * @description Send the version you read; 409 common.version_conflict when it changed since. Languages in translations are written, the rest keep their text; a translation keeps its address unless a new one is sent, so links stay valid, and every address ever used keeps redirecting. A change that alters nothing is a no-op.
+         */
+        put: operations["adminTerms.update"];
+        post?: never;
+        /**
+         * Delete a term
+         * @description Categories and brands are marked deleted and keep their addresses; the other kinds are removed. 409 catalog.term_in_use while products or sub-categories point at it.
+         */
+        delete: operations["adminTerms.remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/features": {
         parameters: {
             query?: never;
@@ -129,6 +201,30 @@ export interface paths {
          */
         put: operations["adminSettings.update"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/tax-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * VAT rates per tax category
+         * @description Every period of every tax category, and each category's rate today. Catalog gives each product a tax category; checkout copies the percent of the order's day onto every line.
+         */
+        get: operations["adminTaxRates.list"];
+        put?: never;
+        /**
+         * Add a VAT rate from a date
+         * @description Starts a new period for the category; its current period ends the day before. The start must come after the current period began (422 platform.tax_rate_not_later). Recorded in the audit log with the admin as its actor. Orders keep the percent they were placed with.
+         */
+        post: operations["adminTaxRates.add"];
         delete?: never;
         options?: never;
         head?: never;
@@ -389,6 +485,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalog/brands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The brands
+         * @description Sorted by name in the response language.
+         */
+        get: operations["catalog.brands"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The category tree
+         * @description Top-level categories with their sub-categories, by position, in the response language. A category without text in that language falls back to the default language and says so in `language`.
+         */
+        get: operations["catalog.categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/species": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The species
+         * @description For filters and product pages.
+         */
+        get: operations["catalog.species"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/consents": {
         parameters: {
             query?: never;
@@ -459,6 +615,26 @@ export interface paths {
          * @description You become a member with the role the invite carries. 422 organizations.invite_invalid for a wrong, used, withdrawn or expired code; 409 organizations.already_member when you already belong.
          */
         post: operations["join.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The platform's languages
+         * @description The active languages in display order, with the default and which ones a product must be translated into before publishing. Admin screens that edit translations show one column per language.
+         */
+        get: operations["languages.list"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -890,6 +1066,74 @@ export interface components {
             occurredAt: string;
             requestId: string | null;
         };
+        Brand: {
+            /** Format: uuid */
+            id: string;
+            /** @description The language of the text: the one asked for unless it fell back. */
+            language: string;
+            name: string;
+            slug: string;
+        };
+        CatalogTerm: {
+            code: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            deletedAt: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "categories" | "brands" | "manufacturers" | "species" | "active-ingredients" | "pack-units";
+            level: number | null;
+            /** @description The languages required for publishing that the term has no text in. */
+            missingLanguages: string[];
+            parentId: string | null;
+            position: number | null;
+            translations: {
+                [key: string]: components["schemas"]["CatalogTermTranslation"];
+            };
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description The staff user who last changed it. */
+            updatedBy: string | null;
+            version: number;
+        };
+        CatalogTermTranslation: {
+            description: string | null;
+            name: string;
+            /** @description The current address in this language. */
+            slug: string | null;
+        };
+        CatalogTermTranslationInput: {
+            /** @description Categories only. Null clears it. */
+            description?: string | null;
+            name: string;
+            /** @description The address in this language: lowercase words joined by hyphens, Arabic words for Arabic. Made from the name when left out of a new translation; kept when left out of an existing one. */
+            slug?: string;
+        };
+        Category: {
+            /** @description By position. */
+            children: components["schemas"]["CategoryChild"][];
+            description: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description The language of the text: the one asked for unless it fell back. */
+            language: string;
+            name: string;
+            position: number;
+            /** @description The address in `language`. */
+            slug: string;
+        };
+        CategoryChild: {
+            description: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description The language of the text: the one asked for unless it fell back. */
+            language: string;
+            name: string;
+            position: number;
+            /** @description The address in `language`. */
+            slug: string;
+        };
         Consents: {
             consents: {
                 granted: boolean;
@@ -944,6 +1188,22 @@ export interface components {
             id: string;
             /** @enum {string} */
             role: "owner" | "member";
+        };
+        Language: {
+            /** @description The two-letter code, such as ar. */
+            code: string;
+            /** @enum {string} */
+            direction: "rtl" | "ltr";
+            isDefault: boolean;
+            /** @description The name of the language in itself. */
+            nativeName: string;
+            /** @description A product needs a translation in this language before it is published. */
+            requiredForPublish: boolean;
+        };
+        LaunchTermsResult: {
+            created: number;
+            /** @description Already there, left as they are. */
+            existing: number;
         };
         Member: {
             isYou: boolean;
@@ -1084,6 +1344,45 @@ export interface components {
             /** @description Send it back with a change; a stale one answers 409. */
             version: number;
         };
+        Species: {
+            /** @description Such as dog or poultry. */
+            code: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The language of the text: the one asked for unless it fell back. */
+            language: string;
+            name: string;
+        };
+        TaxCategory: {
+            /** @description Today's rate in Cairo; null before the category's first period. */
+            currentPercent: components["schemas"]["Percent"] | null;
+            /**
+             * @description standard (14%), exempt (vaccines, drugs, most fodder) or reduced (5%, some equipment).
+             * @enum {string}
+             */
+            taxCategory: "standard" | "exempt" | "reduced";
+        };
+        TaxRate: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The admin who added it; null for the launch rates. */
+            createdBy: string | null;
+            /** @description The first day it no longer applies; null for the current period. */
+            endsAt: string | null;
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date
+             * @description The first day the rate applies.
+             */
+            startsAt: string;
+            /**
+             * @description standard (14%), exempt (vaccines, drugs, most fodder) or reduced (5%, some equipment).
+             * @enum {string}
+             */
+            taxCategory: "standard" | "exempt" | "reduced";
+            vatPercent: components["schemas"]["Percent"];
+        };
         UploadPolicy: {
             /** Format: date-time */
             expiresAt: string;
@@ -1197,6 +1496,359 @@ export interface operations {
                         /** @description Send as `before` for older entries; null on the last page. */
                         nextCursor: string | null;
                     };
+                };
+            };
+        };
+    };
+    "adminTerms.loadLaunchTerms": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description How many were created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaunchTermsResult"];
+                };
+            };
+        };
+    };
+    "adminTerms.list": {
+        parameters: {
+            query?: {
+                /** @description Categories and brands: also the deleted ones. */
+                includeDeleted?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description Only terms with no text in this language. */
+                missingLanguage?: string;
+                /** @description Categories: one parent's children. */
+                parentId?: string;
+                /** @description A piece of a name in any language, or of the code. */
+                q?: string;
+                /** @description Categories: the top level only. */
+                topLevel?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code. */
+                kind: "categories" | "brands" | "manufacturers" | "species" | "active-ingredients" | "pack-units";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The terms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        terms: components["schemas"]["CatalogTerm"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminTerms.create": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                /** @description The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code. */
+                kind: "categories" | "brands" | "manufacturers" | "species" | "active-ingredients" | "pack-units";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Species and pack units: a short stable code, such as dog or box. */
+                    code?: string;
+                    /** @description Categories: a top-level category, or null for the top level. */
+                    parentId?: string | null;
+                    /** @description Categories: the order among siblings, lowest first. */
+                    position?: number;
+                    /** @description Keyed by language code. */
+                    translations: {
+                        [key: string]: components["schemas"]["CatalogTermTranslationInput"];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The term. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogTerm"];
+                };
+            };
+        };
+    };
+    "adminTerms.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+                /** @description The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code. */
+                kind: "categories" | "brands" | "manufacturers" | "species" | "active-ingredients" | "pack-units";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The term. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogTerm"];
+                };
+            };
+        };
+    };
+    "adminTerms.update": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+                /** @description The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code. */
+                kind: "categories" | "brands" | "manufacturers" | "species" | "active-ingredients" | "pack-units";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    parentId?: string | null;
+                    /** @description Categories: the order among siblings, lowest first. */
+                    position?: number;
+                    /** @description The languages to write; the rest keep their rows. */
+                    translations?: {
+                        [key: string]: components["schemas"]["CatalogTermTranslationInput"];
+                    };
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The term as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogTerm"];
+                };
+            };
+        };
+    };
+    "adminTerms.remove": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+                /** @description The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code. */
+                kind: "categories" | "brands" | "manufacturers" | "species" | "active-ingredients" | "pack-units";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The term as it was, with deletedAt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogTerm"];
                 };
             };
         };
@@ -1578,6 +2230,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    "adminTaxRates.list": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The categories and their periods. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Every tax category with its rate today. */
+                        categories: components["schemas"]["TaxCategory"][];
+                        /** @description Every period, by category then start. */
+                        rates: components["schemas"]["TaxRate"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminTaxRates.add": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: date
+                     * @description The first day the rate applies; may be in the future. Must come after the category's current period began.
+                     */
+                    startsAt: string;
+                    /**
+                     * @description standard (14%), exempt (vaccines, drugs, most fodder) or reduced (5%, some equipment).
+                     * @enum {string}
+                     */
+                    taxCategory: "standard" | "exempt" | "reduced";
+                    vatPercent: components["schemas"]["Percent"];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The new period. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRate"];
                 };
             };
         };
@@ -2297,6 +3068,161 @@ export interface operations {
             };
         };
     };
+    "catalog.brands": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The brands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Sorted by name in the response language. */
+                        brands: components["schemas"]["Brand"][];
+                    };
+                };
+            };
+        };
+    };
+    "catalog.categories": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The tree. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Top-level categories by position. */
+                        categories: components["schemas"]["Category"][];
+                    };
+                };
+            };
+        };
+    };
+    "catalog.species": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The species. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        species: components["schemas"]["Species"][];
+                    };
+                };
+            };
+        };
+    };
     "consents.recordForVisitor": {
         parameters: {
             query?: {
@@ -2509,6 +3435,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Organization"];
+                };
+            };
+        };
+    };
+    "languages.list": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The languages. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Active languages, in display order. */
+                        languages: components["schemas"]["Language"][];
+                    };
                 };
             };
         };

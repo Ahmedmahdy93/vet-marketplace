@@ -1,4 +1,4 @@
-import { def } from './catalog.js';
+import { def } from './definition.js';
 
 /** Errors of the Identity module: sign-up, sign-in, sessions and passwords. */
 export const identity = {

@@ -1,4 +1,4 @@
-import { def } from './catalog.js';
+import { def } from './definition.js';
 
 /** Errors of the Organizations module: buyer organizations, members, invites, addresses and verification. */
 export const organizations = {
