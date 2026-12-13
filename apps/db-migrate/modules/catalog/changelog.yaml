@@ -7,3 +7,6 @@ databaseChangeLog:
   - include:
       file: changes/202612081600_terms.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/202612081700_products.sql
+      relativeToChangelogFile: true

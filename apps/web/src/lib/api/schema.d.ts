@@ -40,6 +40,142 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List products
+         * @description Every product, newest first, with its text in every language, what it still lacks to be published, and its images. Filter by status, category, brand, manufacturer, species, a missing language, or a piece of a name or a barcode. Page with nextCursor.
+         */
+        get: operations["adminProducts.list"];
+        put?: never;
+        /**
+         * Create a product
+         * @description As a draft, with its text in one or more languages (422 catalog.translation_required without any). Each translation gets an address from its name unless one is given; an address another product has or once had answers 409 catalog.slug_taken. The category, brand, manufacturer, pack unit, species, ingredients and tax category must exist (422 catalog.unknown_reference, naming the field). A barcode another live product has answers 409 catalog.barcode_taken. Publishes catalog.ProductUpdated and an audit entry.
+         */
+        post: operations["adminProducts.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/products/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One product
+         * @description A deleted product is returned with deletedAt set.
+         */
+        get: operations["adminProducts.get"];
+        /**
+         * Change a product
+         * @description Send the version you read; 409 common.version_conflict when it changed since. Languages in translations are written, the rest keep their text; a translation keeps its address unless a new one is sent, so links stay valid, and every address ever used keeps redirecting. speciesCodes and ingredients replace their lists when given. A published product must keep what publishing needs (422 catalog.publish_incomplete lists the gaps). A change that alters nothing is a no-op.
+         */
+        put: operations["adminProducts.update"];
+        post?: never;
+        /**
+         * Delete a product
+         * @description Marks it deleted and hides it from buyers; its rows, addresses and images stay, since offers and order lines may point at it.
+         */
+        delete: operations["adminProducts.remove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/products/{id}/images": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Reorder the images
+         * @description Every image id of the product, once each, in the new order; the first is the main image.
+         */
+        put: operations["adminProducts.reorderImages"];
+        /**
+         * Attach an image
+         * @description Upload the file with POST /v1/uploads (kind product_image) first, then send its key; it becomes the last image (422 catalog.image_upload_missing when nothing was uploaded under the key, 422 catalog.too_many_images past the limit). The product gets a new version.
+         */
+        post: operations["adminProducts.attachImage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/products/{id}/images/{imageId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an image
+         * @description Removes the image and deletes its file.
+         */
+        delete: operations["adminProducts.removeImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/products/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a product
+         * @description Makes it visible to buyers once it has a name, address and description in every required language and a pack size; otherwise 422 catalog.publish_incomplete lists each missing field by JSON pointer. Publishes catalog.ProductPublished and an audit entry.
+         */
+        post: operations["adminProducts.publish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/products/{id}/unpublish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unpublish a product
+         * @description Takes it off the storefront; its addresses keep redirecting once it is back. 409 catalog.not_published while it is a draft.
+         */
+        post: operations["adminProducts.unpublish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/catalog/terms/{kind}": {
         parameters: {
             query?: never;
@@ -517,6 +653,46 @@ export interface paths {
          * @description Top-level categories with their sub-categories, by position, in the response language. A category without text in that language falls back to the default language and says so in `language`.
          */
         get: operations["catalog.categories"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published products
+         * @description Newest first, in the response language, with the main image and the names of the category, brand and pack unit. Filter by category (a top-level one includes its sub-categories), brand or species; page with nextCursor. Offers, prices and search come with the storefront.
+         */
+        get: operations["catalog.listProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/catalog/products/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One published product by its address
+         * @description The slug in the response language, current or old: `slug` in the answer is the current address, so a page fetched by an old one redirects there. `slugs` lists the current address of every language the product has text in. A product without text in the requested language falls back to the default language and says so in `language`.
+         */
+        get: operations["catalog.product"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1074,6 +1250,45 @@ export interface components {
             name: string;
             slug: string;
         };
+        CatalogProduct: {
+            barcode: string | null;
+            brandId: string | null;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: date-time */
+            createdAt: string;
+            deletedAt: string | null;
+            /** @enum {string} */
+            dispensingClass: "otc" | "prescription" | "controlled";
+            /** Format: uuid */
+            id: string;
+            /** @description By position; the first is the main image. */
+            images: components["schemas"]["ProductImage"][];
+            /** @description In pack order. */
+            ingredients: components["schemas"]["ProductIngredient"][];
+            manufacturerId: string | null;
+            /** @description The languages required for publishing that the product has no text in. */
+            missingLanguages: string[];
+            packQuantity: number | null;
+            packUnitCode: string | null;
+            publishedAt: string | null;
+            /** @description JSON pointers of what publishing still needs, such as /translations/en/description; empty when it can go live. */
+            publishGaps: string[];
+            speciesCodes: string[];
+            /** @enum {string} */
+            status: "draft" | "published";
+            /** @enum {string} */
+            storageClass: "ambient" | "chilled" | "frozen";
+            taxCategory: string;
+            translations: {
+                [key: string]: components["schemas"]["ProductTranslation"];
+            };
+            /** Format: date-time */
+            updatedAt: string;
+            /** @description The staff user who last changed it. */
+            updatedBy: string | null;
+            version: number;
+        };
         CatalogTerm: {
             code: string | null;
             /** Format: date-time */
@@ -1298,6 +1513,129 @@ export interface components {
             pointer?: string;
         } & {
             [key: string]: unknown;
+        };
+        Product: {
+            barcode: string | null;
+            brand: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+            } | null;
+            category: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+            };
+            description: string | null;
+            /** @enum {string} */
+            dispensingClass: "otc" | "prescription" | "controlled";
+            /** Format: uuid */
+            id: string;
+            /** @description The main image, if any. */
+            image: string | null;
+            images: {
+                /** Format: uuid */
+                id: string;
+                url: string;
+            }[];
+            ingredients: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                strength: string | null;
+            }[];
+            /** @description The language of the text: the one asked for unless it fell back. */
+            language: string;
+            manufacturer: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+            } | null;
+            name: string;
+            pack: {
+                quantity: number;
+                unitCode: string;
+                unitName: string;
+            } | null;
+            /** Format: date-time */
+            publishedAt: string;
+            /** @description The address in `language`. */
+            slug: string;
+            /** @description The current address in every language the product has text in, for hreflang alternates. */
+            slugs: {
+                [key: string]: string;
+            };
+            species: {
+                code: string;
+                name: string;
+            }[];
+            speciesCodes: string[];
+            /** @enum {string} */
+            storageClass: "ambient" | "chilled" | "frozen";
+        };
+        ProductImage: {
+            contentType: string;
+            /** Format: uuid */
+            id: string;
+            position: number;
+            sizeBytes: number;
+            /** @description Where to fetch it; a signed link may expire. */
+            url: string;
+        };
+        ProductIngredient: {
+            /** Format: uuid */
+            ingredientId: string;
+            strength: string | null;
+        };
+        ProductIngredientInput: {
+            /** Format: uuid */
+            ingredientId: string;
+            /** @description As printed on the pack, such as 200 mg. */
+            strength?: string | null;
+        };
+        ProductSummary: {
+            brand: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+            } | null;
+            category: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+            };
+            /** Format: uuid */
+            id: string;
+            /** @description The main image, if any. */
+            image: string | null;
+            /** @description The language of the text: the one asked for unless it fell back. */
+            language: string;
+            name: string;
+            pack: {
+                quantity: number;
+                unitCode: string;
+                unitName: string;
+            } | null;
+            /** @description The address in `language`. */
+            slug: string;
+            speciesCodes: string[];
+        };
+        ProductTranslation: {
+            description: string | null;
+            name: string;
+            /** @description The current address in this language. */
+            slug: string;
+        };
+        ProductTranslationInput: {
+            /** @description Needed to publish. Null clears it. */
+            description?: string | null;
+            name: string;
+            /** @description The address in this language: lowercase words joined by hyphens, Arabic words for Arabic. Made from the name when left out of a new translation; kept when left out of an existing one. */
+            slug?: string;
         };
         Profile: {
             email: string | null;
@@ -1545,6 +1883,622 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaunchTermsResult"];
+                };
+            };
+        };
+    };
+    "adminProducts.list": {
+        parameters: {
+            query?: {
+                brandId?: string;
+                categoryId?: string;
+                cursor?: string;
+                includeDeleted?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                manufacturerId?: string;
+                /** @description Only products with no text in this language. */
+                missingLanguage?: string;
+                /** @description A piece of a name in any language, or a whole barcode. */
+                q?: string;
+                speciesCode?: string;
+                status?: "draft" | "published";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of products. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Send as cursor for the next page. */
+                        nextCursor: string | null;
+                        /** @description Newest first. */
+                        products: components["schemas"]["CatalogProduct"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminProducts.create": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    barcode?: string | null;
+                    brandId?: string | null;
+                    /** Format: uuid */
+                    categoryId: string;
+                    /**
+                     * @description otc unless the product is a regulated item.
+                     * @enum {string}
+                     */
+                    dispensingClass?: "otc" | "prescription" | "controlled";
+                    /** @description Replaces the list when given, in pack order. */
+                    ingredients?: components["schemas"]["ProductIngredientInput"][];
+                    manufacturerId?: string | null;
+                    /** @description With packUnitCode: the pack size, such as 100 ml. Needed to publish. */
+                    packQuantity?: number | null;
+                    /** @description A pack unit code. */
+                    packUnitCode?: string | null;
+                    /** @description Replaces the list when given. */
+                    speciesCodes?: string[];
+                    /** @enum {string} */
+                    storageClass?: "ambient" | "chilled" | "frozen";
+                    /** @description A tax category from GET /v1/admin/tax-rates. */
+                    taxCategory?: string;
+                    /** @description Keyed by language code. */
+                    translations: {
+                        [key: string]: components["schemas"]["ProductTranslationInput"];
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.update": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    barcode?: string | null;
+                    brandId?: string | null;
+                    /** Format: uuid */
+                    categoryId?: string;
+                    /**
+                     * @description otc unless the product is a regulated item.
+                     * @enum {string}
+                     */
+                    dispensingClass?: "otc" | "prescription" | "controlled";
+                    /** @description Replaces the list when given, in pack order. */
+                    ingredients?: components["schemas"]["ProductIngredientInput"][];
+                    manufacturerId?: string | null;
+                    /** @description With packUnitCode: the pack size, such as 100 ml. Needed to publish. */
+                    packQuantity?: number | null;
+                    /** @description A pack unit code. */
+                    packUnitCode?: string | null;
+                    /** @description Replaces the list when given. */
+                    speciesCodes?: string[];
+                    /** @enum {string} */
+                    storageClass?: "ambient" | "chilled" | "frozen";
+                    /** @description A tax category from GET /v1/admin/tax-rates. */
+                    taxCategory?: string;
+                    /** @description The languages to write; the rest keep their rows. */
+                    translations?: {
+                        [key: string]: components["schemas"]["ProductTranslationInput"];
+                    };
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.remove": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product as it was, with deletedAt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.reorderImages": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Every image of the product, once each, in the new order. */
+                    imageIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product with its images. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.attachImage": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The key POST /v1/uploads gave for a product_image, once uploaded. */
+                    uploadKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product with its images. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.removeImage": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+                imageId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product with its images. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.publish": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product, published. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.unpublish": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product, a draft again. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogProduct"];
                 };
             };
         };
@@ -3168,6 +4122,116 @@ export interface operations {
                         /** @description Top-level categories by position. */
                         categories: components["schemas"]["Category"][];
                     };
+                };
+            };
+        };
+    };
+    "catalog.listProducts": {
+        parameters: {
+            query?: {
+                brandId?: string;
+                /** @description A category; a top-level one includes its sub-categories. */
+                categoryId?: string;
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                speciesCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of products. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nextCursor: string | null;
+                        /** @description Newest first. */
+                        products: components["schemas"]["ProductSummary"][];
+                    };
+                };
+            };
+        };
+    };
+    "catalog.product": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The product. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
                 };
             };
         };

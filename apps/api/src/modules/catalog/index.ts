@@ -6,4 +6,13 @@
  */
 export { CatalogModule } from './catalog.module.js';
 export { CatalogTerms, type ResolvedTerm } from './application/terms.js';
+export { CatalogProducts } from './application/products.js';
 export { TERM_KINDS, type TermKind } from './domain/term.js';
+export {
+  DISPENSING_CLASSES,
+  type DispensingClass,
+  type Product,
+  type ProductStatus,
+  STORAGE_CLASSES,
+  type StorageClass,
+} from './domain/product.js';

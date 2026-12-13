@@ -24,4 +24,22 @@ export const catalog = {
   term_in_use: def(409),
   /** The term was deleted; restore it first. */
   term_deleted: def(409),
+  /** A field points at a term, pack unit or tax category that does not exist or is deleted; `field` names it. */
+  unknown_reference: def<{ field: string; value: string }>(422),
+  /** Publishing needs name, slug and description in every required language and a pack size; `errors` lists the gaps. */
+  publish_incomplete: def<{ count: number }>(422),
+  /** Another live product has this barcode. */
+  barcode_taken: def<{ barcode: string }>(409),
+  /** A product holds at most `max` images. */
+  too_many_images: def<{ max: number }>(422),
+  /** No object with the given key was uploaded. */
+  image_upload_missing: def(422),
+  /** The uploaded object is already an image of a product. */
+  image_already_attached: def(409),
+  /** The product was deleted and cannot change. */
+  product_deleted: def(409),
+  /** The product is already published. */
+  already_published: def(409),
+  /** The product is not published. */
+  not_published: def(409),
 } as const;

@@ -4,20 +4,35 @@ import { ModuleDatabase } from '../../shared/database/module-database.js';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/database/unit-of-work.js';
 import { EventsModule } from '../../shared/events/events.module.js';
 import { ModuleOutbox } from '../../shared/events/module-outbox.js';
-import { Languages, PlatformModule } from '../platform/index.js';
+import { STORAGE_CONFIG, type StorageConfig } from '../../shared/storage/config.js';
+import { OBJECT_STORAGE, type ObjectStorage } from '../../shared/storage/object-storage.js';
+import { Languages, PlatformModule, TaxRates } from '../platform/index.js';
+import { AdminProductsController } from './api/admin-products.controller.js';
 import { AdminTermsController } from './api/admin-terms.controller.js';
 import { CatalogController } from './api/catalog.controller.js';
+import { ProductViews } from './api/product-views.js';
 import { LaunchTerms } from './application/launch-terms.js';
 import {
   EVENT_PUBLISHER,
   type EventPublisher,
+  IMAGE_STORAGE,
+  IMAGE_URLS,
+  type ImageStorage,
+  type ImageUrls,
   LANGUAGE_DIRECTORY,
   type LanguageDirectory,
+  PRODUCTS_REPOSITORY,
+  type ProductsRepository,
+  TAX_CATEGORY_DIRECTORY,
+  type TaxCategoryDirectory,
   TERMS_REPOSITORY,
   type TermsRepository,
 } from './application/ports.js';
+import { CatalogProducts } from './application/products.js';
 import { CatalogTerms } from './application/terms.js';
 import type { DB } from './infrastructure/database.types.js';
+import { ProductImageStorage, ProductImageUrls } from './infrastructure/images.js';
+import { KyselyProductsRepository } from './infrastructure/products.repository.js';
 import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
 
 /**
@@ -29,15 +44,33 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
  */
 @Module({
   imports: [DatabaseModule.forModule('catalog'), EventsModule.forModule('catalog'), PlatformModule],
-  controllers: [AdminTermsController, CatalogController],
+  controllers: [AdminTermsController, AdminProductsController, CatalogController],
   providers: [
     {
-      provide: TERMS_REPOSITORY,
-      useFactory: (db: ModuleDatabase<DB>) => new KyselyTermsRepository(db),
+      provide: PRODUCTS_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyProductsRepository(db),
       inject: [ModuleDatabase],
     },
+    {
+      provide: TERMS_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>, products: ProductsRepository) =>
+        new KyselyTermsRepository(db, products),
+      inject: [ModuleDatabase, PRODUCTS_REPOSITORY],
+    },
     { provide: LANGUAGE_DIRECTORY, useExisting: Languages },
+    { provide: TAX_CATEGORY_DIRECTORY, useExisting: TaxRates },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
+    {
+      provide: IMAGE_STORAGE,
+      useFactory: (storage: ObjectStorage) => new ProductImageStorage(storage),
+      inject: [OBJECT_STORAGE],
+    },
+    {
+      provide: IMAGE_URLS,
+      useFactory: (config: StorageConfig, storage: ObjectStorage) =>
+        new ProductImageUrls(config, storage),
+      inject: [STORAGE_CONFIG, OBJECT_STORAGE],
+    },
     {
       provide: CatalogTerms,
       useFactory: (
@@ -54,7 +87,34 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
         new LaunchTerms(terms, repository),
       inject: [CatalogTerms, TERMS_REPOSITORY],
     },
+    {
+      provide: CatalogProducts,
+      useFactory: (
+        products: ProductsRepository,
+        terms: TermsRepository,
+        languages: LanguageDirectory,
+        taxCategories: TaxCategoryDirectory,
+        images: ImageStorage,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new CatalogProducts(products, terms, languages, taxCategories, images, uow, events),
+      inject: [
+        PRODUCTS_REPOSITORY,
+        TERMS_REPOSITORY,
+        LANGUAGE_DIRECTORY,
+        TAX_CATEGORY_DIRECTORY,
+        IMAGE_STORAGE,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+      ],
+    },
+    {
+      provide: ProductViews,
+      useFactory: (terms: CatalogTerms, languages: LanguageDirectory, imageUrls: ImageUrls) =>
+        new ProductViews(terms, languages, imageUrls),
+      inject: [CatalogTerms, LANGUAGE_DIRECTORY, IMAGE_URLS],
+    },
   ],
-  exports: [CatalogTerms],
+  exports: [CatalogTerms, CatalogProducts],
 })
 export class CatalogModule {}

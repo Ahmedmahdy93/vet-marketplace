@@ -1,13 +1,20 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { DomainError } from '@vet/contracts';
 import type { z } from 'zod';
 import { Public } from '../../../shared/auth/decorators.js';
 import { CurrentContext } from '../../../shared/context/work-context.js';
+import { CatalogProducts } from '../application/products.js';
 import { CatalogTerms, type ResolvedTerm } from '../application/terms.js';
+import { type ProductBody, type ProductSummaryBody, ProductViews } from './product-views.js';
 import {
   BrandListResponse,
   CategoryChildResponse,
   CategoryTreeResponse,
+  ProductListQuery,
+  ProductListResponse,
+  ProductResponse,
+  ProductSlugParam,
   SpeciesListResponse,
 } from './schemas.js';
 
@@ -27,6 +34,8 @@ function categoryBody(term: ResolvedTerm): z.infer<typeof CategoryChildResponse>
 export class CatalogController {
   constructor(
     private readonly terms: CatalogTerms,
+    private readonly products: CatalogProducts,
+    private readonly views: ProductViews,
     private readonly context: CurrentContext,
   ) {}
 
@@ -88,5 +97,45 @@ export class CatalogController {
         code: term.code ?? '',
       })),
     };
+  }
+
+  @Public()
+  @Get('products')
+  @ApiOperation({
+    summary: 'Published products',
+    description:
+      'Newest first, in the response language, with the main image and the names of the category, brand and pack unit. Filter by category (a top-level one includes its sub-categories), brand or species; page with nextCursor. Offers, prices and search come with the storefront.',
+  })
+  @ApiOkResponse({ description: 'A page of products.', standardSchema: ProductListResponse })
+  async listProducts(
+    @Query({ schema: ProductListQuery }) query: z.infer<typeof ProductListQuery>,
+  ): Promise<z.infer<typeof ProductListResponse>> {
+    const [page, context] = await Promise.all([
+      this.products.listPublished(query),
+      this.views.context(this.language()),
+    ]);
+    const products: ProductSummaryBody[] = [];
+    for (const product of page.products) {
+      const summary = await this.views.summary(product, context);
+      if (summary !== undefined) products.push(summary);
+    }
+    return { products, nextCursor: page.nextCursor };
+  }
+
+  @Public()
+  @Get('products/:slug')
+  @ApiOperation({
+    summary: 'One published product by its address',
+    description:
+      'The slug in the response language, current or old: `slug` in the answer is the current address, so a page fetched by an old one redirects there. `slugs` lists the current address of every language the product has text in. A product without text in the requested language falls back to the default language and says so in `language`.',
+  })
+  @ApiOkResponse({ description: 'The product.', standardSchema: ProductResponse })
+  async product(@Param('slug', { schema: ProductSlugParam }) slug: string): Promise<ProductBody> {
+    const language = this.language();
+    const found = await this.products.findPublished(language, slug);
+    if (found === undefined) throw new DomainError('common.not_found');
+    const body = await this.views.detail(found.product, await this.views.context(language));
+    if (body === undefined) throw new DomainError('common.not_found');
+    return body;
   }
 }
