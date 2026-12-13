@@ -402,6 +402,211 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sellers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sellers
+         * @description Newest first; filter by status or by part of a name. Page with cursor.
+         */
+        get: operations["adminSellers.list"];
+        put?: never;
+        /**
+         * Create a seller
+         * @description For a business that signed the seller agreement, or the platform's own store (isPlatform; 409 sellers.platform_seller_exists for a second one). The seller starts pending with no team: invite its owner with POST /v1/admin/sellers/{sellerId}/invites, then approve it.
+         */
+        post: operations["adminSellers.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One seller
+         * @description With the governorates it delivers to.
+         */
+        get: operations["adminSellers.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a seller's profile
+         * @description Send the version you read; 409 common.version_conflict when it changed since. A closed seller cannot be changed.
+         */
+        patch: operations["adminSellers.update"];
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending seller
+         * @description The seller becomes active and may list offers. 409 sellers.invalid_status_change unless it is pending. Publishes sellers.SellerApproved.
+         */
+        post: operations["adminSellers.approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a seller for good
+         * @description From any status but closed; nothing reopens it. Also how a rejected application ends, with the reason in words. Publishes sellers.SellerClosed.
+         */
+        post: operations["adminSellers.close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite someone to a seller's team
+         * @description For a seller staff created: pass the code to the business; whoever signs in and sends it to POST /v1/seller-invites/accept joins with this role, owner by default here. The code works once and for seven days.
+         */
+        post: operations["adminSellers.invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A seller's team
+         * @description Display names only, never contact data.
+         */
+        get: operations["adminSellers.team"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reinstate a suspended seller
+         * @description Back to active. 409 sellers.invalid_status_change unless it is suspended. Publishes sellers.SellerReinstated.
+         */
+        post: operations["adminSellers.reinstate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a seller's score
+         * @description From 0 to 100. Among offers in stock at the same price, the higher score ranks first. New sellers start at 50.
+         */
+        put: operations["adminSellers.setScore"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/status-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A seller's status history */
+        get: operations["adminSellers.statusChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend an active seller
+         * @description Its offers stop showing until it is reinstated. A reason is required and the seller reads it (422 sellers.suspension_needs_reason). Publishes sellers.SellerSuspended.
+         */
+        post: operations["adminSellers.suspend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/settings": {
         parameters: {
             query?: never;
@@ -1282,6 +1487,199 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/seller-invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join a seller's team with an invite code
+         * @description You join with the role the invite carries. 422 sellers.invite_invalid for a wrong, used, withdrawn or expired code; 409 sellers.already_member when you already belong.
+         */
+        post: operations["sellerJoin.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The sellers you are on the team of */
+        get: operations["sellers.list"];
+        put?: never;
+        /**
+         * Apply to sell
+         * @description Registers your business as a seller, pending staff approval; you become the owner of its team. Add the governorates you deliver to meanwhile. Offers can be listed once staff approve the seller.
+         */
+        post: operations["sellers.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of your sellers
+         * @description A seller you are not on the team of answers 404.
+         */
+        get: operations["sellers.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change the profile
+         * @description Owners only. Send the version you read; 409 common.version_conflict when it changed since. A closed seller cannot be changed (409 sellers.seller_closed).
+         */
+        patch: operations["sellers.update"];
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/delivery-zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the governorates you deliver to
+         * @description Owners only. The whole list at once, with how you ship to each and the fee the buyer pays; buyers in a governorate you leave out do not see your offers. 422 sellers.duplicate_delivery_zone for a governorate listed twice, sellers.unknown_region for an unknown code.
+         */
+        put: operations["sellers.replaceDeliveryZones"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The open invites
+         * @description Owners only. Codes are shown only when an invite is created.
+         */
+        get: operations["sellerInvites.list"];
+        put?: never;
+        /**
+         * Invite someone to the team
+         * @description Owners only. Pass the code on (WhatsApp, in person); whoever signs in and sends it to POST /v1/seller-invites/accept joins with this role. The code works once and for seven days. 422 sellers.too_many_invites past 20 open invites.
+         */
+        post: operations["sellerInvites.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/invites/{inviteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Withdraw an invite
+         * @description Owners only. The code stops working.
+         */
+        delete: operations["sellerInvites.revoke"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The team
+         * @description Team members see each other by display name only, never by email or phone.
+         */
+        get: operations["sellerMembers.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a team member
+         * @description Owners remove anyone; a member may remove only themselves (leave). The only owner cannot leave: 422 sellers.last_owner.
+         */
+        delete: operations["sellerMembers.remove"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a team member's role
+         * @description Owners only. The only owner cannot become a member: 422 sellers.last_owner. Make someone else an owner first.
+         */
+        patch: operations["sellerMembers.changeRole"];
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/status-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The history of your status
+         * @description Every approval, suspension, reinstatement and closure, with the reasons staff gave.
+         */
+        get: operations["sellers.statusChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/uploads": {
         parameters: {
             query?: never;
@@ -1495,6 +1893,12 @@ export interface components {
                 /** Format: date-time */
                 recordedAt: string;
             }[];
+        };
+        DeliveryZone: {
+            fee: components["schemas"]["Money"];
+            /** @enum {string} */
+            mode: "courier" | "self";
+            regionCode: string;
         };
         DownloadUrl: {
             /** Format: date-time */
@@ -1791,6 +2195,79 @@ export interface components {
             code: string;
             /** @description In the response language. */
             name: string;
+        };
+        Seller: {
+            about: string | null;
+            aboutLanguage: ("ar" | "en") | null;
+            addressLine: string;
+            city: string;
+            commercialRegisterNumber: string;
+            /** Format: date-time */
+            createdAt: string;
+            deliveryZones: components["schemas"]["DeliveryZone"][];
+            /** Format: uuid */
+            id: string;
+            isPlatform: boolean;
+            legalName: string;
+            minOrderValue: components["schemas"]["Money"];
+            name: string;
+            regionCode: string;
+            /** @description Your role on the team; null when staff look at it. */
+            role: ("owner" | "member") | null;
+            /** @description The staff-set score, 0 to 100, that ranks offers after stock and price. */
+            score: number;
+            /** @enum {string} */
+            status: "pending" | "active" | "suspended" | "closed";
+            taxNumber: string;
+            vatRegisteredFrom: string | null;
+            version: number;
+        };
+        SellerInvite: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role: "owner" | "member";
+        };
+        SellerInviteCreated: {
+            /** @description Shown once. Pass it to the person; after signing in they send it to POST /v1/seller-invites/accept. */
+            code: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role: "owner" | "member";
+        };
+        SellerMember: {
+            isYou: boolean;
+            /** Format: date-time */
+            joinedAt: string;
+            /** @description The display name from their profile; null when they set none. */
+            name: string | null;
+            /** @enum {string} */
+            role: "owner" | "member";
+            /** Format: uuid */
+            userId: string;
+        };
+        SellerStatusChange: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            fromStatus: "pending" | "active" | "suspended" | "closed";
+            reason: string | null;
+            /**
+             * @description Staff decided, or a settlement rule did.
+             * @enum {string}
+             */
+            source: "staff" | "settlement";
+            /** @enum {string} */
+            toStatus: "pending" | "active" | "suspended" | "closed";
         };
         Session: {
             /** @description Bearer token for about 15 minutes. */
@@ -3457,6 +3934,729 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Verification"];
+                };
+            };
+        };
+    };
+    "adminSellers.list": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description Part of the store name or the legal name. */
+                q?: string;
+                status?: "pending" | "active" | "suspended" | "closed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One page of sellers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Pass as cursor for the next page. */
+                        nextCursor: string | null;
+                        sellers: components["schemas"]["Seller"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminSellers.create": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description About the seller, in whichever language it is written. Shown as written. */
+                    about?: string | null;
+                    addressLine: string;
+                    city: string;
+                    commercialRegisterNumber: string;
+                    /** @description The platform's own store, which sells own stock. There can be only one. */
+                    isPlatform?: boolean;
+                    /** @description The registered business name, for the agreement and the invoices. */
+                    legalName: string;
+                    minOrderValue?: components["schemas"]["Money"];
+                    /** @description The store name buyers see. */
+                    name: string;
+                    /** @description A governorate code from GET /v1/regions. */
+                    regionCode: string;
+                    /** @description Nine digits, with or without dashes. */
+                    taxNumber: string;
+                    /** @description The day VAT registration took effect, YYYY-MM-DD; null while not VAT-registered. */
+                    vatRegisteredFrom?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminSellers.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminSellers.update": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Null clears it. */
+                    about?: string | null;
+                    addressLine?: string;
+                    city?: string;
+                    commercialRegisterNumber?: string;
+                    /** @description The registered business name, for the agreement and the invoices. */
+                    legalName?: string;
+                    minOrderValue?: components["schemas"]["Money"];
+                    /** @description The store name buyers see. */
+                    name?: string;
+                    /** @description A governorate code from GET /v1/regions. */
+                    regionCode?: string;
+                    /** @description Nine digits, with or without dashes. */
+                    taxNumber?: string;
+                    /** @description The day VAT registration took effect, YYYY-MM-DD; null while not VAT-registered. */
+                    vatRegisteredFrom?: string | null;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminSellers.approve": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Required for a suspension; the seller reads it. */
+                    reason?: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminSellers.close": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Required for a suspension; the seller reads it. */
+                    reason?: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminSellers.invite": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The role the person gets.
+                     * @default member
+                     * @enum {string}
+                     */
+                    role?: "owner" | "member";
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The invite, with its code. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerInviteCreated"];
+                };
+            };
+        };
+    };
+    "adminSellers.team": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The team, by when they joined. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        members: components["schemas"]["SellerMember"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminSellers.reinstate": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Required for a suspension; the seller reads it. */
+                    reason?: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminSellers.setScore": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    score: number;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminSellers.statusChanges": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The steps, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Every step, oldest first. */
+                        changes: components["schemas"]["SellerStatusChange"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminSellers.suspend": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Required for a suspension; the seller reads it. */
+                    reason?: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
                 };
             };
         };
@@ -6457,6 +7657,759 @@ export interface operations {
                 content: {
                     "application/json": {
                         regions: components["schemas"]["Region"][];
+                    };
+                };
+            };
+        };
+    };
+    "sellerJoin.accept": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The code the owner or staff passed on. */
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller you joined. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "sellers.list": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Your sellers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        sellers: components["schemas"]["Seller"][];
+                    };
+                };
+            };
+        };
+    };
+    "sellers.create": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description About the seller, in whichever language it is written. Shown as written. */
+                    about?: string | null;
+                    addressLine: string;
+                    city: string;
+                    commercialRegisterNumber: string;
+                    /** @description The registered business name, for the agreement and the invoices. */
+                    legalName: string;
+                    minOrderValue?: components["schemas"]["Money"];
+                    /** @description The store name buyers see. */
+                    name: string;
+                    /** @description A governorate code from GET /v1/regions. */
+                    regionCode: string;
+                    /** @description Nine digits, with or without dashes. */
+                    taxNumber: string;
+                    /** @description The day VAT registration took effect, YYYY-MM-DD; null while not VAT-registered. */
+                    vatRegisteredFrom?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller, pending approval. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "sellers.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "sellers.update": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Null clears it. */
+                    about?: string | null;
+                    addressLine?: string;
+                    city?: string;
+                    commercialRegisterNumber?: string;
+                    /** @description The registered business name, for the agreement and the invoices. */
+                    legalName?: string;
+                    minOrderValue?: components["schemas"]["Money"];
+                    /** @description The store name buyers see. */
+                    name?: string;
+                    /** @description A governorate code from GET /v1/regions. */
+                    regionCode?: string;
+                    /** @description Nine digits, with or without dashes. */
+                    taxNumber?: string;
+                    /** @description The day VAT registration took effect, YYYY-MM-DD; null while not VAT-registered. */
+                    vatRegisteredFrom?: string | null;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "sellers.replaceDeliveryZones": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                    /** @description The whole list; a governorate left out is no longer served. */
+                    zones: {
+                        /** @default 0 */
+                        fee?: components["schemas"]["Money"];
+                        /**
+                         * @description How the seller ships there: a courier company, or its own vehicles.
+                         * @enum {string}
+                         */
+                        mode: "courier" | "self";
+                        /** @description A governorate code from GET /v1/regions. */
+                        regionCode: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller with its zones. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "sellerInvites.list": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Invites not yet accepted, withdrawn or expired, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        invites: components["schemas"]["SellerInvite"][];
+                    };
+                };
+            };
+        };
+    };
+    "sellerInvites.create": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The role the person gets.
+                     * @default member
+                     * @enum {string}
+                     */
+                    role?: "owner" | "member";
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The invite, with its code. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerInviteCreated"];
+                };
+            };
+        };
+    };
+    "sellerInvites.revoke": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                inviteId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Withdrawn. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "sellerMembers.list": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The team, by when they joined. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        members: components["schemas"]["SellerMember"][];
+                    };
+                };
+            };
+        };
+    };
+    "sellerMembers.remove": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "sellerMembers.changeRole": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    role: "owner" | "member";
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The member as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerMember"];
+                };
+            };
+        };
+    };
+    "sellers.statusChanges": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The steps, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Every step, oldest first. */
+                        changes: components["schemas"]["SellerStatusChange"][];
                     };
                 };
             };

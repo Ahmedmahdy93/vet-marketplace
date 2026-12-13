@@ -1,0 +1,20 @@
+# Personal data in the sellers schema and what erasure does to each column (architecture doc,
+# "Data protection"). A seller is a registered business, not a person: its names, registration
+# numbers and address stay when a team member's account is erased; only that person's membership
+# goes (see modules/sellers/application/erasure.ts). Invites keep user ids only.
+columns:
+  sellers.name:
+    erasure: keep
+    note: The store name buyers see. A business's, not a person's.
+  sellers.legal_name:
+    erasure: keep
+    note: The registered business name, kept as long as the seller agreement and tax law require.
+  sellers.tax_number:
+    erasure: keep
+    note: A business's tax registration, kept as long as tax law requires.
+  sellers.city:
+    erasure: keep
+    note: The business address, where couriers collect; stays with the business.
+  sellers.address_line:
+    erasure: keep
+    note: As city.

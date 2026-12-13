@@ -1,4 +1,4 @@
-/** A record flattened to one level, as the audit log stores before and after. */
+/** A record flattened to one level, as the audit log stores before and after (see audit.ts). */
 export type Flat = Record<string, string | number | null>;
 
 export interface FlatDiff {

@@ -18,6 +18,7 @@ export {
 export { EventConsumers } from './event-consumers.js';
 export { type EventHandler, Subscribes, type SubscriptionOptions } from './event-handler.js';
 export { EventsModule } from './events.module.js';
+export { diffFlat, type Flat, type FlatDiff } from './flat-diff.js';
 export { ModuleOutbox, type PublishInput } from './module-outbox.js';
 export { type OutboxTables, outboxTablesOf } from './outbox-tables.js';
 export { OutboxRelay } from './outbox-relay.js';

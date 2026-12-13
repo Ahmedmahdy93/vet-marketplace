@@ -1,4 +1,4 @@
-import { diffFlat, type Flat, type FlatDiff } from './diff.js';
+import { diffFlat, type Flat, type FlatDiff } from '../../../shared/events/flat-diff.js';
 import { missingLanguages as languagesMissing } from './languages.js';
 
 /**
