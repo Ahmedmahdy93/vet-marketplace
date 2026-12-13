@@ -5,17 +5,55 @@ import type { components } from '@/lib/api/schema';
 type AuditEntry = components['schemas']['AuditEntry'];
 
 /** Actions and entity types the messages have words for; anything newer shows its raw name. */
-const ACTION_KEYS: Record<string, 'settingsUpdated' | 'featureToggled' | 'verificationDecided'> = {
+const ACTION_KEYS: Record<
+  string,
+  | 'settingsUpdated'
+  | 'featureToggled'
+  | 'verificationDecided'
+  | 'productCreated'
+  | 'productUpdated'
+  | 'productPublished'
+  | 'productUnpublished'
+  | 'productDeleted'
+> = {
   'settings.updated': 'settingsUpdated',
   'feature_switch.toggled': 'featureToggled',
   'organization.verification_decided': 'verificationDecided',
+  'product.created': 'productCreated',
+  'product.updated': 'productUpdated',
+  'product.published': 'productPublished',
+  'product.unpublished': 'productUnpublished',
+  'product.deleted': 'productDeleted',
 };
 
-const ENTITY_KEYS: Record<string, 'settings' | 'featureSwitch' | 'organization'> = {
+type EntityKey =
+  | 'settings'
+  | 'featureSwitch'
+  | 'organization'
+  | 'product'
+  | 'category'
+  | 'brand'
+  | 'manufacturer'
+  | 'species'
+  | 'activeIngredient'
+  | 'packUnit';
+
+const ENTITY_KEYS: Record<string, EntityKey> = {
   'platform.settings': 'settings',
   'platform.feature_switch': 'featureSwitch',
   'organizations.organization': 'organization',
+  'catalog.product': 'product',
+  'catalog.category': 'category',
+  'catalog.brand': 'brand',
+  'catalog.manufacturer': 'manufacturer',
+  'catalog.species': 'species',
+  'catalog.active_ingredient': 'activeIngredient',
+  'catalog.pack_unit': 'packUnit',
 };
+
+/** A catalog term's action: `<term>.created|updated|deleted`, worded with the term's kind. */
+const TERM_ACTION =
+  /^(category|brand|manufacturer|species|active_ingredient|pack_unit)\.(created|updated|deleted)$/;
 
 const FIELD_KEYS = [
   'enabled',
@@ -24,6 +62,22 @@ const FIELD_KEYS = [
   'promoMonths',
   'claimWindowDays',
   'settlementGraceDays',
+  'status',
+  'barcode',
+  'categoryId',
+  'brandId',
+  'manufacturerId',
+  'packQuantity',
+  'packUnitCode',
+  'dispensingClass',
+  'storageClass',
+  'taxCategory',
+  'speciesCodes',
+  'ingredients',
+  'images',
+  'code',
+  'parentId',
+  'position',
 ] as const;
 type FieldKey = (typeof FIELD_KEYS)[number];
 const isFieldKey = (field: string): field is FieldKey =>
@@ -65,15 +119,20 @@ export function AuditEntryCard({ entry, actor }: AuditEntryCardProps) {
   const format = useFormatter();
   const actionKey = ACTION_KEYS[entry.action];
   const entityKey = ENTITY_KEYS[entry.entityType];
+  const termAction = TERM_ACTION.exec(entry.action);
+  const termEntityKey =
+    termAction?.[1] === undefined ? undefined : ENTITY_KEYS[`catalog.${termAction[1]}`];
 
   return (
     <article className="rounded-xl border bg-card p-4 text-card-foreground">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h3 className="text-title">
-          {actionKey === undefined ? (
-            <span dir="ltr">{entry.action}</span>
-          ) : (
+          {actionKey !== undefined ? (
             t(`actions.${actionKey}`)
+          ) : termAction?.[2] !== undefined && termEntityKey !== undefined ? (
+            t('actions.term', { verb: termAction[2], kind: t(`entities.${termEntityKey}`) })
+          ) : (
+            <span dir="ltr">{entry.action}</span>
           )}
         </h3>
         <time dateTime={entry.occurredAt} className="text-caption text-muted-foreground">

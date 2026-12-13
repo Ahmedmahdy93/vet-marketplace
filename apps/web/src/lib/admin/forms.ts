@@ -76,6 +76,13 @@ export const AUDIT_ENTITY_TYPES = [
   'platform.settings',
   'platform.feature_switch',
   'organizations.organization',
+  'catalog.product',
+  'catalog.category',
+  'catalog.brand',
+  'catalog.manufacturer',
+  'catalog.species',
+  'catalog.active_ingredient',
+  'catalog.pack_unit',
 ] as const;
 
 export interface AuditFilter {

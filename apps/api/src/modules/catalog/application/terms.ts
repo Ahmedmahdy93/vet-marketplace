@@ -2,7 +2,7 @@ import { DomainError } from '@vet/contracts';
 import { pickTranslation } from '@vet/i18n';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import { auditEvent } from '../../../shared/events/audit.js';
-import { isValidSlug, slugify, slugWithSuffix } from '../domain/slug.js';
+import { isValidSlug, slugify } from '../domain/slug.js';
 import {
   diffTerms,
   disallowedFields,
@@ -23,11 +23,9 @@ import type {
   TermsRepository,
   TermListFilter,
 } from './ports.js';
+import { reserveFreeSlug } from './slugs.js';
 
 export const TERM_EVENT = 'catalog.CatalogTermUpdated';
-
-/** How many `-2`, `-3` suffixes to try before giving up on an automatic slug. */
-const SLUG_ATTEMPTS = 50;
 
 export interface NewTermInput {
   readonly code?: string | undefined;
@@ -62,6 +60,25 @@ export interface ResolvedTerm {
   readonly slug: string | null;
   /** The language of the text: the one asked for, unless it fell back. */
   readonly language: string;
+}
+
+/** A term read for one language, with the current address in every language it has text in. */
+export interface ResolvedTermDetails extends ResolvedTerm {
+  readonly slugs: Readonly<Record<string, string>>;
+}
+
+function resolvedTerm(term: Term, translation: TermTranslation): ResolvedTerm {
+  return {
+    id: term.id,
+    code: term.code,
+    parentId: term.parentId,
+    level: term.level,
+    position: term.position,
+    name: translation.name,
+    description: translation.description,
+    slug: translation.slug,
+    language: translation.languageCode,
+  };
 }
 
 /**
@@ -118,19 +135,30 @@ export class CatalogTerms {
     for (const term of terms) {
       const translation = pickTranslation(term.translations, order);
       if (translation === undefined) continue;
-      resolved.push({
-        id: term.id,
-        code: term.code,
-        parentId: term.parentId,
-        level: term.level,
-        position: term.position,
-        name: translation.name,
-        description: translation.description,
-        slug: translation.slug,
-        language: translation.languageCode,
-      });
+      resolved.push(resolvedTerm(term, translation));
     }
     return resolved;
+  }
+
+  /**
+   * The live category or brand that has, or once had, `slug` in `language`, and whether that is
+   * still its address: the public page redirects to the current one when it is not.
+   */
+  async findBySlug(
+    kind: TermKind,
+    language: string,
+    slug: string,
+  ): Promise<{ readonly term: ResolvedTermDetails; readonly current: boolean } | undefined> {
+    const found = await this.terms.findBySlug(kind, language, slug);
+    if (found?.term.deletedAt !== null) return undefined;
+    const order = await this.languages.order(language);
+    const translation = pickTranslation(found.term.translations, order);
+    if (translation === undefined) return undefined;
+    const slugs: Record<string, string> = {};
+    for (const row of found.term.translations) {
+      if (row.slug !== null) slugs[row.languageCode] = row.slug;
+    }
+    return { term: { ...resolvedTerm(found.term, translation), slugs }, current: found.current };
   }
 
   async create(
@@ -340,21 +368,15 @@ export class CatalogTerms {
   }
 
   /** The slug, or with `-2`, `-3` when made from the name and taken; 409 for a given slug that is taken. */
-  private async reserveSlug(
+  private reserveSlug(
     term: TermRecord,
     languageCode: string,
     wanted: string,
     fromName: boolean,
   ): Promise<string> {
-    const base = wanted === '' ? term.id.slice(-12) : wanted;
-    if (await this.terms.reserveSlug(term, languageCode, base)) return base;
-    if (fromName) {
-      for (let n = 2; n <= SLUG_ATTEMPTS; n += 1) {
-        const candidate = slugWithSuffix(base, n);
-        if (await this.terms.reserveSlug(term, languageCode, candidate)) return candidate;
-      }
-    }
-    throw new DomainError('catalog.slug_taken', { language: languageCode, slug: base });
+    return reserveFreeSlug(wanted, languageCode, fromName, term.id.slice(-12), (slug) =>
+      this.terms.reserveSlug(term, languageCode, slug),
+    );
   }
 
   private async publish(

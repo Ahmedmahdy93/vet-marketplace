@@ -39,9 +39,14 @@ export default async function HomePage({ params, searchParams }: PageProps) {
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         {claims !== undefined ? (
-          <Link href="/account" className={buttonVariants({ size: 'lg' })}>
-            {t('cta.account')}
-          </Link>
+          <>
+            <Link href="/account" className={buttonVariants({ size: 'lg' })}>
+              {t('cta.account')}
+            </Link>
+            <Link href="/categories" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
+              {t('cta.catalog')}
+            </Link>
+          </>
         ) : (
           <>
             <Link href="/sign-up" className={buttonVariants({ size: 'lg' })}>
@@ -49,6 +54,9 @@ export default async function HomePage({ params, searchParams }: PageProps) {
             </Link>
             <Link href="/sign-in" className={buttonVariants({ variant: 'outline', size: 'lg' })}>
               {t('cta.signIn')}
+            </Link>
+            <Link href="/categories" className={buttonVariants({ variant: 'ghost', size: 'lg' })}>
+              {t('cta.catalog')}
             </Link>
           </>
         )}

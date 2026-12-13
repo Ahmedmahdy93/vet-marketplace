@@ -1,4 +1,4 @@
-import { Building2, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import { Building2, LayoutGrid, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
@@ -12,9 +12,19 @@ export async function SiteHeader() {
   return (
     <header className="sticky top-0 z-(--z-sticky) border-b bg-background/90 backdrop-blur">
       <div className="mx-auto flex h-14 w-full max-w-7xl items-center justify-between gap-4 px-4 md:px-6">
-        <Link href="/" className="shrink-0 text-title whitespace-nowrap text-primary">
-          {t('app.name')}
-        </Link>
+        <div className="flex min-w-0 items-center gap-1">
+          <Link href="/" className="shrink-0 text-title whitespace-nowrap text-primary">
+            {t('app.name')}
+          </Link>
+          <Link
+            href="/categories"
+            aria-label={t('nav.catalog')}
+            className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+          >
+            <LayoutGrid aria-hidden="true" />
+            <span className="hidden sm:inline">{t('nav.catalog')}</span>
+          </Link>
+        </div>
         <nav aria-label={t('nav.account')} className="flex items-center gap-1">
           {claims !== undefined ? (
             <>

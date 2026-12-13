@@ -6,9 +6,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { storageConfig } from './config.js';
 import { S3ObjectStorage, UnavailableObjectStorage } from './s3-object-storage.js';
 
-/** Enough of S3 for HEAD and DELETE on `/bucket/key`; every request is logged. */
+/** Enough of S3 for HEAD, GET and DELETE on `/bucket/key`; every request is logged. */
 function fakeS3(
-  objects: Map<string, { contentType: string; size: number }>,
+  objects: Map<string, { contentType: string; size: number; body?: string }>,
   requests: string[],
   state: { failing: boolean },
 ): Server {
@@ -32,6 +32,19 @@ function fakeS3(
       res.end();
       return;
     }
+    if (req.method === 'GET') {
+      if (object === undefined) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      const body = Buffer.from(object.body ?? '', 'utf8');
+      res.setHeader('Content-Type', object.contentType);
+      res.setHeader('Content-Length', String(body.length));
+      res.statusCode = 200;
+      res.end(body);
+      return;
+    }
     if (req.method === 'DELETE') {
       objects.delete(key);
       res.statusCode = 204;
@@ -44,7 +57,7 @@ function fakeS3(
 }
 
 describe('S3 object storage', () => {
-  const objects = new Map<string, { contentType: string; size: number }>();
+  const objects = new Map<string, { contentType: string; size: number; body?: string }>();
   const requests: string[] = [];
   const state = { failing: false };
   let server: Server;
@@ -130,6 +143,20 @@ describe('S3 object storage', () => {
     objects.set(key, { contentType: 'application/pdf', size: 1234 });
     expect(await storage.head(key)).toEqual({ contentType: 'application/pdf', sizeBytes: 1234 });
     expect(requests.filter((line) => line === `HEAD ${key}`)).toHaveLength(2);
+  });
+
+  it("reads an object's bytes, refuses one over the cap, and answers undefined for none", async () => {
+    const csvKey = 'catalog-imports/2026/12/01939d6e-2f6a-7b1c-8d2e-3f4a5b6c7d8f.csv';
+    expect(await storage.read(csvKey, 1024)).toBeUndefined();
+    objects.set(csvKey, { contentType: 'text/csv', size: 12, body: 'id,name\n1,ع' });
+    expect(Buffer.from((await storage.read(csvKey, 1024)) ?? []).toString('utf8')).toBe(
+      'id,name\n1,ع',
+    );
+    await expect(storage.read(csvKey, 10)).rejects.toMatchObject({
+      code: 'uploads.too_large',
+      params: { maxBytes: 10 },
+    });
+    expect(requests.filter((line) => line === `GET ${csvKey}`)).toHaveLength(1);
   });
 
   it('signs a short-lived download link and deletes objects', async () => {

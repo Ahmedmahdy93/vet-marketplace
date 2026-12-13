@@ -429,6 +429,45 @@ describe('catalog: terms', () => {
     });
   });
 
+  it('serves one category by its address, old addresses included, with its alternates', async () => {
+    const current = await request(server()).get(
+      '/v1/catalog/categories/supplements-and-vitamins?lang=en',
+    );
+    expect(current.status).toBe(200);
+    expect(current.body).toMatchObject({
+      id: supplements.id,
+      name: 'Supplements and vitamins',
+      language: 'en',
+      slug: 'supplements-and-vitamins',
+      slugs: { ar: 'المكملات-الغذائية-والفيتامينات', en: 'supplements-and-vitamins' },
+      parent: null,
+      children: [{ id: vitamins.id, name: 'Vitamins', slug: 'vitamins' }],
+    });
+
+    const old = await request(server()).get('/v1/catalog/categories/supplements-vitamins?lang=en');
+    expect(old.status).toBe(200);
+    expect(old.body).toMatchObject({ id: supplements.id, slug: 'supplements-and-vitamins' });
+
+    const child = await request(server()).get(
+      `/v1/catalog/categories/${encodeURIComponent('فيتامينات')}`,
+    );
+    expect(child.status).toBe(200);
+    expect(child.body).toMatchObject({
+      id: vitamins.id,
+      language: 'ar',
+      parent: { id: supplements.id, slug: 'المكملات-الغذائية-والفيتامينات' },
+      children: [],
+    });
+
+    // An address belongs to one language: the English one is unknown in Arabic.
+    expect(
+      (await request(server()).get('/v1/catalog/categories/supplements-and-vitamins')).status,
+    ).toBe(404);
+    expect((await request(server()).get('/v1/catalog/categories/no-such-category')).status).toBe(
+      404,
+    );
+  });
+
   it('marks categories deleted but keeps them, and removes species outright', async () => {
     const parentInUse = await remove(admin, 'categories', supplements.id);
     expect(parentInUse.status).toBe(409);
@@ -458,6 +497,10 @@ describe('catalog: terms', () => {
       deleted: true,
       termId: vitamins.id,
     });
+    expect(
+      (await request(server()).get(`/v1/catalog/categories/${encodeURIComponent('فيتامينات')}`))
+        .status,
+    ).toBe(404);
 
     const dogs = (await list(ops, 'species')).body as { terms: TermBody[] };
     const dog = dogs.terms[0];

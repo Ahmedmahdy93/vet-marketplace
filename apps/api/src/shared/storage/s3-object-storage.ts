@@ -11,6 +11,7 @@ import { Logger } from '@nestjs/common';
 import { DomainError } from '@vet/contracts';
 import type { ConfiguredStorage } from './config.js';
 import type { ObjectStorage, SignedUrl, StoredObject, UploadPolicy } from './object-storage.js';
+import { MEBIBYTE } from './upload-kinds.js';
 
 const RETRY_AFTER_SECONDS = 30;
 
@@ -77,6 +78,24 @@ export class S3ObjectStorage implements ObjectStorage {
     }
   }
 
+  async read(key: string, maxBytes: number): Promise<Uint8Array | undefined> {
+    const stored = await this.head(key);
+    if (stored === undefined) return undefined;
+    if (stored.sizeBytes > maxBytes) {
+      throw new DomainError('uploads.too_large', { maxBytes, maxMegabytes: maxBytes / MEBIBYTE });
+    }
+    try {
+      const output = await this.client.send(
+        new GetObjectCommand({ Bucket: this.config.bucket, Key: key }),
+      );
+      if (output.Body === undefined) return new Uint8Array();
+      return await output.Body.transformToByteArray();
+    } catch (error) {
+      if (isNotFound(error)) return undefined;
+      this.fail('object not read', error);
+    }
+  }
+
   async delete(key: string): Promise<void> {
     try {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }));
@@ -120,6 +139,10 @@ export class UnavailableObjectStorage implements ObjectStorage {
   }
 
   head(): Promise<StoredObject | undefined> {
+    return this.refuse();
+  }
+
+  read(): Promise<Uint8Array | undefined> {
     return this.refuse();
   }
 

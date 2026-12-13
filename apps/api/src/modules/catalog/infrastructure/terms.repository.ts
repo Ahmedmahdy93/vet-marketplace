@@ -2,6 +2,7 @@ import { type RawBuilder, sql } from 'kysely';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
 import type {
   NewTermRecord,
+  ProductsRepository,
   TermListFilter,
   TermRecordChanges,
   TermsRepository,
@@ -110,7 +111,10 @@ function toRecord(kind: TermKind, row: EntityRow): TermRecord {
  * columns exist, so the queries are composed with `sql` and the kind's table names.
  */
 export class KyselyTermsRepository implements TermsRepository {
-  constructor(private readonly db: ModuleDatabase<DB>) {}
+  constructor(
+    private readonly db: ModuleDatabase<DB>,
+    private readonly products: ProductsRepository,
+  ) {}
 
   private table(name: string): RawBuilder<unknown> {
     return sql.table(`${this.db.schema}.${name}`);
@@ -185,6 +189,26 @@ export class KyselyTermsRepository implements TermsRepository {
       await this.entities(kind, sql`code = ${code}`),
     );
     return term;
+  }
+
+  async findBySlug(
+    kind: TermKind,
+    languageCode: string,
+    slug: string,
+  ): Promise<{ readonly term: Term; readonly current: boolean } | undefined> {
+    const tables = TABLES[kind];
+    if (tables.slugs === null) return undefined;
+    const owner = await sql<{
+      termKey: string;
+    }>`select ${sql.ref(tables.key)} as term_key from ${this.table(tables.slugs)} where language_code = ${languageCode} and slug = ${slug}`.execute(
+      this.db.query,
+    );
+    const key = owner.rows[0]?.termKey;
+    if (key === undefined) return undefined;
+    const [term] = await this.withTranslations(kind, await this.entities(kind, sql`id = ${key}`));
+    if (term === undefined) return undefined;
+    const translation = term.translations.find((row) => row.languageCode === languageCode);
+    return { term, current: translation?.slug === slug };
   }
 
   async list(kind: TermKind, filter: TermListFilter): Promise<readonly Term[]> {
@@ -346,8 +370,9 @@ export class KyselyTermsRepository implements TermsRepository {
     return result.rows.length > 0;
   }
 
-  /** Sub-categories point at a category; products, which point at every kind, arrive with the next changeset. */
+  /** Live products point at every kind; sub-categories at a category. */
   async isInUse(term: TermRecord): Promise<boolean> {
-    return TERM_RULES[term.kind].hasParent ? this.hasActiveChildren(term.id) : false;
+    if (TERM_RULES[term.kind].hasParent && (await this.hasActiveChildren(term.id))) return true;
+    return (await this.products.countByTerm(term)) > 0;
   }
 }

@@ -6,9 +6,12 @@ export interface UnitOfWorkOptions {
   /**
    * `required` (the default) joins the transaction already open for this request or job, or opens
    * one. `requires_new` always opens its own: for a failure that must stay recorded when the outer
-   * work rolls back, such as a failed sign-in or OTP attempt.
+   * work rolls back, such as a failed sign-in or OTP attempt. `nested` runs inside the open
+   * transaction as a savepoint: when the work throws, only its own changes are undone and the
+   * outer work goes on, which is how a bulk import reports every bad row instead of the first;
+   * without an open transaction it is the same as `required`.
    */
-  readonly propagation?: 'required' | 'requires_new';
+  readonly propagation?: 'required' | 'requires_new' | 'nested';
   /** For a transaction this call opens. PostgreSQL's default is `read committed`. */
   readonly isolation?: TransactionIsolation;
 }
