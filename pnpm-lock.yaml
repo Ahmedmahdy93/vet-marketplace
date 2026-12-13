@@ -266,6 +266,9 @@ importers:
       '@vet/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@vet/csv':
+        specifier: workspace:*
+        version: link:../../packages/csv
       '@vet/i18n':
         specifier: workspace:*
         version: link:../../packages/i18n
@@ -428,6 +431,8 @@ importers:
       zod:
         specifier: ^4.6.7
         version: 4.6.7
+
+  packages/csv: {}
 
   packages/design-tokens:
     devDependencies:

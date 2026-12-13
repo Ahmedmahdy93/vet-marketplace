@@ -20,6 +20,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/exports/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export products as a CSV file
+         * @description Every live product the filters match, in the columns the import takes, with a UTF-8 byte order mark so Excel reads Arabic. References are written as a person would type them: a slug or name in the response language, a code for species and pack units. Filter by missingLanguage for the file a translator fills in; template gives the header line alone.
+         */
+        get: operations["adminCsv.exportProducts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/exports/terms/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the terms of a kind as a CSV file
+         * @description Every live term of the kind, in the columns the import takes, with a UTF-8 byte order mark. A category names its parent by slug in the response language.
+         */
+        get: operations["adminCsv.exportTerms"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/imports/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import products from a CSV file
+         * @description The file is a CSV the browser uploaded with POST /v1/uploads (kind catalog_import): UTF-8, a header line, one row per entry, the columns an export writes. A row matches an entry by id, else by barcode or code, else by a slug or an exact name it gives, and is created when nothing matches; a cell left empty keeps what the entry has. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 catalog.import_invalid lists each error in errors, with a pointer such as /rows/7/name_en (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes. A products file names its category, brand, manufacturer and ingredients by id, slug or exact name, species and pack units by code or name; lists separate items with a semicolon, ingredients as "name: strength". A status column of published publishes the row once it is complete, draft takes it off the storefront.
+         */
+        post: operations["adminCsv.importProducts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/imports/terms/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import terms of a kind from a CSV file
+         * @description The file is a CSV the browser uploaded with POST /v1/uploads (kind catalog_import): UTF-8, a header line, one row per entry, the columns an export writes. A row matches an entry by id, else by barcode or code, else by a slug or an exact name it gives, and is created when nothing matches; a cell left empty keeps what the entry has. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 catalog.import_invalid lists each error in errors, with a pointer such as /rows/7/name_en (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes. A terms file has id, then code for species and pack units, parent (a category by id, slug or name) and position for categories, then name_<lang>, description_<lang> (categories) and slug_<lang> (categories and brands).
+         */
+        post: operations["adminCsv.importTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/catalog/launch-terms": {
         parameters: {
             query?: never;
@@ -1250,6 +1330,19 @@ export interface components {
             name: string;
             slug: string;
         };
+        /** @description What the import did, or with mode validate, what it would do. */
+        CatalogImportResult: {
+            created: number;
+            /** @enum {string} */
+            mode: "apply" | "validate";
+            published: number;
+            /** @description Rows in the file, blank ones left out. */
+            rows: number;
+            /** @description Rows that matched an entry and changed nothing. */
+            unchanged: number;
+            unpublished: number;
+            updated: number;
+        };
         CatalogProduct: {
             barcode: string | null;
             brandId: string | null;
@@ -1834,6 +1927,250 @@ export interface operations {
                         /** @description Send as `before` for older entries; null on the last page. */
                         nextCursor: string | null;
                     };
+                };
+            };
+        };
+    };
+    "adminCsv.exportProducts": {
+        parameters: {
+            query?: {
+                brandId?: string;
+                categoryId?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description The languages to write columns for, comma separated, such as ar,en; every active language when left out. */
+                languages?: string;
+                manufacturerId?: string;
+                /** @description Only products with no text in this language: the file for a translator. */
+                missingLanguage?: string;
+                q?: string;
+                speciesCode?: string;
+                status?: "draft" | "published";
+                /** @description The header line only: an empty file to fill in. */
+                template?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    "adminCsv.exportTerms": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description The languages to write columns for, comma separated, such as ar,en; every active language when left out. */
+                languages?: string;
+                /** @description The header line only: an empty file to fill in. */
+                template?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code. */
+                kind: "categories" | "brands" | "manufacturers" | "species" | "active-ingredients" | "pack-units";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    "adminCsv.importProducts": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description validate runs every row and changes nothing; apply writes them all, or nothing when any row fails.
+                     * @default apply
+                     * @enum {string}
+                     */
+                    mode?: "apply" | "validate";
+                    /** @description The key POST /v1/uploads gave for a catalog_import, once the file is uploaded. */
+                    uploadKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description What the import did, or would do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogImportResult"];
+                };
+            };
+        };
+    };
+    "adminCsv.importTerms": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                /** @description The kind of term. Categories have a parent, a position, a description and a slug per language; brands a slug; species and pack units a code. */
+                kind: "categories" | "brands" | "manufacturers" | "species" | "active-ingredients" | "pack-units";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description validate runs every row and changes nothing; apply writes them all, or nothing when any row fails.
+                     * @default apply
+                     * @enum {string}
+                     */
+                    mode?: "apply" | "validate";
+                    /** @description The key POST /v1/uploads gave for a catalog_import, once the file is uploaded. */
+                    uploadKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description What the import did, or would do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CatalogImportResult"];
                 };
             };
         };
@@ -6046,10 +6383,10 @@ export interface operations {
                     /** @description The MIME type, such as image/jpeg. */
                     contentType: string;
                     /**
-                     * @description What the file is for. Documents (verification_document, payment_proof) take PDF, JPEG, PNG and WebP up to 10 MB; claim_photo takes images up to 10 MB; product_image images up to 5 MB.
+                     * @description What the file is for. Documents (verification_document, payment_proof) take PDF, JPEG, PNG and WebP up to 10 MB; claim_photo takes images up to 10 MB; product_image images up to 5 MB; catalog_import a CSV file (text/csv, application/vnd.ms-excel or text/plain) up to 20 MB.
                      * @enum {string}
                      */
-                    kind: "verification_document" | "payment_proof" | "claim_photo" | "product_image";
+                    kind: "verification_document" | "payment_proof" | "claim_photo" | "product_image" | "catalog_import";
                     /** @description The file size. */
                     sizeBytes: number;
                 };

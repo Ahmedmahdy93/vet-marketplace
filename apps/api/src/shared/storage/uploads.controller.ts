@@ -8,7 +8,7 @@ import { Uploads } from './uploads.js';
 export const UploadRequest = z.strictObject({
   kind: z.enum(UPLOAD_KIND_NAMES).meta({
     description:
-      'What the file is for. Documents (verification_document, payment_proof) take PDF, JPEG, PNG and WebP up to 10 MB; claim_photo takes images up to 10 MB; product_image images up to 5 MB.',
+      'What the file is for. Documents (verification_document, payment_proof) take PDF, JPEG, PNG and WebP up to 10 MB; claim_photo takes images up to 10 MB; product_image images up to 5 MB; catalog_import a CSV file (text/csv, application/vnd.ms-excel or text/plain) up to 20 MB.',
   }),
   contentType: z
     .string()

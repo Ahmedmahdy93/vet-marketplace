@@ -10,6 +10,7 @@ import {
   PRODUCT_STATUSES,
   STORAGE_CLASSES,
 } from '../domain/product.js';
+import { IMPORT_MODES } from '../application/import.js';
 import { MAX_SLUG_LENGTH, SLUG_PATTERN } from '../domain/slug.js';
 import { TERM_CODE_PATTERN, TERM_PATHS } from '../domain/term.js';
 
@@ -427,4 +428,64 @@ export const ProductListQuery = z.strictObject({
   speciesCode: TermCode.optional(),
   cursor: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(24),
+});
+
+// CSV import and export
+
+export const CatalogImportRequest = z.strictObject({
+  uploadKey: z.string().regex(uploadKeyPattern('catalog_import')).meta({
+    description: 'The key POST /v1/uploads gave for a catalog_import, once the file is uploaded.',
+  }),
+  mode: z.enum(IMPORT_MODES).default('apply').meta({
+    description:
+      'validate runs every row and changes nothing; apply writes them all, or nothing when any row fails.',
+  }),
+});
+
+export const CatalogImportResultResponse = z
+  .object({
+    mode: z.enum(IMPORT_MODES),
+    rows: z.int().meta({ description: 'Rows in the file, blank ones left out.' }),
+    created: z.int(),
+    updated: z.int(),
+    unchanged: z.int().meta({ description: 'Rows that matched an entry and changed nothing.' }),
+    published: z.int(),
+    unpublished: z.int(),
+  })
+  .meta({
+    id: 'CatalogImportResult',
+    description: 'What the import did, or with mode validate, what it would do.',
+  });
+
+const ExportLanguages = z
+  .string()
+  .regex(/^[a-z]{2}(,[a-z]{2})*$/)
+  .optional()
+  .meta({
+    description:
+      'The languages to write columns for, comma separated, such as ar,en; every active language when left out.',
+  });
+
+const ExportTemplate = z
+  .stringbool()
+  .optional()
+  .meta({ description: 'The header line only: an empty file to fill in.' });
+
+export const ProductExportQuery = z.strictObject({
+  status: z.enum(PRODUCT_STATUSES).optional(),
+  categoryId: z.uuid().optional(),
+  brandId: z.uuid().optional(),
+  manufacturerId: z.uuid().optional(),
+  speciesCode: TermCode.optional(),
+  missingLanguage: LanguageCode.optional().meta({
+    description: 'Only products with no text in this language: the file for a translator.',
+  }),
+  q: z.string().trim().min(1).max(80).optional(),
+  languages: ExportLanguages,
+  template: ExportTemplate,
+});
+
+export const TermExportQuery = z.strictObject({
+  languages: ExportLanguages,
+  template: ExportTemplate,
 });

@@ -1,0 +1,19 @@
+{
+  "name": "@vet/csv",
+  "version": "0.0.0",
+  "private": true,
+  "description": "CSV as spreadsheets write and read it: RFC 4180 parsing and formatting, a UTF-8 byte order mark, delimiter detection, and protection against cells that a spreadsheet would run as a formula.",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  }
+}
