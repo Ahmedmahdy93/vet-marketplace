@@ -331,7 +331,7 @@ const isDispensingClass = (value: string): value is DispensingClass =>
   (DISPENSING_CLASSES as readonly string[]).includes(value);
 const isStorageClass = (value: string): value is StorageClass =>
   (STORAGE_CLASSES as readonly string[]).includes(value);
-const isProductStatus = (value: string): value is ProductStatus =>
+export const isProductStatus = (value: string): value is ProductStatus =>
   (PRODUCT_STATUSES as readonly string[]).includes(value);
 
 export interface IngredientValues {

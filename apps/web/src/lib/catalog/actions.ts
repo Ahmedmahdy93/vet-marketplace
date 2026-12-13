@@ -5,10 +5,17 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from '@/i18n/navigation';
 import { type Locale, routing } from '@/i18n/routing';
 import { ApiError, type Problem, unwrap } from '@/lib/api/problem';
-import type { components } from '@/lib/api/schema';
+import type { components, operations } from '@/lib/api/schema';
 import { serverApi } from '@/lib/api/server';
 import { failed, type FormStatus, text } from '@/lib/forms';
 import { versionFrom } from '@/lib/organizations/forms';
+import {
+  CSV_TYPES,
+  type ImportResult,
+  isImportMode,
+  isImportTarget,
+  MAX_IMPORT_BYTES,
+} from './csv';
 import {
   catalogPath,
   createTermBody,
@@ -263,31 +270,107 @@ export type UploadRequest =
   | { readonly ok: true; readonly policy: UploadPolicy }
   | { readonly ok: false; readonly problem: Problem };
 
+type UploadKind = NonNullable<
+  operations['uploads.start']['requestBody']
+>['content']['application/json']['kind'];
+
 /**
- * A signed policy for one product image, for the browser to POST the file straight to the
- * bucket: the file never passes through the web server or the API. Called from the uploader,
- * not from a form, so it answers a plain result instead of a FormStatus.
+ * A signed policy for one file, for the browser to POST it straight to the bucket: the file never
+ * passes through the web server or the API. Called from an uploader, not from a form, so it
+ * answers a plain result instead of a FormStatus.
  */
-export async function requestImageUpload(
-  locale: string,
+async function requestUpload(
+  lang: Locale,
+  kind: UploadKind,
+  accepted: readonly string[],
+  maxBytes: number,
   contentType: string,
   sizeBytes: number,
 ): Promise<UploadRequest> {
-  const lang = asLocale(locale);
   if (
-    !(IMAGE_TYPES as readonly string[]).includes(contentType) ||
+    !accepted.includes(contentType) ||
     !Number.isInteger(sizeBytes) ||
     sizeBytes <= 0 ||
-    sizeBytes > MAX_IMAGE_BYTES
+    sizeBytes > maxBytes
   ) {
     return { ok: false, problem: { status: 422, code: 'uploads.unsupported_content_type' } };
   }
   try {
     const api = await serverApi({ lang });
     const policy = await unwrap(
-      api.POST('/v1/uploads', { body: { kind: 'product_image', contentType, sizeBytes } }),
+      api.POST('/v1/uploads', { body: { kind, contentType, sizeBytes } }),
     );
     return { ok: true, policy };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return { ok: false, problem: error.problem };
+  }
+}
+
+/** The policy for one product image. */
+export async function requestImageUpload(
+  locale: string,
+  contentType: string,
+  sizeBytes: number,
+): Promise<UploadRequest> {
+  return requestUpload(
+    asLocale(locale),
+    'product_image',
+    IMAGE_TYPES,
+    MAX_IMAGE_BYTES,
+    contentType,
+    sizeBytes,
+  );
+}
+
+/** The policy for one CSV file the catalog import reads back from the bucket. */
+export async function requestImportUpload(
+  locale: string,
+  contentType: string,
+  sizeBytes: number,
+): Promise<UploadRequest> {
+  return requestUpload(
+    asLocale(locale),
+    'catalog_import',
+    CSV_TYPES,
+    MAX_IMPORT_BYTES,
+    contentType,
+    sizeBytes,
+  );
+}
+
+export type ImportOutcome =
+  | { readonly ok: true; readonly result: ImportResult }
+  | { readonly ok: false; readonly problem: Problem };
+
+/**
+ * Runs the import of an uploaded file: products or one kind of term, checked only (`validate`) or
+ * saved (`apply`). The API's row-and-column errors come back in the problem for the screen's table.
+ */
+export async function runImport(
+  locale: string,
+  target: string,
+  uploadKey: string,
+  mode: string,
+): Promise<ImportOutcome> {
+  const lang = asLocale(locale);
+  if (!isImportTarget(target) || !isImportMode(mode)) {
+    return { ok: false, problem: { status: 422, code: 'common.validation_failed' } };
+  }
+  try {
+    const api = await serverApi({ lang });
+    const body = { uploadKey, mode };
+    const result =
+      target === 'products'
+        ? await unwrap(api.POST('/v1/admin/catalog/imports/products', { body }))
+        : await unwrap(
+            api.POST('/v1/admin/catalog/imports/terms/{kind}', {
+              params: { path: { kind: target } },
+              body,
+            }),
+          );
+    if (mode === 'apply') refresh(lang);
+    return { ok: true, result };
   } catch (error) {
     if (!(error instanceof ApiError)) throw error;
     return { ok: false, problem: error.problem };

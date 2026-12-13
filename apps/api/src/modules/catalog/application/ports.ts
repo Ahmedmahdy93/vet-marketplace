@@ -55,6 +55,12 @@ export interface TermsRepository {
   /** Deleted terms too: admin screens show them. */
   find(kind: TermKind, id: string): Promise<Term | undefined>;
   findByCode(kind: TermKind, code: string): Promise<Term | undefined>;
+  /** A category or brand that has, or once had, `slug` in `languageCode`, and whether that is still its address. */
+  findBySlug(
+    kind: TermKind,
+    languageCode: string,
+    slug: string,
+  ): Promise<{ readonly term: Term; readonly current: boolean } | undefined>;
   /** Ordered by position, then creation, with every translation. */
   list(kind: TermKind, filter: TermListFilter): Promise<readonly Term[]>;
   /** Undefined when the kind's code is already taken. */

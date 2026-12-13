@@ -163,6 +163,22 @@ export const CategoryTreeResponse = z.object({
   categories: z.array(CategoryResponse).meta({ description: 'Top-level categories by position.' }),
 });
 
+export const CategorySlugParam = z.string().min(1).max(MAX_SLUG_LENGTH);
+
+/** A term another entity points at: enough for a link. */
+const TermLink = z.object({ id: z.uuid(), name: z.string(), slug: z.string() });
+
+export const CategoryDetailsResponse = CategoryChildResponse.extend({
+  slugs: z.record(LanguageCode, z.string()).meta({
+    description:
+      'The current address in every language the category has text in, for hreflang alternates.',
+  }),
+  parent: TermLink.nullable().meta({ description: 'The top-level category of a sub-category.' }),
+  children: z
+    .array(CategoryChildResponse)
+    .meta({ description: 'By position; none for a sub-category.' }),
+}).meta({ id: 'CategoryDetails' });
+
 export const BrandResponse = z
   .object({ ...resolvedFields, slug: z.string() })
   .meta({ id: 'Brand' });
@@ -378,8 +394,6 @@ export const AdminProductListQuery = z.strictObject({
   cursor: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });
-
-const TermLink = z.object({ id: z.uuid(), name: z.string(), slug: z.string() });
 
 export const ProductSummaryResponse = z
   .object({

@@ -62,6 +62,25 @@ export interface ResolvedTerm {
   readonly language: string;
 }
 
+/** A term read for one language, with the current address in every language it has text in. */
+export interface ResolvedTermDetails extends ResolvedTerm {
+  readonly slugs: Readonly<Record<string, string>>;
+}
+
+function resolvedTerm(term: Term, translation: TermTranslation): ResolvedTerm {
+  return {
+    id: term.id,
+    code: term.code,
+    parentId: term.parentId,
+    level: term.level,
+    position: term.position,
+    name: translation.name,
+    description: translation.description,
+    slug: translation.slug,
+    language: translation.languageCode,
+  };
+}
+
 /**
  * The catalog's terms (see "Multilingual data" and "Admin editing" in the architecture doc).
  * Staff create and edit them with all languages at once; a save writes the term, its
@@ -116,19 +135,30 @@ export class CatalogTerms {
     for (const term of terms) {
       const translation = pickTranslation(term.translations, order);
       if (translation === undefined) continue;
-      resolved.push({
-        id: term.id,
-        code: term.code,
-        parentId: term.parentId,
-        level: term.level,
-        position: term.position,
-        name: translation.name,
-        description: translation.description,
-        slug: translation.slug,
-        language: translation.languageCode,
-      });
+      resolved.push(resolvedTerm(term, translation));
     }
     return resolved;
+  }
+
+  /**
+   * The live category or brand that has, or once had, `slug` in `language`, and whether that is
+   * still its address: the public page redirects to the current one when it is not.
+   */
+  async findBySlug(
+    kind: TermKind,
+    language: string,
+    slug: string,
+  ): Promise<{ readonly term: ResolvedTermDetails; readonly current: boolean } | undefined> {
+    const found = await this.terms.findBySlug(kind, language, slug);
+    if (found?.term.deletedAt !== null) return undefined;
+    const order = await this.languages.order(language);
+    const translation = pickTranslation(found.term.translations, order);
+    if (translation === undefined) return undefined;
+    const slugs: Record<string, string> = {};
+    for (const row of found.term.translations) {
+      if (row.slug !== null) slugs[row.languageCode] = row.slug;
+    }
+    return { term: { ...resolvedTerm(found.term, translation), slugs }, current: found.current };
   }
 
   async create(

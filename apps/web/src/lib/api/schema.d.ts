@@ -741,6 +741,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalog/categories/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One category by its address
+         * @description The slug in the response language, current or old: `slug` in the answer is the current address, so a page fetched by an old one redirects there. `slugs` lists the current address of every language the category has text in. A top-level category lists its sub-categories; a sub-category names its parent.
+         */
+        get: operations["catalog.category"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalog/products": {
         parameters: {
             query?: never;
@@ -1441,6 +1461,30 @@ export interface components {
             position: number;
             /** @description The address in `language`. */
             slug: string;
+        };
+        CategoryDetails: {
+            /** @description By position; none for a sub-category. */
+            children: components["schemas"]["CategoryChild"][];
+            description: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description The language of the text: the one asked for unless it fell back. */
+            language: string;
+            name: string;
+            /** @description The top-level category of a sub-category. */
+            parent: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+            } | null;
+            position: number;
+            /** @description The address in `language`. */
+            slug: string;
+            /** @description The current address in every language the category has text in, for hreflang alternates. */
+            slugs: {
+                [key: string]: string;
+            };
         };
         Consents: {
             consents: {
@@ -4459,6 +4503,57 @@ export interface operations {
                         /** @description Top-level categories by position. */
                         categories: components["schemas"]["Category"][];
                     };
+                };
+            };
+        };
+    };
+    "catalog.category": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The category. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryDetails"];
                 };
             };
         };

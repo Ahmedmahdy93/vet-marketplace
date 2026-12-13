@@ -11,7 +11,8 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "organizations": "Organizations",
-    "admin": "Admin"
+    "admin": "Admin",
+    "catalog": "Catalog"
   },
   "home": {
     "eyebrow": "For veterinary clinics in Egypt",
@@ -34,7 +35,8 @@
     "cta": {
       "signUp": "Create your clinic's account",
       "signIn": "Sign in",
-      "account": "Go to your account"
+      "account": "Go to your account",
+      "catalog": "Browse the catalog"
     },
     "erased": "Your account has been deleted. We are sorry to see you go."
   },
@@ -452,7 +454,8 @@
       "nav": {
         "label": "Catalog sections",
         "products": "Products",
-        "terms": "Terms"
+        "terms": "Terms",
+        "imports": "Import"
       },
       "languages": {
         "required": "Needed to publish",
@@ -651,6 +654,127 @@
           "button": "Delete",
           "confirm": "Delete \"{name}\"?"
         }
+      },
+      "exports": {
+        "button": "Export CSV",
+        "failed": "The file could not be made."
+      },
+      "imports": {
+        "title": "CSV import",
+        "intro": "Load or update the catalog from spreadsheets: terms first, then products. A file is checked as a whole; one wrong cell and nothing is saved.",
+        "how": {
+          "title": "How it works",
+          "terms": "Import terms first (categories, brands, manufacturers, species, active ingredients, pack units): a products file can only point at terms that exist.",
+          "template": "Download the template of what you want to load, or export the current data to edit it. Each language has its own name, description and slug columns; an empty cell leaves what is there unchanged.",
+          "validate": "Run the file as a check first: it reports every problem by row and column and saves nothing.",
+          "apply": "Then apply it. Up to {max} rows per file; rows match by id, barcode, code, slug or exact name, and new rows are created."
+        },
+        "templates": {
+          "title": "Templates",
+          "intro": "The header row of each file, with a column per active language."
+        },
+        "targets": {
+          "products": "Products",
+          "categories": "Categories",
+          "brands": "Brands",
+          "manufacturers": "Manufacturers",
+          "species": "Species",
+          "activeIngredients": "Active ingredients",
+          "packUnits": "Pack units"
+        },
+        "form": {
+          "title": "Import a file",
+          "intro": "The file goes straight to storage; the import reads it from there.",
+          "target": "What the file holds",
+          "file": "CSV file",
+          "fileHint": "UTF-8 CSV, up to {size} MB.",
+          "noFile": "Choose a file first.",
+          "tooLarge": "The file is larger than {size} MB.",
+          "uploadFailed": "The upload did not finish. Check the connection and try again.",
+          "mode": "What to do",
+          "modes": {
+            "validate": "Check only",
+            "validateHint": "Reports every problem; saves nothing.",
+            "apply": "Apply",
+            "applyHint": "Saves the file when it has no problems; otherwise nothing changes."
+          },
+          "submit": {
+            "validate": "Check the file",
+            "apply": "Import the file"
+          },
+          "uploading": "Uploading…",
+          "importing": "Importing…"
+        },
+        "result": {
+          "validate": "The file is valid. Nothing was saved; run it again with Apply to import it.",
+          "apply": "The file was imported.",
+          "rows": "Rows",
+          "created": "Created",
+          "updated": "Updated",
+          "unchanged": "Unchanged",
+          "published": "Published",
+          "unpublished": "Unpublished"
+        },
+        "errors": {
+          "title": "The file was not imported",
+          "intro": "{count, plural, one {{n} problem; nothing was saved.} other {{n} problems; nothing was saved.}}",
+          "row": "Row",
+          "column": "Column",
+          "message": "Problem",
+          "wholeFile": "File"
+        }
+      }
+    }
+  },
+  "catalog": {
+    "breadcrumbs": {
+      "label": "You are here",
+      "home": "Home"
+    },
+    "categories": {
+      "title": "Categories",
+      "intro": "Veterinary medicines, supplies and equipment, arranged the way a clinic looks for them.",
+      "empty": "The catalog is being prepared.",
+      "subcategories": "Sub-categories"
+    },
+    "products": {
+      "title": "Products",
+      "intro": "Every product in the catalog, newest first. Prices and suppliers appear once the store opens.",
+      "empty": "No products here yet.",
+      "more": "Show more"
+    },
+    "product": {
+      "pack": "Pack: {quantity} × {unit}",
+      "species": "For",
+      "offersSoon": "Prices and suppliers appear here once the store opens.",
+      "details": "Details",
+      "category": "Category",
+      "brand": "Brand",
+      "manufacturer": "Manufacturer",
+      "barcode": "Barcode",
+      "ingredients": "Active ingredients",
+      "ingredientStrength": "{name}, <bdi>{strength}</bdi>",
+      "dispensing": {
+        "label": "Dispensing",
+        "otc": "Over the counter",
+        "prescription": "Prescription only",
+        "controlled": "Controlled"
+      },
+      "storage": {
+        "label": "Storage",
+        "ambient": "Room temperature",
+        "chilled": "Chilled (2–8 °C)",
+        "frozen": "Frozen"
+      },
+      "noImage": "No image yet",
+      "images": "Product images",
+      "imageAlt": "{name}, image {n}",
+      "showImage": "Show image {n}",
+      "clinics": {
+        "title": "For veterinary clinics",
+        "text": "Create your clinic's account to order from approved suppliers when the store opens.",
+        "signUp": "Create an account",
+        "signIn": "Sign in"
       }
     }
   }

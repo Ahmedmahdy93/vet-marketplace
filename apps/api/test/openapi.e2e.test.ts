@@ -161,6 +161,7 @@ describe('OpenAPI from the route schemas', () => {
       'CatalogTermTranslationInput',
       'Category',
       'CategoryChild',
+      'CategoryDetails',
       'Consents',
       'DownloadUrl',
       'Features',

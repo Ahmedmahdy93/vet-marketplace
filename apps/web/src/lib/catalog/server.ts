@@ -24,7 +24,7 @@ async function staffApi(locale: Locale, path: string): Promise<ApiClient> {
 }
 
 /** The API's 404 becomes the not-found page: a wrong or old id is a dead link, not a failure. */
-async function orNotFound<T>(call: Promise<T>): Promise<T> {
+export async function orNotFound<T>(call: Promise<T>): Promise<T> {
   try {
     return await call;
   } catch (error) {
