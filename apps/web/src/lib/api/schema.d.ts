@@ -1176,6 +1176,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/catalog/brands/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One brand by its address
+         * @description The slug in the response language, current or old: `slug` in the answer is the current address, so a page fetched by an old one redirects there. `slugs` lists the current address of every language the brand has text in.
+         */
+        get: operations["catalog.brand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/catalog/categories": {
         parameters: {
             query?: never;
@@ -2198,6 +2218,19 @@ export interface components {
             language: string;
             name: string;
             slug: string;
+        };
+        BrandDetails: {
+            description: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description The language of the text: the one asked for unless it fell back. */
+            language: string;
+            name: string;
+            slug: string;
+            /** @description The current address in every language the brand has text in, for hreflang alternates. */
+            slugs: {
+                [key: string]: string;
+            };
         };
         /** @description What the import did, or with mode validate, what it would do. */
         CatalogImportResult: {
@@ -7228,6 +7261,57 @@ export interface operations {
                         /** @description Sorted by name in the response language. */
                         brands: components["schemas"]["Brand"][];
                     };
+                };
+            };
+        };
+    };
+    "catalog.brand": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The brand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandDetails"];
                 };
             };
         };

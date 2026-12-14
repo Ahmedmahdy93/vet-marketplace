@@ -3,9 +3,11 @@ import { getTranslations } from 'next-intl/server';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Link } from '@/i18n/navigation';
+import { SearchBox } from '@/components/storefront/search-box';
+import { getPathname, Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { currentClaims } from '@/lib/auth/server';
+import { searchPath } from '@/lib/catalog/public';
 
 const POINTS = [
   { key: 'suppliers', Icon: ShieldCheck },
@@ -19,7 +21,7 @@ interface PageProps {
 }
 
 export default async function HomePage({ params, searchParams }: PageProps) {
-  await resolveLocale(params);
+  const locale = await resolveLocale(params);
   const [t, claims, query] = await Promise.all([
     getTranslations('home'),
     currentClaims(),
@@ -36,6 +38,11 @@ export default async function HomePage({ params, searchParams }: PageProps) {
       <p className="text-label text-primary">{t('eyebrow')}</p>
       <h1 className="mt-3 max-w-2xl text-h1 md:text-display">{t('title')}</h1>
       <p className="mt-4 max-w-2xl text-body-lg text-muted-foreground">{t('intro')}</p>
+      <SearchBox
+        action={getPathname({ href: searchPath(), locale })}
+        size="lg"
+        className="mt-6 max-w-2xl"
+      />
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         {claims !== undefined ? (

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/storefront/breadcrumbs';
+import { OffersSection } from '@/components/storefront/offers-section';
 import { ProductGallery } from '@/components/storefront/product-gallery';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
@@ -21,6 +22,8 @@ import {
   slugParam,
 } from '@/lib/catalog/public';
 import { loadPublicProduct } from '@/lib/catalog/public-server';
+import { loadOffers } from '@/lib/offers/server';
+import { currentRegion } from '@/lib/region/server';
 import { webUrl } from '@/lib/web-url';
 
 interface PageProps {
@@ -56,8 +59,8 @@ function Detail({ label, children }: { label: string; children: React.ReactNode 
 }
 
 /**
- * A published product as buyers and search engines see it. An old address (a renamed slug)
- * redirects for good to the current one. Offers and prices come with the storefront.
+ * A published product as buyers and search engines see it, with the sellers' offers in the
+ * buyer's governorate. An old address (a renamed slug) redirects for good to the current one.
  */
 export default async function ProductPage({ params }: PageProps) {
   const locale = await resolveLocale(params);
@@ -66,10 +69,12 @@ export default async function ProductPage({ params }: PageProps) {
   if (product.slug !== slug) {
     permanentRedirect({ href: publicProductPath(product.slug), locale });
   }
-  const [t, claims, format] = await Promise.all([
+  const region = await currentRegion(locale);
+  const [t, claims, format, offers] = await Promise.all([
     getTranslations('catalog'),
     currentClaims(),
     getFormatter(),
+    loadOffers(locale, product.id, region?.code),
   ]);
   const crumbs: BreadcrumbItem[] = [
     { name: t('breadcrumbs.home'), href: '/' },
@@ -113,9 +118,7 @@ export default async function ProductPage({ params }: PageProps) {
               ))}
             </ul>
           )}
-          <p className="mt-5 rounded-lg border border-dashed px-4 py-3 text-body-sm text-muted-foreground">
-            {t('product.offersSoon')}
-          </p>
+          <OffersSection offers={offers} region={region} locale={locale} />
           {texts.length > 0 && (
             <div className="mt-6 space-y-3 text-body" lang={product.language}>
               {texts.map((text, index) => (

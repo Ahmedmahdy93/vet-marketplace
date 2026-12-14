@@ -11,11 +11,16 @@ export type CategoryChild = components['schemas']['CategoryChild'];
 export type CategoryDetails = components['schemas']['CategoryDetails'];
 export type PublicProduct = components['schemas']['Product'];
 export type ProductSummary = components['schemas']['ProductSummary'];
+export type BrandSummary = components['schemas']['Brand'];
+export type BrandDetails = components['schemas']['BrandDetails'];
 
 export const publicCategoryPath = (slug?: string): string =>
   slug === undefined ? '/categories' : `/categories/${slug}`;
 export const publicProductPath = (slug?: string): string =>
   slug === undefined ? '/products' : `/products/${slug}`;
+export const publicBrandPath = (slug?: string): string =>
+  slug === undefined ? '/brands' : `/brands/${slug}`;
+export const searchPath = (): string => '/search';
 
 /** A `[slug]` segment as the router hands it over: percent-encoded Arabic letters become letters. */
 export function slugParam(raw: string): string {

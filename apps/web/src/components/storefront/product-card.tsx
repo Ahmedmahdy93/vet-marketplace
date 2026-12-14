@@ -1,11 +1,24 @@
 import { ImageOff } from 'lucide-react';
-import { useFormatter, useTranslations } from 'next-intl';
+import { useFormatter, useLocale, useTranslations } from 'next-intl';
+import { Badge } from '@/components/ui/badge';
 import { Link } from '@/i18n/navigation';
 import { type ProductSummary, publicProductPath } from '@/lib/catalog/public';
+import { price } from '@/lib/money';
+import type { OfferSummary } from '@/lib/search/params';
 
-/** One product in a grid: image, brand, name and pack size. Offers and prices come with the storefront. */
-export function ProductCard({ product }: { product: ProductSummary }) {
+interface ProductCardProps {
+  product: ProductSummary;
+  /** From the search API: how many offers pass and the lowest price; absent on lists without offers. */
+  offers?: OfferSummary | undefined;
+  /** The buyer's governorate's name, when chosen, for the "not delivered there" line. */
+  region?: string | undefined;
+}
+
+/** One product in a grid: image, brand, name, pack size and, when known, the best price. */
+export function ProductCard({ product, offers, region }: ProductCardProps) {
   const t = useTranslations('catalog.product');
+  const o = useTranslations('offers');
+  const locale = useLocale();
   const format = useFormatter();
   return (
     <li className="group min-w-0">
@@ -35,6 +48,28 @@ export function ProductCard({ product }: { product: ProductSummary }) {
                 unit: product.pack.unitName,
               })}
             </p>
+          )}
+          {offers !== undefined && (
+            <div className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 pt-2">
+              {offers.count > 0 && offers.fromPrice !== null ? (
+                <>
+                  <p className="text-title text-foreground">
+                    <bdi>{o('from', { price: price(offers.fromPrice, locale) })}</bdi>
+                  </p>
+                  <p className="text-caption text-muted-foreground">
+                    {o('sellers', {
+                      count: offers.count,
+                      n: format.number(offers.count, 'integer'),
+                    })}
+                  </p>
+                  {!offers.inStock && <Badge variant="warning">{o('outOfStock')}</Badge>}
+                </>
+              ) : (
+                <p className="text-body-sm text-muted-foreground">
+                  {region === undefined ? o('noOffers') : o('unavailableIn', { region })}
+                </p>
+              )}
+            </div>
           )}
         </div>
       </Link>

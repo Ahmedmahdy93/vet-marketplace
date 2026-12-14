@@ -468,6 +468,21 @@ describe('catalog: terms', () => {
     );
   });
 
+  it('serves one brand by its address, for the brand pages', async () => {
+    const brand = await request(server()).get(`/v1/catalog/brands/${encodeURIComponent('باير')}`);
+    expect(brand.status).toBe(200);
+    expect(brand.body).toEqual({
+      id: expect.any(String) as string,
+      name: 'باير',
+      language: 'ar',
+      slug: 'باير',
+      description: null,
+      slugs: { ar: 'باير' },
+    });
+    // The brand has no English text, so it has no English address either.
+    expect((await request(server()).get('/v1/catalog/brands/bayer?lang=en')).status).toBe(404);
+  });
+
   it('marks categories deleted but keeps them, and removes species outright', async () => {
     const parentInUse = await remove(admin, 'categories', supplements.id);
     expect(parentInUse.status).toBe(409);

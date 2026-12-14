@@ -12,7 +12,9 @@
     "signOut": "Sign out",
     "organizations": "Organizations",
     "admin": "Admin",
-    "catalog": "Catalog"
+    "catalog": "Catalog",
+    "search": "Search",
+    "brands": "Brands"
   },
   "home": {
     "eyebrow": "For veterinary clinics in Egypt",
@@ -739,14 +741,13 @@
     },
     "products": {
       "title": "Products",
-      "intro": "Every product in the catalog, newest first. Prices and suppliers appear once the store opens.",
+      "intro": "Every product in the catalog, newest first, with the best price in your governorate.",
       "empty": "No products here yet.",
       "more": "Show more"
     },
     "product": {
       "pack": "Pack: {quantity} × {unit}",
       "species": "For",
-      "offersSoon": "Prices and suppliers appear here once the store opens.",
       "details": "Details",
       "category": "Category",
       "brand": "Brand",
@@ -777,5 +778,91 @@
         "signIn": "Sign in"
       }
     }
+  },
+  "region": {
+    "label": "Your governorate",
+    "all": "All of Egypt",
+    "apply": "Apply",
+    "prompt": "Choose your governorate to see the sellers that deliver to you, with their delivery fees."
+  },
+  "search": {
+    "title": "Search",
+    "placeholder": "Search products, brands or active ingredients",
+    "submit": "Search",
+    "resultsFor": "Results for “{q}”",
+    "intro": "Type in Arabic or English, in any spelling. A barcode finds the exact product.",
+    "count": "{count, plural, =0 {No products} one {{n} product} other {{n} products}}",
+    "scope": {
+      "region": "delivered to {region}",
+      "all": "across Egypt; choose your governorate for delivery options"
+    },
+    "empty": "Nothing matches. Try other words, fewer filters or another governorate.",
+    "filters": {
+      "title": "Filters",
+      "show": "Show",
+      "hide": "Hide",
+      "category": "Category",
+      "subcategory": "Sub-category",
+      "brand": "Brand",
+      "species": "Species",
+      "any": "Any",
+      "selected": "Current choice",
+      "option": "{name} ({n})",
+      "available": "Available to order only",
+      "price": "Price (EGP)",
+      "min": "From",
+      "max": "To",
+      "apply": "Apply filters",
+      "clear": "Clear filters"
+    },
+    "sort": {
+      "label": "Sort by",
+      "default": "Default",
+      "relevance": "Best match",
+      "price_asc": "Price: low to high",
+      "price_desc": "Price: high to low",
+      "newest": "Newest"
+    },
+    "pagination": {
+      "label": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {n}",
+      "current": "Page {n} of {count}"
+    }
+  },
+  "offers": {
+    "title": "Offers",
+    "deliveredTo": "Sellers that deliver to {region}",
+    "anywhere": "Every seller's offer; delivery depends on your governorate.",
+    "emptyIn": "No seller delivers this product to {region} yet.",
+    "empty": "No offers on this product yet.",
+    "best": "Best offer",
+    "platform": "Platform store",
+    "inStock": "In stock",
+    "outOfStock": "Out of stock",
+    "perPack": "per pack",
+    "tiers": "Price tiers",
+    "tier": "{count, plural, one {From {n} pack} other {From {n} packs}}: {price}",
+    "minOrderQuantity": "{count, plural, one {Minimum {n} pack} other {Minimum {n} packs}}",
+    "leadTime": "{count, plural, =0 {Ships the same day} one {Ships in {n} day} other {Ships in {n} days}}",
+    "delivery": {
+      "courier": "Courier: {fee}",
+      "self": "The seller delivers: {fee}",
+      "fee": "{fee} fee",
+      "free": "free"
+    },
+    "minOrderValue": "Minimum order {amount}",
+    "expiry": "Expires {date}",
+    "sellers": "{count, plural, one {{n} seller} other {{n} sellers}}",
+    "from": "From {price}",
+    "unavailableIn": "Not delivered to {region}",
+    "noOffers": "No offers yet"
+  },
+  "brands": {
+    "title": "Brands",
+    "intro": "Every brand in the catalog, with its products and offers.",
+    "empty": "No brands yet.",
+    "products": "Products by {brand}"
   }
 }

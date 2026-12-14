@@ -12,6 +12,14 @@ export const formats: Formats = {
   },
   dateTime: {
     short: { day: 'numeric', month: 'short', year: 'numeric', numberingSystem: 'latn' },
+    /** A calendar date from the API (YYYY-MM-DD, no time zone), such as an expiry date. */
+    date: {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      numberingSystem: 'latn',
+      timeZone: 'UTC',
+    },
     long: {
       day: 'numeric',
       month: 'long',

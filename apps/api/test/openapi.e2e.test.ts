@@ -155,6 +155,7 @@ describe('OpenAPI from the route schemas', () => {
       'AuditEntry',
       'BestOffer',
       'Brand',
+      'BrandDetails',
       'CatalogImportResult',
       'CatalogProduct',
       'CatalogTerm',

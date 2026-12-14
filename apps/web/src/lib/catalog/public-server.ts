@@ -3,7 +3,14 @@ import { cache } from 'react';
 import type { Locale } from '@/i18n/routing';
 import { unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
-import type { CategoryDetails, CategoryNode, ProductSummary, PublicProduct } from './public';
+import type {
+  BrandDetails,
+  BrandSummary,
+  CategoryDetails,
+  CategoryNode,
+  ProductSummary,
+  PublicProduct,
+} from './public';
 import { orNotFound } from './server';
 
 /** Top-level categories with their sub-categories, in the page's language. */
@@ -54,3 +61,16 @@ export const loadPublicProduct = cache(
     );
   },
 );
+
+/** Every brand, sorted by name in the page's language. */
+export async function loadBrands(locale: Locale): Promise<BrandSummary[]> {
+  const api = await serverApi({ lang: locale });
+  const { brands } = await unwrap(api.GET('/v1/catalog/brands'));
+  return brands;
+}
+
+/** One brand by its address in the page's language, current or old; cached per request. */
+export const loadBrand = cache(async (locale: Locale, slug: string): Promise<BrandDetails> => {
+  const api = await serverApi({ lang: locale });
+  return orNotFound(unwrap(api.GET('/v1/catalog/brands/{slug}', { params: { path: { slug } } })));
+});
