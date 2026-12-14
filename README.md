@@ -36,7 +36,8 @@ with Docker Desktop and run them inside the Linux shell.
 - **Node.js 26**, the line `.nvmrc` pins: `brew install nvm`, then `nvm install` in this folder
   (or `brew install node@26`).
 - **Docker Desktop** (or OrbStack), started before step 3.
-- **Corepack**, which ships with Node and installs the right pnpm: `corepack enable`.
+- **Corepack**, which installs the pnpm version the repository pins. Node 25 and later no longer
+  ship it, so: `npm install -g corepack && corepack enable`.
 - Nothing else: Liquibase runs in Docker (`DB_RUNNER=docker`), so you need no Java.
 
 ### 2. Get the code and its packages
