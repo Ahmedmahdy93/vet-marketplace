@@ -225,6 +225,7 @@ jobs:
       HOSTED_ZONE_NAME: ${{ vars.HOSTED_ZONE_NAME }}
       API_HOST_NAME: ${{ vars.API_HOST_NAME }}
       WEB_HOST_NAME: ${{ vars.WEB_HOST_NAME }}
+      ORIGIN_HOST_NAME: ${{ vars.ORIGIN_HOST_NAME }}
       WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
       # Public identifiers, not secrets: the web client ids of Google and Apple sign-in.
       GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
@@ -271,6 +272,7 @@ jobs:
       HOSTED_ZONE_NAME: ${{ vars.HOSTED_ZONE_NAME }}
       API_HOST_NAME: ${{ vars.API_HOST_NAME }}
       WEB_HOST_NAME: ${{ vars.WEB_HOST_NAME }}
+      ORIGIN_HOST_NAME: ${{ vars.ORIGIN_HOST_NAME }}
       WEB_ORIGINS: ${{ vars.WEB_ORIGINS }}
       # Public identifiers, not secrets: the web client ids of Google and Apple sign-in.
       GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}

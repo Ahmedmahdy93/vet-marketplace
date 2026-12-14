@@ -6,6 +6,19 @@ export const GITHUB_REPOSITORY = 'Ahmedmahdy93/vet-marketplace';
 export const ENVIRONMENT_NAMES = ['staging', 'production'] as const;
 export type EnvironmentName = (typeof ENVIRONMENT_NAMES)[number];
 
+/** CloudFront keeps its certificates and web ACLs here; the account allows that Region for them. */
+export const EDGE_REGION = 'us-east-1';
+
+/**
+ * The bucket prefix of the files everyone may see (product images, `product_image` in
+ * apps/api/src/shared/storage/upload-kinds.ts). CloudFront serves it; every other prefix stays private.
+ */
+export const PUBLIC_FILES_PREFIX = 'product-images';
+
+/** The uploads bucket's name is fixed, so the edge stack in another Region can name it without a reference. */
+export const uploadsBucketName = (name: EnvironmentName, account: string): string =>
+  `vet-${name}-uploads-${account}`;
+
 export interface DomainConfig {
   readonly hostedZoneId: string;
   readonly hostedZoneName: string;
@@ -13,6 +26,11 @@ export interface DomainConfig {
   readonly apiHostName: string;
   /** The web app's host name inside the zone, such as staging.example.com. */
   readonly webHostName: string;
+  /**
+   * The load balancer's own name inside the zone, where CloudFront and the web app reach it
+   * (`lb.<webHostName>` unless set); it only ever sees CloudFront and this environment's tasks.
+   */
+  readonly originHostName: string;
 }
 
 /** The web client ids for Google and Apple sign-in; an unset provider has no button. */
@@ -142,7 +160,11 @@ function domainConfig(node: Node): DomainConfig | undefined {
     apiHostName !== undefined &&
     webHostName !== undefined
   ) {
-    return { hostedZoneId, hostedZoneName, apiHostName, webHostName };
+    const originHostName = contextString(node, 'originHostName') ?? `lb.${webHostName}`;
+    if (originHostName === webHostName || originHostName === apiHostName) {
+      throw new Error('originHostName must differ from the web and API host names');
+    }
+    return { hostedZoneId, hostedZoneName, apiHostName, webHostName, originHostName };
   }
   if ((hostedZoneId ?? hostedZoneName ?? apiHostName ?? webHostName) !== undefined) {
     throw new Error('hostedZoneId, hostedZoneName, apiHostName and webHostName go together');
@@ -152,8 +174,8 @@ function domainConfig(node: Node): DomainConfig | undefined {
 
 /**
  * The fixed shape of the environment plus what only the deploy knows: account, region, image
- * tag, alert email, Sentry secret, domain and sign-in client ids, all passed as `-c key=value` by
- * the deploy script.
+ * tag, alert email, Sentry secret, domain (with the optional `originHostName`) and sign-in client
+ * ids, all passed as `-c key=value` by the deploy script.
  */
 export function environmentConfig(name: EnvironmentName, node: Node): EnvironmentConfig {
   const fixed = ENVIRONMENTS[name];

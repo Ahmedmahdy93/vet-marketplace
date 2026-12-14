@@ -32,11 +32,20 @@ export interface AppStackProps extends StackProps {
 const CONTAINER_PORT = 3000;
 
 /**
+ * Proxies in front of the API: the load balancer and, before it, CloudFront or the web app (which
+ * forwards each visitor's address). The API reads the visitor's address that many hops back.
+ */
+const API_PROXY_HOPS = 2;
+
+/**
  * The running services: the API and the web app behind one load balancer, and the worker from the
  * API's image, every service with the ECS circuit breaker rolling a bad deploy back. The load
  * balancer sends the API's host name (or `/v1/*` while the environment has no domain) to the API
- * and everything else to the web app. Everything a process needs arrives as environment variables;
- * secrets are injected by ECS from Secrets Manager, and the web app has none.
+ * and everything else to the web app. With a domain, CloudFront (the edge stack) stands in front
+ * and reaches the load balancer on its own origin name; the web app calls the API on that name
+ * too, so its calls skip the edge, and `/v1/*` under it goes to the API. Everything a process
+ * needs arrives as environment variables; secrets are injected by ECS from Secrets Manager, and
+ * the web app has none.
  */
 export class AppStack extends Stack {
   readonly apiService: ecs.FargateService;
@@ -61,51 +70,52 @@ export class AppStack extends Stack {
     });
     let listener: elbv2.ApplicationListener;
     let apiConditions: elbv2.ListenerCondition[];
+    /** Where the web app calls the API: the load balancer itself, never through the edge. */
+    let apiUrlForWeb: string;
+    /** Where product images are served from, once CloudFront serves the bucket's public prefix. */
+    let publicFilesUrl: string | undefined;
+    /** The web app's visitor address is this many proxies back: the load balancer, then CloudFront. */
+    let webProxyHops = 1;
     if (config.domain === undefined) {
       // Until the environment has host names: plain HTTP on the load balancer's own name, the API
       // under /v1 and the web app on every other path.
       listener = loadBalancer.addListener('Http', { port: 80, open: false });
       this.apiUrl = `http://${loadBalancer.loadBalancerDnsName}`;
       this.webUrl = this.apiUrl;
+      apiUrlForWeb = this.apiUrl;
       apiConditions = [elbv2.ListenerCondition.pathPatterns(['/v1/*'])];
     } else {
-      const { apiHostName, webHostName } = config.domain;
+      const { apiHostName, webHostName, originHostName } = config.domain;
       const zone = route53.HostedZone.fromHostedZoneAttributes(this, 'Zone', {
         hostedZoneId: config.domain.hostedZoneId,
         zoneName: config.domain.hostedZoneName,
       });
+      // One certificate for every name the load balancer answers to: its own, which CloudFront and
+      // the web app connect to, and the public names CloudFront forwards in the Host header.
       const certificate = new acm.Certificate(this, 'Certificate', {
-        domainName: webHostName,
-        subjectAlternativeNames: [apiHostName],
+        domainName: originHostName,
+        subjectAlternativeNames: [webHostName, apiHostName],
         validation: acm.CertificateValidation.fromDns(zone),
       });
+      // HTTPS only: CloudFront redirects viewers itself and connects over HTTPS, and the network
+      // stack lets nothing but CloudFront and the NAT addresses in.
       listener = loadBalancer.addListener('Https', {
         port: 443,
         open: false,
         certificates: [certificate],
         sslPolicy: elbv2.SslPolicy.RECOMMENDED_TLS,
       });
-      loadBalancer.addListener('HttpRedirect', {
-        port: 80,
-        open: false,
-        defaultAction: elbv2.ListenerAction.redirect({
-          protocol: 'HTTPS',
-          port: '443',
-          permanent: true,
-        }),
+      // The public names point at CloudFront (the edge stack); only the origin name points here.
+      new route53.ARecord(this, 'OriginRecord', {
+        zone,
+        recordName: originHostName,
+        target: route53.RecordTarget.fromAlias(new targets.LoadBalancerTarget(loadBalancer)),
       });
-      for (const [recordId, recordName] of [
-        ['WebRecord', webHostName],
-        ['ApiRecord', apiHostName],
-      ] as const) {
-        new route53.ARecord(this, recordId, {
-          zone,
-          recordName,
-          target: route53.RecordTarget.fromAlias(new targets.LoadBalancerTarget(loadBalancer)),
-        });
-      }
       this.apiUrl = `https://${apiHostName}`;
       this.webUrl = `https://${webHostName}`;
+      apiUrlForWeb = `https://${originHostName}`;
+      publicFilesUrl = this.webUrl;
+      webProxyHops = 2;
       apiConditions = [elbv2.ListenerCondition.hostHeaders([apiHostName])];
     }
 
@@ -129,6 +139,8 @@ export class AppStack extends Stack {
       S3_BUCKET_UPLOADS: data.uploadsBucket.bucketName,
       JOBS_PREFIX: 'vet',
       SMS_PROVIDER: 'none',
+      TRUST_PROXY_HOPS: String(API_PROXY_HOPS),
+      ...(publicFilesUrl !== undefined && { PUBLIC_FILES_URL: publicFilesUrl }),
       // The web app's client ids are the audiences the API accepts; mobile apps add theirs later.
       ...(google !== undefined && { GOOGLE_CLIENT_IDS: google }),
       ...(apple !== undefined && { APPLE_CLIENT_IDS: apple }),
@@ -191,15 +203,17 @@ export class AppStack extends Stack {
       image: image('web'),
       portMappings: [{ containerPort: CONTAINER_PORT }],
       // No secrets: the web app calls the API through the load balancer with each visitor's own
-      // tokens. WEB_URL tells it whether its cookies may be marked Secure (only over https).
+      // tokens, forwarding the visitor's address (TRUST_PROXY_HOPS says where to read it). WEB_URL
+      // tells it whether its cookies may be marked Secure (only over https).
       environment: {
         NODE_ENV: 'production',
         APP_ENV: config.name,
         APP_VERSION: config.imageTag,
         PORT: String(CONTAINER_PORT),
         HOSTNAME: '0.0.0.0',
-        API_URL: this.apiUrl,
+        API_URL: apiUrlForWeb,
         WEB_URL: this.webUrl,
+        TRUST_PROXY_HOPS: String(webProxyHops),
         ALLOW_INDEXING: String(config.web.allowIndexing),
         ...(google !== undefined && { GOOGLE_CLIENT_ID: google }),
         ...(apple !== undefined && { APPLE_CLIENT_ID: apple }),
@@ -259,6 +273,17 @@ export class AppStack extends Stack {
       conditions: apiConditions,
       priority: 10,
     });
+    if (config.domain !== undefined) {
+      // The web app's own calls arrive on the origin name, under /v1.
+      listener.addTargetGroups('ApiFromWeb', {
+        targetGroups: [apiTargets],
+        conditions: [
+          elbv2.ListenerCondition.hostHeaders([config.domain.originHostName]),
+          elbv2.ListenerCondition.pathPatterns(['/v1/*']),
+        ],
+        priority: 11,
+      });
+    }
 
     const alarm = (
       alarmId: string,

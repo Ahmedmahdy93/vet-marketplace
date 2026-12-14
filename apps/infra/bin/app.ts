@@ -1,15 +1,17 @@
 import { App, Tags } from 'aws-cdk-lib';
 import { AccountStack } from '../src/account-stack.js';
 import { AppStack } from '../src/app-stack.js';
-import { environmentConfig, isEnvironmentName } from '../src/config.js';
+import { EDGE_REGION, environmentConfig, isEnvironmentName } from '../src/config.js';
 import { DataStack } from '../src/data-stack.js';
 import { DbMigrateStack } from '../src/db-migrate-stack.js';
+import { EdgeStack } from '../src/edge-stack.js';
 import { NetworkStack } from '../src/network-stack.js';
 
 /**
  * Stacks: `vet-account` once per AWS account, then per environment `vet-<env>-network`,
- * `vet-<env>-data`, `vet-<env>-db-migrate` and `vet-<env>-app`. The deploy script
- * (scripts/deploy.sh) passes the environment, image tag, account and region as context.
+ * `vet-<env>-data`, `vet-<env>-db-migrate`, `vet-<env>-app` and, once the environment has host
+ * names, `vet-<env>-edge` in us-east-1. The deploy script (scripts/deploy.sh) passes the
+ * environment, image tag, account and region as context.
  */
 const app = new App();
 const envContext: unknown = app.node.tryGetContext('env') ?? 'staging';
@@ -50,6 +52,14 @@ new AppStack(app, `vet-${config.name}-app`, {
   data,
   description: `vet ${config.name}: the API and the web app behind the load balancer, and the worker`,
 });
+if (config.domain !== undefined) {
+  new EdgeStack(app, `vet-${config.name}-edge`, {
+    env: { account: config.account, region: EDGE_REGION },
+    config,
+    domain: config.domain,
+    description: `vet ${config.name}: CloudFront, the web firewall, the public certificate and DNS records`,
+  });
+}
 for (const stack of [network, data]) {
   Tags.of(stack).add('Environment', config.name);
 }

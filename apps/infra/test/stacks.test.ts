@@ -3,9 +3,10 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { AccountStack } from '../src/account-stack.js';
 import { AppStack } from '../src/app-stack.js';
-import { environmentConfig } from '../src/config.js';
+import { EDGE_REGION, environmentConfig } from '../src/config.js';
 import { DataStack } from '../src/data-stack.js';
 import { DbMigrateStack } from '../src/db-migrate-stack.js';
+import { EdgeStack } from '../src/edge-stack.js';
 import { NetworkStack } from '../src/network-stack.js';
 
 const env = { account: '123456789012', region: 'eu-north-1' };
@@ -29,14 +30,34 @@ function synth(context: Record<string, string> = {}) {
     data,
   });
   const application = new AppStack(app, 'vet-staging-app', { env, config, network, data });
+  const edge =
+    config.domain === undefined
+      ? undefined
+      : new EdgeStack(app, 'vet-staging-edge', {
+          env: { account: env.account, region: EDGE_REGION },
+          config,
+          domain: config.domain,
+        });
   return {
     account: Template.fromStack(account),
     network: Template.fromStack(network),
     data: Template.fromStack(data),
     dbMigrate: Template.fromStack(dbMigrate),
     app: Template.fromStack(application),
+    ...(edge !== undefined && { edge: Template.fromStack(edge) }),
   };
 }
+
+const DOMAIN_CONTEXT = {
+  hostedZoneId: 'Z0123456789',
+  hostedZoneName: 'example.com',
+  apiHostName: 'api.staging.example.com',
+  webHostName: 'staging.example.com',
+};
+
+const CACHING_DISABLED = '4135ea2d-6df8-44a3-9df3-4b5a84be39ad';
+const CACHING_OPTIMIZED = '658327ea-f89d-4fab-a63d-7e88639e58f6';
+const ALL_VIEWER = '216adef6-5c7f-47e4-b989-5492eafa07d3';
 
 const secretNames = (container: { Secrets?: { Name: string }[] }): string[] =>
   (container.Secrets ?? []).map((secret) => secret.Name).sort();
@@ -90,6 +111,24 @@ describe('the staging stacks', () => {
       },
     });
     stacks.account.resourceCountIs('AWS::ECR::Repository', 3);
+    // The edge stacks deploy with the role's own credentials, in us-east-1 only.
+    stacks.account.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Sid: 'EdgeStacks',
+            Action: 'cloudformation:*',
+            Resource: 'arn:aws:cloudformation:us-east-1:123456789012:stack/vet-*-edge/*',
+          }),
+          Match.objectLike({
+            Sid: 'EdgeResources',
+            Action: Match.arrayWith(['cloudfront:*', 'wafv2:*', 'acm:*']),
+            Resource: '*',
+            Condition: { StringEquals: { 'aws:RequestedRegion': 'us-east-1' } },
+          }),
+        ]),
+      },
+    });
     stacks.account.hasResourceProperties('AWS::Budgets::Budget', {
       Budget: { BudgetLimit: { Amount: 150, Unit: 'USD' }, TimeUnit: 'MONTHLY' },
     });
@@ -97,6 +136,11 @@ describe('the staging stacks', () => {
 
   it('keeps the database private, encrypted, small and backed up', () => {
     stacks.network.resourceCountIs('AWS::EC2::NatGateway', 1);
+    // The NAT address is a resource of its own, so it is known before anything depends on it.
+    stacks.network.resourceCountIs('AWS::EC2::EIP', 1);
+    stacks.network.hasResourceProperties('AWS::EC2::NatGateway', {
+      AllocationId: { 'Fn::GetAtt': ['NatAddress1', 'AllocationId'] },
+    });
     stacks.data.hasResourceProperties('AWS::RDS::DBInstance', {
       Engine: 'postgres',
       EngineVersion: '18',
@@ -149,6 +193,23 @@ describe('the staging stacks', () => {
       },
     });
     stacks.data.hasResource('AWS::S3::Bucket', { DeletionPolicy: 'Retain' });
+    // CloudFront may read the public prefix (product images) and nothing else.
+    stacks.data.hasResourceProperties('AWS::S3::BucketPolicy', {
+      PolicyDocument: {
+        Statement: Match.arrayWith([
+          Match.objectLike({
+            Sid: 'CloudFrontPublicFiles',
+            Effect: 'Allow',
+            Principal: { Service: 'cloudfront.amazonaws.com' },
+            Action: 's3:GetObject',
+            Resource: { 'Fn::Join': ['', [Match.anyValue(), '/product-images/*']] },
+            Condition: {
+              ArnLike: { 'AWS:SourceArn': 'arn:aws:cloudfront::123456789012:distribution/*' },
+            },
+          }),
+        ]),
+      },
+    });
   });
 
   it('gives the master secret to db-bootstrap only', () => {
@@ -256,8 +317,14 @@ describe('the staging stacks', () => {
     });
     expect(environment.API_URL).toEqual(loadBalancerUrl);
     expect(environment.WEB_URL).toEqual(loadBalancerUrl);
+    // The load balancer is the one proxy before the web app; before the API come the load
+    // balancer and the web app, which forwards the visitor's address.
+    expect(environment.TRUST_PROXY_HOPS).toBe('1');
     expect(environment).not.toHaveProperty('GOOGLE_CLIENT_ID');
-    expect(environmentOf(stacks.app, 'vet-staging-api')).not.toHaveProperty('GOOGLE_CLIENT_IDS');
+    const apiEnvironment = environmentOf(stacks.app, 'vet-staging-api');
+    expect(apiEnvironment.TRUST_PROXY_HOPS).toBe('2');
+    expect(apiEnvironment).not.toHaveProperty('GOOGLE_CLIENT_IDS');
+    expect(apiEnvironment).not.toHaveProperty('PUBLIC_FILES_URL');
     stacks.app.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmDescription: 'A web task failed its health check for five minutes',
     });
@@ -271,56 +338,311 @@ describe('the staging stacks', () => {
     }
   });
 
-  it('serves HTTPS on both host names with one certificate once a domain is set', () => {
+  describe('once a domain is set', () => {
     const withDomain = synth({
-      hostedZoneId: 'Z0123456789',
-      hostedZoneName: 'example.com',
-      apiHostName: 'api.staging.example.com',
-      webHostName: 'staging.example.com',
+      ...DOMAIN_CONTEXT,
       sentryDsnSecret: 'vet/staging/sentry-dsn',
       googleClientId: '1234.apps.googleusercontent.com',
     });
-    withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
-      Port: 443,
-      Protocol: 'HTTPS',
-      DefaultActions: [forwardTo('WebTargets')],
+    const edge = (): Template => {
+      if (withDomain.edge === undefined) throw new Error('The edge stack was not synthesised');
+      return withDomain.edge;
+    };
+
+    it('serves HTTPS on the origin name only, for CloudFront and the web app', () => {
+      withDomain.app.resourceCountIs('AWS::ElasticLoadBalancingV2::Listener', 1);
+      withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
+        Port: 443,
+        Protocol: 'HTTPS',
+        DefaultActions: [forwardTo('WebTargets')],
+      });
+      withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
+        Priority: 10,
+        Conditions: [
+          { Field: 'host-header', HostHeaderConfig: { Values: ['api.staging.example.com'] } },
+        ],
+        Actions: [forwardTo('ApiTargets')],
+      });
+      // The web app's own calls: the origin name, under /v1.
+      withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
+        Priority: 11,
+        Conditions: [
+          { Field: 'host-header', HostHeaderConfig: { Values: ['lb.staging.example.com'] } },
+          { Field: 'path-pattern', PathPatternConfig: { Values: ['/v1/*'] } },
+        ],
+        Actions: [forwardTo('ApiTargets')],
+      });
+      withDomain.app.hasResourceProperties('AWS::CertificateManager::Certificate', {
+        DomainName: 'lb.staging.example.com',
+        SubjectAlternativeNames: ['staging.example.com', 'api.staging.example.com'],
+        ValidationMethod: 'DNS',
+      });
+      // Only the origin name points at the load balancer; the public names point at CloudFront.
+      withDomain.app.resourceCountIs('AWS::Route53::RecordSet', 1);
+      withDomain.app.hasResourceProperties('AWS::Route53::RecordSet', {
+        Name: 'lb.staging.example.com.',
+        Type: 'A',
+      });
+      expect(environmentOf(withDomain.app, 'vet-staging-web')).toMatchObject({
+        API_URL: 'https://lb.staging.example.com',
+        WEB_URL: 'https://staging.example.com',
+        TRUST_PROXY_HOPS: '2',
+        GOOGLE_CLIENT_ID: '1234.apps.googleusercontent.com',
+      });
+      const [api] = containers(withDomain.app, 'vet-staging-api');
+      expect(api && secretNames(api)).toContain('SENTRY_DSN');
+      expect(environmentOf(withDomain.app, 'vet-staging-api')).toMatchObject({
+        GOOGLE_CLIENT_IDS: '1234.apps.googleusercontent.com',
+        PUBLIC_FILES_URL: 'https://staging.example.com',
+        TRUST_PROXY_HOPS: '2',
+      });
+      // Browser uploads are allowed from the web app's origin only.
+      withDomain.data.hasResourceProperties('AWS::S3::Bucket', {
+        CorsConfiguration: {
+          CorsRules: [Match.objectLike({ AllowedOrigins: ['https://staging.example.com'] })],
+        },
+      });
     });
-    withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
-      Priority: 10,
-      Conditions: [
-        { Field: 'host-header', HostHeaderConfig: { Values: ['api.staging.example.com'] } },
-      ],
-      Actions: [forwardTo('ApiTargets')],
+
+    it('lets only CloudFront and the NAT addresses reach the load balancer', () => {
+      // The one inline rule is the NAT address; CloudFront's prefix list is a rule of its own.
+      withDomain.network.hasResourceProperties('AWS::EC2::SecurityGroup', {
+        GroupDescription: 'The load balancer: HTTPS from CloudFront and from the NAT addresses',
+        SecurityGroupIngress: [
+          Match.objectLike({
+            FromPort: 443,
+            ToPort: 443,
+            CidrIp: { 'Fn::Join': ['', [{ 'Fn::GetAtt': ['NatAddress1', 'PublicIp'] }, '/32']] },
+          }),
+        ],
+      });
+      withDomain.network.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
+        FromPort: 443,
+        ToPort: 443,
+        SourcePrefixListId: 'pl-xxxxxxxx',
+      });
+      expect(JSON.stringify(withDomain.network.toJSON())).not.toContain('"FromPort":80');
     });
-    withDomain.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::Listener', {
-      Port: 80,
-      DefaultActions: [
-        Match.objectLike({ Type: 'redirect', RedirectConfig: Match.objectLike({ Port: '443' }) }),
-      ],
+
+    it('puts CloudFront in front of the load balancer and the images, caching only what the origin allows', () => {
+      expect(withDomain.edge).toBeDefined();
+      // No bootstrap in us-east-1: no bootstrap version check, and a template small enough to be
+      // sent inline (CloudFormation takes up to 51,200 bytes that way).
+      const template = edge().toJSON() as { Parameters?: object; Rules?: object };
+      expect(template).not.toHaveProperty('Parameters.BootstrapVersion');
+      expect(template).not.toHaveProperty('Rules.CheckBootstrapVersion');
+      expect(JSON.stringify(template).length).toBeLessThan(45_000);
+      edge().hasResourceProperties('AWS::CertificateManager::Certificate', {
+        DomainName: 'staging.example.com',
+        SubjectAlternativeNames: ['api.staging.example.com'],
+        ValidationMethod: 'DNS',
+      });
+      edge().hasResourceProperties('AWS::CloudFront::Distribution', {
+        DistributionConfig: Match.objectLike({
+          Aliases: ['staging.example.com', 'api.staging.example.com'],
+          Enabled: true,
+          HttpVersion: 'http2and3',
+          IPV6Enabled: true,
+          PriceClass: 'PriceClass_200',
+          WebACLId: { 'Fn::GetAtt': [Match.stringLikeRegexp('^WebAcl'), 'Arn'] },
+          ViewerCertificate: Match.objectLike({
+            MinimumProtocolVersion: 'TLSv1.2_2021',
+            SslSupportMethod: 'sni-only',
+          }),
+          DefaultCacheBehavior: Match.objectLike({
+            ViewerProtocolPolicy: 'redirect-to-https',
+            AllowedMethods: Match.arrayWith(['POST', 'DELETE']),
+            CachePolicyId: CACHING_DISABLED,
+            OriginRequestPolicyId: ALL_VIEWER,
+          }),
+          CacheBehaviors: Match.arrayWith([
+            Match.objectLike({
+              PathPattern: '/v1/catalog/*',
+              AllowedMethods: ['GET', 'HEAD', 'OPTIONS'],
+              CachePolicyId: { Ref: Match.stringLikeRegexp('^CatalogCachePolicy') },
+              OriginRequestPolicyId: ALL_VIEWER,
+            }),
+            Match.objectLike({ PathPattern: '/_next/static/*', CachePolicyId: CACHING_OPTIMIZED }),
+            Match.objectLike({
+              PathPattern: '/product-images/*',
+              CachePolicyId: CACHING_OPTIMIZED,
+              AllowedMethods: ['GET', 'HEAD'],
+            }),
+          ]),
+          Origins: Match.arrayWith([
+            Match.objectLike({
+              DomainName: 'lb.staging.example.com',
+              CustomOriginConfig: Match.objectLike({
+                OriginProtocolPolicy: 'https-only',
+                OriginSSLProtocols: ['TLSv1.2'],
+              }),
+            }),
+            Match.objectLike({ OriginAccessControlId: Match.anyValue() }),
+          ]),
+          CustomErrorResponses: Match.arrayWith([
+            { ErrorCode: 404, ErrorCachingMinTTL: 0 },
+            { ErrorCode: 503, ErrorCachingMinTTL: 0 },
+          ]),
+        }),
+      });
+      edge().hasResourceProperties('AWS::CloudFront::CachePolicy', {
+        CachePolicyConfig: Match.objectLike({
+          Name: 'vet-staging-catalog',
+          MinTTL: 0,
+          DefaultTTL: 0,
+          MaxTTL: 3600,
+          ParametersInCacheKeyAndForwardedToOrigin: Match.objectLike({
+            QueryStringsConfig: { QueryStringBehavior: 'all' },
+            HeadersConfig: { HeaderBehavior: 'none' },
+            CookiesConfig: { CookieBehavior: 'none' },
+          }),
+        }),
+      });
+      edge().hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
+        ResponseHeadersPolicyConfig: Match.objectLike({
+          SecurityHeadersConfig: Match.objectLike({
+            StrictTransportSecurity: Match.objectLike({
+              AccessControlMaxAgeSec: 31536000,
+              IncludeSubdomains: true,
+              Override: true,
+            }),
+          }),
+        }),
+      });
+      for (const name of ['staging.example.com.', 'api.staging.example.com.']) {
+        for (const type of ['A', 'AAAA']) {
+          edge().hasResourceProperties('AWS::Route53::RecordSet', {
+            Name: name,
+            Type: type,
+            AliasTarget: Match.objectLike({
+              DNSName: { 'Fn::GetAtt': [Match.stringLikeRegexp('^Distribution'), 'DomainName'] },
+            }),
+          });
+        }
+      }
     });
-    withDomain.app.hasResourceProperties('AWS::CertificateManager::Certificate', {
-      DomainName: 'staging.example.com',
-      SubjectAlternativeNames: ['api.staging.example.com'],
-      ValidationMethod: 'DNS',
+
+    it('blocks floods at the firewall with a 429 in the API error shape, and logs what it blocks', () => {
+      edge().hasResourceProperties('AWS::WAFv2::WebACL', {
+        Name: 'vet-staging',
+        Scope: 'CLOUDFRONT',
+        DefaultAction: { Allow: {} },
+        Rules: Match.arrayWith([
+          Match.objectLike({
+            Name: 'AWSManagedRulesAmazonIpReputationList',
+            Priority: 1,
+            OverrideAction: { None: {} },
+          }),
+          Match.objectLike({
+            Name: 'AWSManagedRulesCommonRuleSet',
+            Priority: 2,
+            Statement: {
+              ManagedRuleGroupStatement: Match.objectLike({
+                VendorName: 'AWS',
+                RuleActionOverrides: [
+                  { Name: 'SizeRestrictions_BODY', ActionToUse: { Count: {} } },
+                ],
+              }),
+            },
+          }),
+          Match.objectLike({ Name: 'AWSManagedRulesKnownBadInputsRuleSet', Priority: 3 }),
+          Match.objectLike({
+            Name: 'AuthRequestFlood',
+            Statement: {
+              RateBasedStatement: Match.objectLike({
+                Limit: 100,
+                AggregateKeyType: 'IP',
+                ScopeDownStatement: {
+                  ByteMatchStatement: Match.objectLike({
+                    PositionalConstraint: 'STARTS_WITH',
+                    SearchString: '/v1/auth/',
+                  }),
+                },
+              }),
+            },
+          }),
+          Match.objectLike({
+            Name: 'RequestFlood',
+            Statement: {
+              RateBasedStatement: Match.objectLike({
+                Limit: 2000,
+                EvaluationWindowSec: 300,
+                AggregateKeyType: 'IP',
+                ScopeDownStatement: { NotStatement: Match.anyValue() },
+              }),
+            },
+            Action: {
+              Block: {
+                CustomResponse: {
+                  ResponseCode: 429,
+                  CustomResponseBodyKey: 'rateLimited',
+                  ResponseHeaders: Match.arrayWith([{ Name: 'Retry-After', Value: '60' }]),
+                },
+              },
+            },
+          }),
+        ]),
+      });
+      const [acl] = Object.values(edge().findResources('AWS::WAFv2::WebACL')) as {
+        Properties: {
+          CustomResponseBodies: { rateLimited: { ContentType: string; Content: string } };
+        };
+      }[];
+      if (acl === undefined) throw new Error('No web ACL');
+      expect(acl.Properties.CustomResponseBodies.rateLimited.ContentType).toBe('APPLICATION_JSON');
+      expect(JSON.parse(acl.Properties.CustomResponseBodies.rateLimited.Content)).toMatchObject({
+        type: '/problems/common.rate_limited',
+        status: 429,
+        code: 'common.rate_limited',
+        params: { retryAfterSeconds: 60 },
+      });
+      edge().hasResourceProperties('AWS::Logs::LogGroup', {
+        LogGroupName: 'aws-waf-logs-vet-staging',
+        RetentionInDays: 30,
+      });
+      const [logging] = Object.values(edge().findResources('AWS::WAFv2::LoggingConfiguration')) as {
+        Properties: {
+          LogDestinationConfigs: unknown[];
+          RedactedFields: unknown;
+          LoggingFilter: unknown;
+        };
+      }[];
+      if (logging === undefined) throw new Error('No logging configuration');
+      // The destination is the log group's ARN without the `:*` the attribute carries.
+      const destination = JSON.stringify(logging.Properties.LogDestinationConfigs);
+      expect(destination).toContain(':log-group:');
+      expect(destination).not.toContain(':*');
+      expect(logging.Properties.RedactedFields).toEqual([
+        { SingleHeader: { Name: 'authorization' } },
+        { SingleHeader: { Name: 'cookie' } },
+      ]);
+      expect(logging.Properties.LoggingFilter).toMatchObject({ DefaultBehavior: 'DROP' });
     });
-    for (const name of ['api.staging.example.com.', 'staging.example.com.']) {
-      withDomain.app.hasResourceProperties('AWS::Route53::RecordSet', { Name: name, Type: 'A' });
-    }
-    expect(environmentOf(withDomain.app, 'vet-staging-web')).toMatchObject({
-      API_URL: 'https://api.staging.example.com',
-      WEB_URL: 'https://staging.example.com',
-      GOOGLE_CLIENT_ID: '1234.apps.googleusercontent.com',
-    });
-    const [api] = containers(withDomain.app, 'vet-staging-api');
-    expect(api && secretNames(api)).toContain('SENTRY_DSN');
-    expect(environmentOf(withDomain.app, 'vet-staging-api')).toMatchObject({
-      GOOGLE_CLIENT_IDS: '1234.apps.googleusercontent.com',
-    });
-    // Browser uploads are allowed from the web app's origin only.
-    withDomain.data.hasResourceProperties('AWS::S3::Bucket', {
-      CorsConfiguration: {
-        CorsRules: [Match.objectLike({ AllowedOrigins: ['https://staging.example.com'] })],
-      },
+
+    it('lives in us-east-1 and nowhere else', () => {
+      const app = new App({ context: DOMAIN_CONTEXT });
+      const config = environmentConfig('staging', app.node);
+      const { domain } = config;
+      if (domain === undefined) throw new Error('No domain');
+      expect(domain.originHostName).toBe('lb.staging.example.com');
+      expect(
+        () =>
+          new EdgeStack(app, 'elsewhere', {
+            env: { account: env.account, region: 'eu-north-1' },
+            config,
+            domain,
+          }),
+      ).toThrow(/us-east-1/u);
+      const custom = new App({
+        context: { ...DOMAIN_CONTEXT, originHostName: 'origin.example.com' },
+      });
+      expect(environmentConfig('staging', custom.node).domain?.originHostName).toBe(
+        'origin.example.com',
+      );
+      const clash = new App({
+        context: { ...DOMAIN_CONTEXT, originHostName: 'staging.example.com' },
+      });
+      expect(() => environmentConfig('staging', clash.node)).toThrow(/originHostName/u);
     });
   });
 

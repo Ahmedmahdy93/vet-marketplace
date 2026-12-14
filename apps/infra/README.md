@@ -6,13 +6,14 @@ as code and deployed by GitHub Actions. Nothing here is deployed by hand except 
 
 ## Stacks
 
-| Stack                  | Holds                                                                                                                                                                                              | Deployed by                           |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
-| `vet-account`          | The ECR repositories `vet/api`, `vet/web` and `vet/db-migrate`, the `vet-github-deploy` role GitHub assumes through OpenID Connect, a cost budget                                                  | You, once per AWS account             |
-| `vet-<env>-network`    | VPC with public, app and data subnets, NAT, the security groups, the ECS cluster                                                                                                                   | `scripts/deploy.sh`                   |
-| `vet-<env>-data`       | RDS PostgreSQL 18, ElastiCache Redis (noeviction, TLS, auth token), the uploads bucket, secrets, the alerts topic and database alarms                                                              | `scripts/deploy.sh`                   |
-| `vet-<env>-db-migrate` | The `db-bootstrap` and `db-migrate` Fargate task definitions for the current image tag                                                                                                             | `scripts/deploy.sh`, before migrating |
-| `vet-<env>-app`        | The API, web and worker services with the circuit breaker, one load balancer that sends the API host name (or `/v1/*` without a domain) to the API and everything else to the web app, plus alarms | `scripts/deploy.sh`, after migrating  |
+| Stack                  | Holds                                                                                                                                                                                                              | Deployed by                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
+| `vet-account`          | The ECR repositories `vet/api`, `vet/web` and `vet/db-migrate`, the `vet-github-deploy` role GitHub assumes through OpenID Connect, a cost budget                                                                  | You, once per AWS account             |
+| `vet-<env>-network`    | VPC with public, app and data subnets, NAT, the security groups, the ECS cluster                                                                                                                                   | `scripts/deploy.sh`                   |
+| `vet-<env>-data`       | RDS PostgreSQL 18, ElastiCache Redis (noeviction, TLS, auth token), the uploads bucket, secrets, the alerts topic and database alarms                                                                              | `scripts/deploy.sh`                   |
+| `vet-<env>-db-migrate` | The `db-bootstrap` and `db-migrate` Fargate task definitions for the current image tag                                                                                                                             | `scripts/deploy.sh`, before migrating |
+| `vet-<env>-app`        | The API, web and worker services with the circuit breaker, one load balancer that sends the API host name (or `/v1/*` without a domain) to the API and everything else to the web app, plus alarms                 | `scripts/deploy.sh`, after migrating  |
+| `vet-<env>-edge`       | In `us-east-1`, once the environment has host names: CloudFront in front of the load balancer and the product images, the web firewall (WAF) with its log group, the public certificate and the public DNS records | `scripts/deploy.sh`, last             |
 
 Secrets live in Secrets Manager under `vet/<env>/…` and reach a process only as an environment
 variable injected by ECS: the RDS master goes to `db-bootstrap` alone, `db-migrator` to
@@ -22,8 +23,26 @@ reads its settings (`API_URL`, `WEB_URL`, `ALLOW_INDEXING`, the sign-in client i
 environment, so one image serves both environments. No secret is ever written into a template or
 the repository.
 
-The architecture doc puts CloudFront and the WAF in front of the load balancer; they come before
-the public launch, not for staging, which goes straight to the load balancer.
+Without host names, staging goes straight to the load balancer over plain HTTP. With them, CloudFront
+is the front door: the public names point at the distribution, which forwards every request (the
+`Host` header included, so the load balancer still routes by host) to the load balancer's own name,
+`lb.<web host name>` unless `ORIGIN_HOST_NAME` says otherwise. The load balancer then answers only
+CloudFront's addresses and the environment's own NAT addresses, through which the web app calls the
+API on that origin name (`/v1/*` there goes to the API too), so the web app's calls never pass the
+edge or count against the firewall. Nothing is cached at the edge unless the origin says so: the API
+marks responses `private` whenever the language did not come from `lang`, public catalog routes get a
+cache key of the query string only, and the web app's hashed assets and the product images
+(`/product-images/*`, served straight from the bucket through an origin access control) carry long
+lifetimes. The firewall runs AWS's reputation, common and known-bad-input rule groups and two
+per-address rate limits (2,000 requests in five minutes for pages and API calls, 100 for `/v1/auth/*`),
+answering a 429 in the API's problem-details shape with `Retry-After: 60`; blocked and counted
+requests go to the log group `aws-waf-logs-vet-<env>` in `us-east-1`, with the authorization and
+cookie headers redacted. Both apps read the visitor's address from `X-Forwarded-For`
+(`TRUST_PROXY_HOPS`, set by the app stack), so the API's own rate limits count visitors, not the
+load balancer or the web server. The edge stack is the one stack deployed with the deploy role's
+own credentials and an inline template rather than through CDK bootstrap roles: the account holds
+no bootstrap bucket outside its Region, and the stack has nothing to upload. The account stack
+grants the role what that takes, in `us-east-1` only.
 
 ## One-time setup (you, with admin credentials)
 
@@ -41,6 +60,9 @@ the public launch, not for staging, which goes straight to the load balancer.
    pnpm --filter @vet/infra cdk deploy vet-account -c account=<account id> -c region=<region> -c alertEmail=<email>
    ```
 
+   Run the `cdk deploy vet-account` line again whenever the account stack changes (the deploy
+   role's permissions grow with the edge stack, for example); nothing else is deployed by hand.
+
 3. In GitHub, under the repository's settings: create the environments `staging` and
    `production` (give production required reviewers), and add the repository variables
    `AWS_ACCOUNT_ID`, `AWS_REGION` and `ALERT_EMAIL`. No AWS keys go into GitHub: the deploy role
@@ -57,12 +79,19 @@ Optional, whenever ready:
 - Sentry: `aws secretsmanager create-secret --name vet/staging/sentry-dsn --secret-string '<dsn>'`
   and set the repository variable `SENTRY_DSN_SECRET=vet/staging/sentry-dsn`; the next deploy
   injects it. Nothing else changes: the SDK stays off while the variable is unset.
-- Host names and HTTPS: delegate a zone to Route 53 (for staging, a `grepti.com` subdomain), then
-  set the environment variables `HOSTED_ZONE_ID`, `HOSTED_ZONE_NAME`, `WEB_HOST_NAME` (such as
-  `staging.example.com`) and `API_HOST_NAME` (such as `api.staging.example.com`) on the GitHub
-  environment; the four go together. The next deploy adds one certificate for both names, the
-  HTTPS listener (HTTP redirects) and the two DNS records, and the web app's cookies become Secure.
-  Until then staging answers plain HTTP on the load balancer's own name.
+- Host names, HTTPS and the edge: delegate a zone to Route 53 (for staging, a `grepti.com`
+  subdomain), then set the environment variables `HOSTED_ZONE_ID`, `HOSTED_ZONE_NAME`,
+  `WEB_HOST_NAME` (such as `staging.example.com`) and `API_HOST_NAME` (such as
+  `api.staging.example.com`) on the GitHub environment; the four go together, and
+  `ORIGIN_HOST_NAME` (default `lb.<web host name>`) is optional. The next deploy gives the load
+  balancer a certificate for the origin and public names and an HTTPS-only listener, closes it to
+  everything but CloudFront and the NAT addresses, points the origin name at it, and then deploys
+  `vet-<env>-edge` in `us-east-1`: the public certificate, the firewall, the distribution and the
+  public DNS records (A and AAAA). The web app's cookies become Secure and product images are
+  served at `https://<web host name>/product-images/…`. Until then staging answers plain HTTP on
+  the load balancer's own name. A certificate validates through DNS records in the zone, which
+  CloudFormation adds; the first edge deploy takes a few minutes longer for that and for the
+  distribution.
 - Web origins: with host names set, only the web app's origin may upload to the bucket from a
   browser; `WEB_ORIGINS=https://staging.example.com,https://…` overrides that list. Staging allows
   any origin until then.
@@ -86,6 +115,8 @@ Optional, whenever ready:
 4. `cdk deploy vet-<env>-app` updates the API, worker and web services. ECS replaces tasks one at
    a time; if the new ones fail their health check, the circuit breaker rolls back.
 5. The SSM parameter is set to the tag.
+6. With host names, `cdk deploy vet-<env>-edge` updates the distribution and the firewall in
+   `us-east-1`.
 
 Production deploys run the same script from a `v*` tag under the `production` environment.
 
@@ -93,11 +124,18 @@ Production deploys run the same script from a `v*` tag under the `production` en
 
 - Logs: CloudWatch log groups `/vet/<env>/api`, `/vet/<env>/web`, `/vet/<env>/worker`,
   `/vet/<env>/db-migrate`, `/vet/<env>/db-bootstrap`; `aws logs tail /vet/staging/api --follow`.
+  What the firewall blocked: `aws logs tail aws-waf-logs-vet-staging --region us-east-1 --since 1h`.
+- The environment's fixed outgoing addresses (for a partner's allow-list): the `NatAddresses`
+  output of `vet-<env>-network`.
+- The load balancer's security group holds CloudFront's address list, which counts about 55 rules
+  against the default quota of 60 per group; ask for a quota increase before adding rules there.
 - A shell in a running task: `aws ecs execute-command --cluster vet-staging --task <task id> --container api --interactive --command sh`.
 - Stop staging to save money: `aws ecs update-service --cluster vet-staging --service vet-staging-api --desired-count 0` (and the web and worker services), then `aws rds stop-db-instance --db-instance-identifier vet-staging`. RDS restarts a stopped instance after seven days; the next deploy sets the desired counts again.
 - Cost at launch size (estimates, not quotes): NAT gateway and load balancer about 50 USD, RDS
   `db.t4g.micro` with 20 GB about 16 USD, Redis `cache.t4g.micro` about 12 USD, three small
   Fargate tasks about 22 USD, logs and backups a few USD: roughly 105 USD a month per environment
-  before free-plan or Activate credits.
+  before free-plan or Activate credits. The edge adds about 10 USD for the firewall (the web ACL
+  and its five rules, plus 0.60 USD per million requests); CloudFront itself stays within its
+  always-free allowance (1 TB and 10 million requests a month) for a long while.
 - Tests: `pnpm --filter @vet/infra test` synthesises the stacks and checks the rules above (no
   public database, noeviction, no master secret outside db-bootstrap, circuit breakers, and so on).

@@ -13,6 +13,11 @@ export interface ApiClientOptions extends RetryOptions {
   readonly accessToken?: string;
   /** Pseudonymous device id for consent records, when the call needs it. */
   readonly visitorId?: string;
+  /**
+   * The visitor's address when the call is made on their behalf: the API then applies its
+   * per-address limits to the visitor, not to this server.
+   */
+  readonly forwardedFor?: string;
 }
 
 const PROBLEM_JSON = 'application/problem+json';
@@ -71,6 +76,9 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
   if (options.visitorId !== undefined) {
     client.use(headerMiddleware('X-Visitor-Id', options.visitorId));
+  }
+  if (options.forwardedFor !== undefined) {
+    client.use(headerMiddleware('X-Forwarded-For', options.forwardedFor));
   }
   return client;
 }

@@ -16,13 +16,18 @@ export interface RefresherOptions {
 
 const ENDED_STATUSES = new Set([400, 401, 403, 404, 422]);
 
-async function refresh(options: RefresherOptions, refreshToken: string): Promise<RefreshOutcome> {
+async function refresh(
+  options: RefresherOptions,
+  refreshToken: string,
+  forwardedFor: string | undefined,
+): Promise<RefreshOutcome> {
   const api = createApiClient({
     baseUrl: options.baseUrl,
     lang: 'ar',
     retries: 0,
     timeoutMs: options.timeoutMs ?? 5_000,
     ...(options.fetch && { fetch: options.fetch }),
+    ...(forwardedFor !== undefined && { forwardedFor }),
   });
   try {
     const { data, response } = await api.POST('/v1/auth/refresh', { body: { refreshToken } });
@@ -36,13 +41,16 @@ async function refresh(options: RefresherOptions, refreshToken: string): Promise
 /**
  * Trades a refresh token for a new pair, once per token however many requests ask at the same
  * time (a refresh token works once; parallel page loads of one browser would otherwise race).
+ * The visitor's address, when known, goes along so the API's sign-in limit counts the visitor.
  */
 export function createSessionRefresher(options: RefresherOptions) {
   const inflight = new Map<string, Promise<RefreshOutcome>>();
-  return (refreshToken: string): Promise<RefreshOutcome> => {
+  return (refreshToken: string, forwardedFor?: string): Promise<RefreshOutcome> => {
     const pending = inflight.get(refreshToken);
     if (pending) return pending;
-    const run = refresh(options, refreshToken).finally(() => inflight.delete(refreshToken));
+    const run = refresh(options, refreshToken, forwardedFor).finally(() =>
+      inflight.delete(refreshToken),
+    );
     inflight.set(refreshToken, run);
     return run;
   };
