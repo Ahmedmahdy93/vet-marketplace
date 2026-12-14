@@ -27,20 +27,106 @@ design live in three documents: the
 
 ## Getting started
 
-You need Node.js 26 (the current long-term support line; `.nvmrc` pins it), Docker, and
-Corepack, which ships with Node and installs the right pnpm version for you.
+Everything runs on your own computer: PostgreSQL, Redis and an S3 stand-in in Docker, and the API,
+the worker and the web app with Node. The steps below are written for macOS; on Windows use WSL 2
+with Docker Desktop and run them inside the Linux shell.
+
+### 1. Install the tools (once)
+
+- **Node.js 26**, the line `.nvmrc` pins: `brew install nvm`, then `nvm install` in this folder
+  (or `brew install node@26`).
+- **Docker Desktop** (or OrbStack), started before step 3.
+- **Corepack**, which ships with Node and installs the right pnpm: `corepack enable`.
+- Nothing else: Liquibase runs in Docker (`DB_RUNNER=docker`), so you need no Java.
+
+### 2. Get the code and its packages
 
 ```bash
-corepack enable          # once per machine
-pnpm install             # install every workspace
-cp .env.example .env     # local database passwords and ports
-pnpm db:up               # start PostgreSQL 18, Redis and the S3 stand-in in Docker
-DB_RUNNER=docker pnpm db:migrate   # create roles, schemas and tables (or install Liquibase and drop DB_RUNNER)
-pnpm build               # compile everything
-pnpm --filter @vet/api start
-curl http://localhost:3000/v1/health   # {"status":"ok"}
-pnpm --filter @vet/web dev             # the web app on http://localhost:3001 (Arabic at /ar, English at /en)
+git clone https://github.com/Ahmedmahdy93/vet-marketplace.git && cd vet-marketplace
+pnpm install
+cp .env.example .env                    # local passwords, ports, the S3 stand-in, SMS/email to the console
+echo 'DB_RUNNER=docker' >> .env         # run migrations in Docker
+echo "AUTH_TOKEN_SECRET=$(openssl rand -base64 48)" >> .env   # sign-ins survive a restart
+cp apps/web/.env.example apps/web/.env.local   # optional: the defaults point at the local API
 ```
+
+Every script below reads the repository's `.env`; a variable already set in your shell wins.
+
+### 3. Start the services and create the database
+
+```bash
+pnpm db:up          # PostgreSQL 18 on 5432, Redis on 6379, LocalStack S3 on 4566 (bucket vet-uploads-local)
+pnpm db:migrate     # roles, schemas, tables and reference data (governorates, languages, switches)
+pnpm build          # compile every package and app
+```
+
+`pnpm db:migrate` is safe to rerun after you pull new changesets. `pnpm db:reset` empties every
+module and migrates again; `pnpm db:down` stops the containers (your data stays in a Docker volume).
+
+### 4. Run the apps (three terminals)
+
+```bash
+pnpm --filter @vet/api start            # API on http://localhost:3000
+pnpm --filter @vet/api start:worker     # events, audit log, search index, CSV jobs
+pnpm --filter @vet/web dev              # web app on http://localhost:3001
+```
+
+After changing API code, run `pnpm --filter @vet/api build` and restart it (or keep
+`pnpm --filter @vet/api exec tsc -p tsconfig.build.json --watch` running beside
+`pnpm --filter @vet/api dev` and `dev:worker`, which restart on every compile). The web app
+reloads by itself.
+
+| Open                                    | What you see                                              |
+| --------------------------------------- | --------------------------------------------------------- |
+| http://localhost:3001/ar (or `/en`)     | The store, Arabic first                                   |
+| http://localhost:3001/ar/sign-up        | Create an account (email and password)                    |
+| http://localhost:3001/ar/admin          | Staff screens, once your account is staff (step 5)        |
+| http://localhost:3000/v1/health         | `{"status":"ok"}` from the API                            |
+| http://localhost:4566/vet-uploads-local | The local bucket's file list (uploaded images, documents) |
+
+### 5. Make yourself staff and load data
+
+There is no seed script on purpose: data goes in through the same use cases staff will use.
+
+1. Sign up at `/ar/sign-up`, then make that account an admin (local only, connects as the
+   database master):
+   ```bash
+   pnpm staff:grant you@example.com admin     # or ops; `none` takes the role away
+   ```
+   Sign out and in again so the new token carries the role.
+2. **Catalog terms:** `/ar/admin/catalog`, open any term kind and press the launch terms button
+   (categories, species, pack units and the rest from the spec's launch list).
+3. **Products:** add them in `/ar/admin/catalog/products`, or import a CSV at
+   `/ar/admin/catalog/imports` (download a template from the export links first). Product
+   images upload straight to the local bucket.
+4. **Switches and settings:** `/ar/admin/features` and `/ar/admin/settings`. SMS codes and
+   password reset emails are printed in the API's terminal (`SMS_PROVIDER=console`,
+   `EMAIL_PROVIDER=console`), so codes work without a provider.
+
+Google and Apple sign-in need real client ids (`GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` and the
+web's `GOOGLE_CLIENT_ID`/`APPLE_CLIENT_ID`); without them the buttons stay hidden.
+
+### 6. Run the tests
+
+```bash
+pnpm check                          # lint, type check, unit and HTTP tests, build (what CI runs)
+pnpm format:check                   # CI also checks formatting
+pnpm --filter @vet/api test:db      # database and event tests, needs the services from step 3
+```
+
+`test:db` copies the `vet` database for each file, so stop the API and the worker first
+(PostgreSQL will not copy a database that has connections), and run `pnpm db:reset` first if you
+changed data by hand.
+
+### Trying a pull request that is not merged yet
+
+```bash
+git fetch origin && git switch feat/search   # for example: a stacked branch holds the PRs below it
+pnpm install && pnpm db:migrate && pnpm build
+```
+
+Then restart the three apps. Going back to `main` leaves the newer tables in your database; run
+`pnpm db:reset` on `main` if that gets in the way.
 
 ## Everyday commands
 
@@ -49,7 +135,8 @@ pnpm --filter @vet/web dev             # the web app on http://localhost:3001 (A
 | `pnpm check`                                 | Everything CI runs: lint, type check, tests and build, across all workspaces.                              |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | One kind of check. Turborepo caches results, so unchanged packages are skipped.                            |
 | `pnpm format`                                | Rewrites files with Prettier. CI fails on unformatted files.                                               |
-| `pnpm db:up` / `pnpm db:down`                | Start or stop the local database and Redis.                                                                |
+| `pnpm db:up` / `pnpm db:down`                | Start or stop the local database, Redis and the S3 stand-in.                                               |
+| `pnpm staff:grant <email> admin\|ops\|none`  | Local only: make an existing account staff, or take the role away.                                         |
 | `pnpm db:migrate`                            | Apply the Liquibase changelogs to the local database (see `apps/db-migrate/README.md`).                    |
 | `pnpm --filter @vet/api db:types`            | Regenerate each module's table types from the migrated database. CI fails if they are stale.               |
 | `pnpm --filter @vet/api test:db`             | The query layer and event tests, on a throwaway copy of your migrated local database and your local Redis. |
