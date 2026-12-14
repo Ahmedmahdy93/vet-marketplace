@@ -5,6 +5,7 @@ import { identity } from './identity.js';
 import { offers } from './offers.js';
 import { organizations } from './organizations.js';
 import { platform } from './platform.js';
+import { search } from './search.js';
 import { sellers } from './sellers.js';
 import { uploads } from './uploads.js';
 
@@ -19,6 +20,7 @@ export const catalogs = {
   offers,
   organizations,
   platform,
+  search,
   sellers,
   uploads,
 } as const satisfies Record<string, Catalog>;

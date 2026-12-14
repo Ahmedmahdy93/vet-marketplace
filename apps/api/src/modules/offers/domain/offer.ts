@@ -56,6 +56,8 @@ export interface Offer {
   readonly noteLanguage: Language | null;
   /** The optimistic lock; stock changes never touch it. */
   readonly version: number;
+  /** Numbers the offer's events: the last `OfferChanged` carried it, the next one will exceed it. */
+  readonly eventSequence: number;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }

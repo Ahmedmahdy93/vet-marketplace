@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,40 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Documents {
+  barcode: string | null;
+  brandName: string | null;
+  categoryNames: Generated<string>;
+  description: string | null;
+  fuzzyText: Generated<string | null>;
+  ingredientNames: Generated<string>;
+  languageCode: string;
+  manufacturerName: string | null;
+  name: string;
+  packText: string | null;
+  productId: string;
+  publishedAt: Timestamp;
+  slug: string;
+  speciesNames: Generated<string>;
+  vector: Generated<string | null>;
+}
+
+export interface OfferRegions {
+  offerId: string;
+  regionCode: string;
+}
+
+export interface Offers {
+  inStock: boolean;
+  offerId: string;
+  productId: string;
+  sellable: boolean;
+  sellerScore: Generated<number>;
+  sequenceNumber: Int8;
+  unitPrice: DecimalString;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -48,7 +83,96 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface ProductIngredients {
+  ingredientId: string;
+  position: number;
+  productId: string;
+}
+
+export interface Products {
+  barcode: string | null;
+  brandId: string | null;
+  categoryId: string;
+  deleted: Generated<boolean>;
+  dispensingClass: string;
+  imageKey: string | null;
+  manufacturerId: string | null;
+  packQuantity: number | null;
+  packUnitCode: string | null;
+  productId: string;
+  publishedAt: Timestamp | null;
+  sequenceNumber: Int8;
+  status: string;
+  storageClass: string;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface ProductSpecies {
+  productId: string;
+  speciesCode: string;
+}
+
+export interface ProductTranslations {
+  description: string | null;
+  languageCode: string;
+  name: string;
+  productId: string;
+  slug: string;
+}
+
+export interface StopWords {
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  languageCode: string;
+  stem: string;
+  word: string;
+}
+
+export interface SynonymGroups {
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  id: Generated<string>;
+  languageCode: string;
+}
+
+export interface SynonymWords {
+  groupId: string;
+  languageCode: string;
+  stem: string;
+  word: string;
+}
+
+export interface Terms {
+  code: string | null;
+  deleted: Generated<boolean>;
+  kind: string;
+  parentId: string | null;
+  position: number | null;
+  sequenceNumber: Int8;
+  termId: string;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface TermTranslations {
+  languageCode: string;
+  name: string;
+  slug: string | null;
+  termId: string;
+}
+
 export interface DB {
+  documents: Documents;
+  offerRegions: OfferRegions;
+  offers: Offers;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  productIngredients: ProductIngredients;
+  products: Products;
+  productSpecies: ProductSpecies;
+  productTranslations: ProductTranslations;
+  stopWords: StopWords;
+  synonymGroups: SynonymGroups;
+  synonymWords: SynonymWords;
+  terms: Terms;
+  termTranslations: TermTranslations;
 }

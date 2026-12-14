@@ -40,6 +40,7 @@ const OFFER_COLUMNS = [
   'note',
   'noteLanguageCode',
   'version',
+  'eventSequence',
   'createdAt',
   'updatedAt',
 ] as const;
@@ -59,6 +60,7 @@ interface OfferRow {
   readonly note: string | null;
   readonly noteLanguageCode: string | null;
   readonly version: string | number | bigint;
+  readonly eventSequence: string | number | bigint;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -80,6 +82,7 @@ function toOffer(row: OfferRow): Offer {
     note: row.note,
     noteLanguage: isLanguage(row.noteLanguageCode) ? row.noteLanguageCode : null,
     version: Number(row.version),
+    eventSequence: Number(row.eventSequence),
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -197,6 +200,16 @@ export class KyselyOffersRepository implements OffersRepository {
       .orderBy('id')
       .execute();
     return rows.map(toOffer);
+  }
+
+  async listAll(cursor: string | null, limit: number): Promise<readonly Offer[]> {
+    let query = this.db.query
+      .selectFrom('offers')
+      .select([...OFFER_COLUMNS, EXPIRY_FROM, EXPIRY_TO])
+      .orderBy('id')
+      .limit(limit);
+    if (cursor !== null) query = query.where('id', '>', cursor);
+    return (await query.execute()).map(toOffer);
   }
 
   async listLiveBySeller(sellerId: string): Promise<readonly Offer[]> {

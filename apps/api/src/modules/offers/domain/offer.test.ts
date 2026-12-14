@@ -48,6 +48,7 @@ const offer: Offer = {
   note: 'Cold chain kept',
   noteLanguage: 'en',
   version: 3,
+  eventSequence: 1,
   createdAt: new Date('2026-12-13T10:00:00Z'),
   updatedAt: new Date('2026-12-13T11:00:00Z'),
 };
