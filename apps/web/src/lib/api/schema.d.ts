@@ -345,6 +345,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The offers
+         * @description Every seller, newest first; filter by seller, product or status. Page with cursor.
+         */
+        get: operations["adminOffers.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/offers/{offerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One offer, whoever sells it */
+        get: operations["adminOffers.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/organizations/{organizationId}/documents": {
         parameters: {
             query?: never;
@@ -524,6 +561,131 @@ export interface paths {
         get: operations["adminSellers.team"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The seller's offers
+         * @description Newest first; filter by status or product. Page with cursor.
+         */
+        get: operations["adminSellerOffers.list"];
+        put?: never;
+        /**
+         * List a product
+         * @description A new offer on a published product, active at once; one live offer per product and seller (409 offers.offer_already_exists). Only an active seller may list (409 offers.seller_not_active). Tiers must each cost less per unit than the offer price and than every smaller tier.
+         */
+        post: operations["adminSellerOffers.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/offers/{offerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One offer
+         * @description Another seller's offer answers 404.
+         */
+        get: operations["adminSellerOffers.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an offer
+         * @description Price, tiers, minimum quantity, lead time, expiry window, note or the low-stock threshold. Send the version you read; 409 common.version_conflict when it changed since. A withdrawn offer cannot be changed (409 offers.offer_withdrawn). The stock count has its own call.
+         */
+        patch: operations["adminSellerOffers.update"];
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/offers/{offerId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause an offer
+         * @description Buyers stop seeing it until it is resumed. Only an active offer (409 offers.invalid_status_change).
+         */
+        post: operations["adminSellerOffers.pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/offers/{offerId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a paused offer */
+        post: operations["adminSellerOffers.resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/offers/{offerId}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Count the stock
+         * @description Sets the packs on hand to what you counted, as long as the count still is what you saw (seen); otherwise 409 offers.stock_changed tells the current count. The count cannot go below what buyers hold (422 offers.stock_below_reserved). Counts never conflict with price edits: no version is checked.
+         */
+        put: operations["adminSellerOffers.setStock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/offers/{offerId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw an offer
+         * @description Ends the offer for good; list the product again with a new offer when needed.
+         */
+        post: operations["adminSellerOffers.withdraw"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1207,6 +1369,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The offers on a product
+         * @description Ranked for the buyer: in stock first, then the lowest unit price, then the seller's rating. With regionCode, only sellers that deliver to that governorate, each with its delivery mode and fee; an unknown governorate answers 422 offers.unknown_region. Offers of paused, suspended or closed sellers never appear.
+         */
+        get: operations["offers.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/offers/best": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The best offer per product
+         * @description For product lists and cards: the top-ranked offer and how many offers pass for each product, in the order asked. Same rules as the offers of one product.
+         */
+        get: operations["offers.best"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations": {
         parameters: {
             query?: never;
@@ -1660,6 +1862,131 @@ export interface paths {
         patch: operations["sellerMembers.changeRole"];
         trace?: never;
     };
+    "/v1/sellers/{sellerId}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The seller's offers
+         * @description Newest first; filter by status or product. Page with cursor.
+         */
+        get: operations["sellerOffers.list"];
+        put?: never;
+        /**
+         * List a product
+         * @description A new offer on a published product, active at once; one live offer per product and seller (409 offers.offer_already_exists). Only an active seller may list (409 offers.seller_not_active). Tiers must each cost less per unit than the offer price and than every smaller tier.
+         */
+        post: operations["sellerOffers.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/offers/{offerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One offer
+         * @description Another seller's offer answers 404.
+         */
+        get: operations["sellerOffers.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an offer
+         * @description Price, tiers, minimum quantity, lead time, expiry window, note or the low-stock threshold. Send the version you read; 409 common.version_conflict when it changed since. A withdrawn offer cannot be changed (409 offers.offer_withdrawn). The stock count has its own call.
+         */
+        patch: operations["sellerOffers.update"];
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/offers/{offerId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause an offer
+         * @description Buyers stop seeing it until it is resumed. Only an active offer (409 offers.invalid_status_change).
+         */
+        post: operations["sellerOffers.pause"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/offers/{offerId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume a paused offer */
+        post: operations["sellerOffers.resume"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/offers/{offerId}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Count the stock
+         * @description Sets the packs on hand to what you counted, as long as the count still is what you saw (seen); otherwise 409 offers.stock_changed tells the current count. The count cannot go below what buyers hold (422 offers.stock_below_reserved). Counts never conflict with price edits: no version is checked.
+         */
+        put: operations["sellerOffers.setStock"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/offers/{offerId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw an offer
+         * @description Ends the offer for good; list the product again with a new offer when needed.
+         */
+        post: operations["sellerOffers.withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sellers/{sellerId}/status-changes": {
         parameters: {
             query?: never;
@@ -1739,6 +2066,22 @@ export interface components {
             /** Format: date-time */
             occurredAt: string;
             requestId: string | null;
+        };
+        BestOffer: {
+            /** @description The top-ranked offer, or null when none passes. */
+            best: {
+                inStock: boolean;
+                /** Format: uuid */
+                offerId: string;
+                /** Format: uuid */
+                sellerId: string;
+                sellerName: string;
+                unitPrice: components["schemas"]["Money"];
+            } | null;
+            /** @description How many offers pass for the product. */
+            offerCount: number;
+            /** Format: uuid */
+            productId: string;
         };
         Brand: {
             /** Format: uuid */
@@ -1979,6 +2322,37 @@ export interface components {
          * @example -20
          */
         Money: string;
+        /** @description An offer as buyers see it: only offers of active sellers that deliver to the requested governorate, ranked in stock first, then lowest price, then seller rating. */
+        Offer: {
+            /** @description How the seller delivers to the requested governorate; null when none was requested. */
+            delivery: {
+                fee: components["schemas"]["Money"];
+                /** @enum {string} */
+                mode: "courier" | "self";
+            } | null;
+            expiryFrom: string | null;
+            expiryTo: string | null;
+            /** Format: uuid */
+            id: string;
+            inStock: boolean;
+            leadTimeDays: number;
+            minOrderQuantity: number;
+            note: string | null;
+            noteLanguage: ("ar" | "en") | null;
+            priceTiers: components["schemas"]["PriceTier"][];
+            /** Format: uuid */
+            productId: string;
+            seller: {
+                /** Format: uuid */
+                id: string;
+                isPlatform: boolean;
+                /** @description The seller's minimum order value; an order with this seller must reach it. */
+                minOrderValue: components["schemas"]["Money"];
+                /** @description The store name. */
+                name: string;
+            };
+            unitPrice: components["schemas"]["Money"];
+        };
         Organization: {
             /** @enum {string} */
             buyerType: "clinic" | "pet_shop" | "farm" | "consumer";
@@ -2018,6 +2392,15 @@ export interface components {
          * @example 5.00
          */
         Percent: string;
+        PriceTier: {
+            minQuantity: number;
+            unitPrice: components["schemas"]["Money"];
+        };
+        PriceTierInput: {
+            /** @description From this many packs the unit price below applies. */
+            minQuantity: number;
+            unitPrice: components["schemas"]["Money"];
+        };
         /** @description RFC 9457 problem details, sent as application/problem+json for every error. Show detail, branch on code. */
         ProblemDetails: {
             /** @description Stable <module>.<reason> code to branch on; new codes appear without an API version change. */
@@ -2255,6 +2638,35 @@ export interface components {
             /** Format: uuid */
             userId: string;
         };
+        /** @description An offer as its seller and staff see it, stock included. */
+        SellerOffer: {
+            /** Format: date-time */
+            createdAt: string;
+            expiryFrom: string | null;
+            expiryTo: string | null;
+            /** Format: uuid */
+            id: string;
+            leadTimeDays: number;
+            minOrderQuantity: number;
+            note: string | null;
+            noteLanguage: ("ar" | "en") | null;
+            priceTiers: components["schemas"]["PriceTier"][];
+            /** Format: uuid */
+            productId: string;
+            /** @description The governorates where buyers see the offer right now: none while the offer is paused or the seller is not active. */
+            regionCodes: string[];
+            /** Format: uuid */
+            sellerId: string;
+            /** @description The seller's status as this module last heard it; null before the first seller event arrived. */
+            sellerStatus: ("pending" | "active" | "suspended" | "closed") | null;
+            /** @enum {string} */
+            status: "active" | "paused" | "withdrawn";
+            stock: components["schemas"]["StockLevel"];
+            unitPrice: components["schemas"]["Money"];
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
         SellerStatusChange: {
             /** Format: date-time */
             at: string;
@@ -2304,6 +2716,17 @@ export interface components {
             /** @description The language of the text: the one asked for unless it fell back. */
             language: string;
             name: string;
+        };
+        StockLevel: {
+            /** @description onHand minus reserved: what buyers can order. */
+            available: number;
+            /** @description The weighted cost of own stock; null for marketplace sellers. */
+            averageCost: components["schemas"]["Money"] | null;
+            lowStockThreshold: number;
+            /** @description Packs on the shelf. */
+            onHand: number;
+            /** @description Packs checkouts hold. */
+            reserved: number;
         };
         TaxCategory: {
             /** @description Today's rate in Cairo; null before the category's first period. */
@@ -3773,6 +4196,115 @@ export interface operations {
             };
         };
     };
+    "adminOffers.list": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                productId?: string;
+                sellerId?: string;
+                status?: "active" | "paused" | "withdrawn";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One page of offers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Pass as cursor for the next page. */
+                        nextCursor: string | null;
+                        offers: components["schemas"]["SellerOffer"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminOffers.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
     "adminVerifications.listDocuments": {
         parameters: {
             query?: {
@@ -4424,6 +4956,527 @@ export interface operations {
                     "application/json": {
                         members: components["schemas"]["SellerMember"][];
                     };
+                };
+            };
+        };
+    };
+    "adminSellerOffers.list": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                productId?: string;
+                status?: "active" | "paused" | "withdrawn";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One page of offers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Pass as cursor for the next page. */
+                        nextCursor: string | null;
+                        offers: components["schemas"]["SellerOffer"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminSellerOffers.create": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The earliest expiry date of the stock on offer, YYYY-MM-DD.
+                     * @default null
+                     */
+                    expiryFrom?: string | null;
+                    /**
+                     * @description The latest expiry date of the stock on offer, YYYY-MM-DD.
+                     * @default null
+                     */
+                    expiryTo?: string | null;
+                    /**
+                     * @description Days from the order to the shipment.
+                     * @default 0
+                     */
+                    leadTimeDays?: number;
+                    /**
+                     * @description Warn when the available quantity falls to this or below.
+                     * @default 0
+                     */
+                    lowStockThreshold?: number;
+                    /**
+                     * @description The fewest packs a buyer may order.
+                     * @default 1
+                     */
+                    minOrderQuantity?: number;
+                    /**
+                     * @description A note to buyers about this offer, in whichever language it is written; shown as written.
+                     * @default null
+                     */
+                    note?: string | null;
+                    /**
+                     * @description Packs on the shelf now.
+                     * @default 0
+                     */
+                    onHand?: number;
+                    /**
+                     * @description Quantity price breaks; each must cost less per unit than the offer price and than every smaller tier. Replaces the whole list.
+                     * @default []
+                     */
+                    priceTiers?: components["schemas"]["PriceTierInput"][];
+                    /**
+                     * Format: uuid
+                     * @description A published catalog product.
+                     */
+                    productId: string;
+                    /** @description The price per pack for the minimum quantity, in pounds with at most two decimals. */
+                    unitPrice: components["schemas"]["Money"];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "adminSellerOffers.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "adminSellerOffers.update": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expiryFrom?: string | null;
+                    expiryTo?: string | null;
+                    leadTimeDays?: number;
+                    lowStockThreshold?: number;
+                    minOrderQuantity?: number;
+                    /** @description A note to buyers about this offer, in whichever language it is written; shown as written. */
+                    note?: string | null;
+                    /** @description Quantity price breaks; each must cost less per unit than the offer price and than every smaller tier. Replaces the whole list. */
+                    priceTiers?: components["schemas"]["PriceTierInput"][];
+                    unitPrice?: components["schemas"]["Money"];
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "adminSellerOffers.pause": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The paused offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "adminSellerOffers.resume": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The active offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "adminSellerOffers.setStock": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Packs on the shelf now. */
+                    onHand: number;
+                    /** @description The count you read before counting; the write happens only while it still holds (409 offers.stock_changed with the current count otherwise). */
+                    seen: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer with its stock. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "adminSellerOffers.withdraw": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The withdrawn offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
                 };
             };
         };
@@ -6507,6 +7560,115 @@ export interface operations {
             };
         };
     };
+    "offers.list": {
+        parameters: {
+            query: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                productId: string;
+                /** @description The buyer's governorate: only offers whose seller delivers there, with the delivery mode and fee. Left out, every active seller's offers, with no delivery shown. */
+                regionCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offers that pass, ranked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        offers: components["schemas"]["Offer"][];
+                    };
+                };
+            };
+        };
+    };
+    "offers.best": {
+        parameters: {
+            query: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description Product ids, comma separated, at most 48. */
+                productIds: string;
+                /** @description A governorate code from GET /v1/regions. */
+                regionCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One entry per product asked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        products: components["schemas"]["BestOffer"][];
+                    };
+                };
+            };
+        };
+    };
     "organizations.list": {
         parameters: {
             query?: {
@@ -8357,6 +9519,527 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SellerMember"];
+                };
+            };
+        };
+    };
+    "sellerOffers.list": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                productId?: string;
+                status?: "active" | "paused" | "withdrawn";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One page of offers. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Pass as cursor for the next page. */
+                        nextCursor: string | null;
+                        offers: components["schemas"]["SellerOffer"][];
+                    };
+                };
+            };
+        };
+    };
+    "sellerOffers.create": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description The earliest expiry date of the stock on offer, YYYY-MM-DD.
+                     * @default null
+                     */
+                    expiryFrom?: string | null;
+                    /**
+                     * @description The latest expiry date of the stock on offer, YYYY-MM-DD.
+                     * @default null
+                     */
+                    expiryTo?: string | null;
+                    /**
+                     * @description Days from the order to the shipment.
+                     * @default 0
+                     */
+                    leadTimeDays?: number;
+                    /**
+                     * @description Warn when the available quantity falls to this or below.
+                     * @default 0
+                     */
+                    lowStockThreshold?: number;
+                    /**
+                     * @description The fewest packs a buyer may order.
+                     * @default 1
+                     */
+                    minOrderQuantity?: number;
+                    /**
+                     * @description A note to buyers about this offer, in whichever language it is written; shown as written.
+                     * @default null
+                     */
+                    note?: string | null;
+                    /**
+                     * @description Packs on the shelf now.
+                     * @default 0
+                     */
+                    onHand?: number;
+                    /**
+                     * @description Quantity price breaks; each must cost less per unit than the offer price and than every smaller tier. Replaces the whole list.
+                     * @default []
+                     */
+                    priceTiers?: components["schemas"]["PriceTierInput"][];
+                    /**
+                     * Format: uuid
+                     * @description A published catalog product.
+                     */
+                    productId: string;
+                    /** @description The price per pack for the minimum quantity, in pounds with at most two decimals. */
+                    unitPrice: components["schemas"]["Money"];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "sellerOffers.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "sellerOffers.update": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    expiryFrom?: string | null;
+                    expiryTo?: string | null;
+                    leadTimeDays?: number;
+                    lowStockThreshold?: number;
+                    minOrderQuantity?: number;
+                    /** @description A note to buyers about this offer, in whichever language it is written; shown as written. */
+                    note?: string | null;
+                    /** @description Quantity price breaks; each must cost less per unit than the offer price and than every smaller tier. Replaces the whole list. */
+                    priceTiers?: components["schemas"]["PriceTierInput"][];
+                    unitPrice?: components["schemas"]["Money"];
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "sellerOffers.pause": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The paused offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "sellerOffers.resume": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The active offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "sellerOffers.setStock": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Packs on the shelf now. */
+                    onHand: number;
+                    /** @description The count you read before counting; the write happens only while it still holds (409 offers.stock_changed with the current count otherwise). */
+                    seen: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The offer with its stock. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
+                };
+            };
+        };
+    };
+    "sellerOffers.withdraw": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                offerId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The withdrawn offer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerOffer"];
                 };
             };
         };

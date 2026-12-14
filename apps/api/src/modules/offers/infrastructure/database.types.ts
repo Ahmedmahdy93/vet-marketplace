@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,24 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Offers {
+  createdAt: Generated<Timestamp>;
+  eventSequence: Generated<Int8>;
+  expiryFrom: Timestamp | null;
+  expiryTo: Timestamp | null;
+  id: Generated<string>;
+  leadTimeDays: Generated<number>;
+  minOrderQuantity: Generated<number>;
+  note: string | null;
+  noteLanguageCode: string | null;
+  productId: string;
+  sellerId: string;
+  status: Generated<string>;
+  unitPrice: DecimalString;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<Int8>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -42,13 +61,52 @@ export interface OutboxEvents {
   sequenceNumber: Int8;
 }
 
+export interface PriceTiers {
+  minQuantity: number;
+  offerId: string;
+  unitPrice: DecimalString;
+}
+
 export interface ProcessedEvents {
   consumer: string;
   eventId: string;
   processedAt: Generated<Timestamp>;
 }
 
+export interface Sellers {
+  isPlatform: Generated<boolean>;
+  minOrderValue: Generated<DecimalString>;
+  name: string;
+  regionCode: string;
+  score: Generated<number>;
+  sellerId: string;
+  sequenceNumber: Int8;
+  status: string;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface SellerZones {
+  fee: Generated<DecimalString>;
+  mode: string;
+  regionCode: string;
+  sellerId: string;
+}
+
+export interface StockLevels {
+  averageCost: DecimalString | null;
+  lowStockThreshold: Generated<number>;
+  offerId: string;
+  onHand: Generated<number>;
+  reserved: Generated<number>;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface DB {
+  offers: Offers;
   outboxEvents: OutboxEvents;
+  priceTiers: PriceTiers;
   processedEvents: ProcessedEvents;
+  sellers: Sellers;
+  sellerZones: SellerZones;
+  stockLevels: StockLevels;
 }

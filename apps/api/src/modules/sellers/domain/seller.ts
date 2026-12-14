@@ -156,17 +156,6 @@ export function normalizeTaxNumber(raw: string): string | undefined {
 }
 
 /**
- * The language of text a person wrote, from its script (architecture doc, "Multilingual data":
- * detected from the script when saved). Arabic letters make it Arabic; otherwise English, the
- * only other active language. Text without letters counts as Arabic, the default language.
- */
-export function languageOfText(text: string): Language {
-  const arabic = (text.match(/\p{Script=Arabic}/gu) ?? []).length;
-  const latin = (text.match(/\p{Script=Latin}/gu) ?? []).length;
-  return arabic >= latin ? 'ar' : 'en';
-}
-
-/**
  * A value the audit log must not quote, reduced to a fingerprint: staff see that the field
  * changed and can tell two values apart, but the registration numbers and the address stay in
  * the sellers table.

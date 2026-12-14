@@ -4,7 +4,6 @@ import { diffFlat } from '../../../shared/events/flat-diff.js';
 import {
   describeZones,
   flattenSeller,
-  languageOfText,
   nextStatus,
   normalizeTaxNumber,
   type Seller,
@@ -58,14 +57,6 @@ describe('seller text and numbers', () => {
     expect(normalizeTaxNumber(' 123 456 789 ')).toBe('123456789');
     expect(normalizeTaxNumber('12345678')).toBeUndefined();
     expect(normalizeTaxNumber('12345678a')).toBeUndefined();
-  });
-
-  it('tells the language of written text from its script', () => {
-    expect(languageOfText('مستلزمات بيطرية من القاهرة')).toBe('ar');
-    expect(languageOfText('Vet supplies from Cairo')).toBe('en');
-    expect(languageOfText('مستلزمات Vet من القاهرة')).toBe('ar');
-    expect(languageOfText('Vitamin E 50 mg للحيوانات')).toBe('en');
-    expect(languageOfText('12345')).toBe('ar');
   });
 });
 
