@@ -15,6 +15,20 @@ const ACTION_KEYS: Record<
   | 'productPublished'
   | 'productUnpublished'
   | 'productDeleted'
+  | 'sellerCreated'
+  | 'sellerUpdated'
+  | 'sellerZonesReplaced'
+  | 'sellerApproved'
+  | 'sellerSuspended'
+  | 'sellerReinstated'
+  | 'sellerClosed'
+  | 'sellerScored'
+  | 'sellerMemberJoined'
+  | 'sellerMemberRoleChanged'
+  | 'sellerMemberRemoved'
+  | 'stopWordsReplaced'
+  | 'synonymsCreated'
+  | 'synonymsDeleted'
 > = {
   'settings.updated': 'settingsUpdated',
   'feature_switch.toggled': 'featureToggled',
@@ -24,6 +38,20 @@ const ACTION_KEYS: Record<
   'product.published': 'productPublished',
   'product.unpublished': 'productUnpublished',
   'product.deleted': 'productDeleted',
+  'seller.created': 'sellerCreated',
+  'seller.updated': 'sellerUpdated',
+  'seller.delivery_zones_replaced': 'sellerZonesReplaced',
+  'seller.approved': 'sellerApproved',
+  'seller.suspended': 'sellerSuspended',
+  'seller.reinstated': 'sellerReinstated',
+  'seller.closed': 'sellerClosed',
+  'seller.scored': 'sellerScored',
+  'seller.member_joined': 'sellerMemberJoined',
+  'seller.member_role_changed': 'sellerMemberRoleChanged',
+  'seller.member_removed': 'sellerMemberRemoved',
+  'stop_words.replaced': 'stopWordsReplaced',
+  'synonyms.created': 'synonymsCreated',
+  'synonyms.deleted': 'synonymsDeleted',
 };
 
 type EntityKey =
@@ -36,7 +64,10 @@ type EntityKey =
   | 'manufacturer'
   | 'species'
   | 'activeIngredient'
-  | 'packUnit';
+  | 'packUnit'
+  | 'seller'
+  | 'stopWords'
+  | 'synonymGroup';
 
 const ENTITY_KEYS: Record<string, EntityKey> = {
   'platform.settings': 'settings',
@@ -49,6 +80,9 @@ const ENTITY_KEYS: Record<string, EntityKey> = {
   'catalog.species': 'species',
   'catalog.active_ingredient': 'activeIngredient',
   'catalog.pack_unit': 'packUnit',
+  'sellers.seller': 'seller',
+  'search.stop_words': 'stopWords',
+  'search.synonym_group': 'synonymGroup',
 };
 
 /** A catalog term's action: `<term>.created|updated|deleted`, worded with the term's kind. */
@@ -78,6 +112,22 @@ const FIELD_KEYS = [
   'code',
   'parentId',
   'position',
+  'name',
+  'legalName',
+  'commercialRegisterNumber',
+  'taxNumber',
+  'vatRegisteredFrom',
+  'regionCode',
+  'city',
+  'addressLine',
+  'about',
+  'minOrderValue',
+  'score',
+  'isPlatform',
+  'deliveryZones',
+  'members',
+  'language',
+  'words',
 ] as const;
 type FieldKey = (typeof FIELD_KEYS)[number];
 const isFieldKey = (field: string): field is FieldKey =>
@@ -88,19 +138,31 @@ type Status = (typeof STATUSES)[number];
 const isStatus = (value: unknown): value is Status =>
   typeof value === 'string' && (STATUSES as readonly string[]).includes(value);
 
+const SELLER_STATUSES = ['pending', 'active', 'suspended', 'closed'] as const;
+type SellerStatus = (typeof SELLER_STATUSES)[number];
+const isSellerStatus = (value: unknown): value is SellerStatus =>
+  typeof value === 'string' && (SELLER_STATUSES as readonly string[]).includes(value);
+
 const valueOf = (record: AuditEntry['before'], field: string): unknown => record?.[field];
 
 /** One value of a change, in words where the field has them. */
 function Value({ field, value }: { field: string; value: unknown }) {
   const t = useTranslations('admin.auditLog');
   const statuses = useTranslations('organizations.statuses');
+  const sellerStatuses = useTranslations('admin.sellers.statuses');
   const format = useFormatter();
   if (value === null || value === undefined) {
     return <span className="text-muted-foreground">{t('none')}</span>;
   }
   if (typeof value === 'boolean') return <>{t(value ? 'on' : 'off')}</>;
+  if (field === 'isPlatform' && typeof value === 'number')
+    return <>{t(value === 1 ? 'on' : 'off')}</>;
   if (typeof value === 'number') return <span dir="ltr">{format.number(value, 'integer')}</span>;
+  if (Array.isArray(value)) {
+    return <span dir="auto">{value.map((item) => String(item)).join(', ')}</span>;
+  }
   if (field === 'verificationStatus' && isStatus(value)) return <>{statuses(value)}</>;
+  if (field === 'status' && isSellerStatus(value)) return <>{sellerStatuses(value)}</>;
   if (field === 'defaultCommissionPercent' && typeof value === 'string') {
     return <span dir="ltr">{t('percent', { value })}</span>;
   }

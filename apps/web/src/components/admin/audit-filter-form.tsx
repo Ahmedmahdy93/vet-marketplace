@@ -18,6 +18,9 @@ const ENTITY_KEYS = {
   'catalog.species': 'species',
   'catalog.active_ingredient': 'activeIngredient',
   'catalog.pack_unit': 'packUnit',
+  'sellers.seller': 'seller',
+  'search.stop_words': 'stopWords',
+  'search.synonym_group': 'synonymGroup',
 } as const satisfies Record<(typeof AUDIT_ENTITY_TYPES)[number], string>;
 
 /** A GET form: the filters live in the URL, so a filtered view can be shared and paged. */

@@ -194,6 +194,10 @@ export class KyselyProductsRepository implements ProductsRepository {
       if (filter.categoryIds.length === 0) return { products: [], nextCursor: null };
       query = query.where('categoryId', 'in', [...filter.categoryIds]);
     }
+    if (filter.ids !== undefined) {
+      if (filter.ids.length === 0) return { products: [], nextCursor: null };
+      query = query.where('id', 'in', [...filter.ids]);
+    }
     if (filter.brandId !== undefined) query = query.where('brandId', '=', filter.brandId);
     if (filter.manufacturerId !== undefined) {
       query = query.where('manufacturerId', '=', filter.manufacturerId);

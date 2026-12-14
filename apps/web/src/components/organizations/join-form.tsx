@@ -29,7 +29,7 @@ export function JoinForm({ action, initialCode }: JoinFormProps) {
         defaultValue={values.code}
         autoComplete="off"
         dir="ltr"
-        pattern="[A-Za-z0-9_-]{22}"
+        pattern="[A-Za-z0-9_\-]{22}"
         maxLength={22}
         required
       />

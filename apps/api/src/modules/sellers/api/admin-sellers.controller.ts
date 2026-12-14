@@ -14,6 +14,7 @@ import {
   AdminCreateSellerRequest,
   AdminSellerListQuery,
   CreateSellerInviteRequest,
+  ReplaceDeliveryZonesRequest,
   SellerCommandRequest,
   SellerIdParam,
   SellerInviteCreatedResponse,
@@ -97,6 +98,26 @@ export class AdminSellersController {
   ): Promise<z.infer<typeof SellerResponse>> {
     this.context.setSeller(sellerId);
     return sellerBody(await this.sellers.update(sellerId, body), null);
+  }
+
+  @Put(':sellerId/delivery-zones')
+  @Roles('admin')
+  @ApiOperation({
+    summary: 'Set the governorates a seller delivers to',
+    description:
+      'For a seller whose team is not on the platform yet, such as the first supplier: the whole list at once, as its owner would send it to PUT /v1/sellers/{sellerId}/delivery-zones. Send the version you read; 409 common.version_conflict when it changed since.',
+  })
+  @ApiOkResponse({ description: 'The seller with its zones.', standardSchema: SellerResponse })
+  async replaceDeliveryZones(
+    @Param('sellerId', { schema: SellerIdParam }) sellerId: string,
+    @Body({ schema: ReplaceDeliveryZonesRequest })
+    body: z.infer<typeof ReplaceDeliveryZonesRequest>,
+  ): Promise<z.infer<typeof SellerResponse>> {
+    this.context.setSeller(sellerId);
+    return sellerBody(
+      await this.sellers.replaceDeliveryZones(sellerId, body.zones, body.version),
+      null,
+    );
   }
 
   @Put(':sellerId/score')

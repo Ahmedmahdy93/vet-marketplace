@@ -579,6 +579,17 @@ describe('catalog: products', () => {
     expect(
       ((await list(ops, `?categoryId=${care.id}`)).body as { products: ProductBody[] }).products,
     ).toHaveLength(1);
+    // Other screens name the products they point at (an offer names its product) by id.
+    expect(
+      (
+        (await list(ops, `?ids=${product.id},${arabicOnly.id}`)).body as {
+          products: ProductBody[];
+        }
+      ).products
+        .map((row) => row.id)
+        .sort(),
+    ).toEqual([product.id, arabicOnly.id].sort());
+    expect((await list(ops, '?ids=nope')).status).toBe(422);
 
     const firstPage = (await list(ops, '?limit=1')).body as {
       products: ProductBody[];
