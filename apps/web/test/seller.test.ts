@@ -9,7 +9,11 @@ import {
   latestReason,
   myOffersExportHref,
   myOffersHref,
+  myOrderPath,
+  myPaymentsPath,
+  myProofPath,
   myRequestsHref,
+  myStatementPath,
   newOfferHref,
   nextSteps,
   offerExportParams,
@@ -47,12 +51,21 @@ describe('seller dashboard paths', () => {
     expect(SELLER_AREA_SECTIONS.overview).toBe('');
     expect(Object.keys(SELLER_AREA_SECTIONS)).toEqual([
       'overview',
+      'orders',
+      'payments',
       'offers',
       'requests',
+      'statements',
       'profile',
       'zones',
       'team',
     ]);
+    expect(myOrderPath(SELLER, OTHER)).toBe(`/seller/${SELLER}/orders/${OTHER}`);
+    expect(myProofPath(SELLER, OTHER, SELLER)).toBe(
+      `/seller/${SELLER}/orders/${OTHER}/proofs/${SELLER}`,
+    );
+    expect(myPaymentsPath(SELLER)).toBe(`/seller/${SELLER}/payments`);
+    expect(myStatementPath(SELLER, OTHER)).toBe(`/seller/${SELLER}/statements/${OTHER}`);
   });
 
   it('sends a person with one store straight to it, and the others to the choice', () => {

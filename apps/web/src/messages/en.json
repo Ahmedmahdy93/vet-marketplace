@@ -292,6 +292,7 @@
       "auditLog": "Audit log",
       "catalog": "Catalog",
       "sellers": "Sellers",
+      "orders": "Orders",
       "search": "Search",
       "stock": "Own stock",
       "notifications": "Notifications"
@@ -428,7 +429,13 @@
         "productRequest": "Product request",
         "offer": "Offer",
         "template": "Message template",
-        "delivery": "Message delivery"
+        "delivery": "Message delivery",
+        "order": "Order",
+        "payment": "Payment",
+        "paymentProof": "Payment proof",
+        "instapayAccount": "InstaPay address",
+        "commissionAgreement": "Commission agreement",
+        "promoPeriod": "Promo period"
       },
       "actions": {
         "settingsUpdated": "Settings changed",
@@ -461,7 +468,16 @@
         "requestRejected": "Product request declined",
         "stockReceived": "Stock received",
         "templateUpdated": "Message template changed",
-        "testMessageSent": "Test message sent"
+        "testMessageSent": "Test message sent",
+        "proofRejected": "Payment proof rejected",
+        "instapaySet": "InstaPay address set",
+        "instapayTurnedOff": "InstaPay turned off",
+        "agreementSet": "Commission percent set",
+        "agreementEnded": "Commission agreement ended",
+        "promoSet": "Promo period added",
+        "promoEnded": "Promo period ended",
+        "orderStep": "Order moved to {status}",
+        "paymentStep": "Payment moved to {status}"
       },
       "fields": {
         "enabled": "Enabled",
@@ -514,7 +530,16 @@
         "channels": "Channels",
         "userId": "Person",
         "languageCode": "Language",
-        "requestedAt": "Requested at"
+        "requestedAt": "Requested at",
+        "reason": "Reason",
+        "shipment": "Shipment",
+        "courierName": "Courier",
+        "trackingNumber": "Tracking number",
+        "refundReference": "Refund reference",
+        "address": "Address",
+        "commissionPercent": "Commission",
+        "startsAt": "Starts",
+        "endsAt": "Ends"
       },
       "on": "On",
       "off": "Off",
@@ -523,7 +548,8 @@
       "percent": "{value}%",
       "request": "Request",
       "older": "Older entries",
-      "amount": "EGP {value}"
+      "amount": "EGP {value}",
+      "allCategories": "All categories"
     },
     "catalog": {
       "nav": {
@@ -898,6 +924,15 @@
         "expires": "Valid until {date}",
         "role": "Role for the new person",
         "submit": "Create an invite code"
+      },
+      "orders": "Orders",
+      "statements": "Statements",
+      "commission": "Commission",
+      "payments": {
+        "title": "Payment methods",
+        "intro": "Buyers pay this store in cash on delivery, or by InstaPay once it has an address. Every change of the address is in the audit log, masked.",
+        "instapayOff": "InstaPay: off. Buyers pay this store in cash on delivery only.",
+        "instapayOn": "InstaPay: on, to"
       }
     },
     "offers": {
@@ -1384,6 +1419,95 @@
         "apply": "Apply",
         "clear": "Clear"
       }
+    },
+    "sales": {
+      "nav": {
+        "label": "Sales sections",
+        "orders": "Orders",
+        "payments": "Payments",
+        "statements": "Statements"
+      }
+    },
+    "orders": {
+      "title": "Orders",
+      "intro": "Every store's orders, newest first. Open one to follow it, or to move it a step with a reason.",
+      "empty": "No orders yet.",
+      "emptyFiltered": "No orders match these filters.",
+      "narrowed": "Showing the orders of one store or one buyer.",
+      "showAll": "Show every order",
+      "back": "All orders",
+      "steps": "Change the status",
+      "stepsIntro": "Staff can take any step the order allows. The seller's team is told, and the buyer reads the reason in the order history.",
+      "awaitingPayment": "This InstaPay order ships only once its payment is confirmed.",
+      "nothingToDo": "This order takes no more steps.",
+      "sellerPayment": "A marketplace seller's payment: the seller's team confirms and refunds it. Staff act only on the platform store's payments.",
+      "confirmPayment": "Confirm the payment",
+      "confirmPaymentQuestion": "Confirm that the money arrived?",
+      "refundTitle": "Record the refund"
+    },
+    "payments": {
+      "title": "Payments",
+      "intro": "The payment of every order, newest first. Staff work the platform store's payments; each seller's team works its own.",
+      "empty": "No payments yet.",
+      "emptyFiltered": "No payments match these filters."
+    },
+    "statements": {
+      "title": "Statements",
+      "intro": "Every store's monthly statements, newest first, issued at 03:00 Cairo time on the 1st for the orders that closed the month before.",
+      "empty": "No statements yet.",
+      "emptyFiltered": "No statements match these filters.",
+      "back": "All statements",
+      "seller": "The store",
+      "commission": "Its commission",
+      "run": {
+        "title": "Issue the missing statements of a month",
+        "intro": "Queues a statement for every store whose order lines of the month still wait for one, as the run on the 1st does: after a failed job, for example. A store that already has the month's statement keeps it.",
+        "month": "Month",
+        "monthHint": "A month that has ended in Cairo.",
+        "submit": "Queue the statements",
+        "confirm": "Queue the missing statements of this month?",
+        "queued": "{count, plural, =0 {No store has lines waiting for this month.} one {Queued the statement of {n} store.} other {Queued the statements of {n} stores.}}"
+      }
+    },
+    "commission": {
+      "pageTitle": "Commission of {name}",
+      "title": "Commission",
+      "intro": "The percent the platform keeps on this store's sales. A new percent applies to orders placed from its start; orders already placed keep theirs. Every change is in the audit log.",
+      "agreementForm": {
+        "title": "Set a percent",
+        "category": "For",
+        "allCategories": "All categories",
+        "categoryHint": "A category covers the categories under it. The agreement in effect for the same choice ends where this one starts.",
+        "percent": "Commission percent",
+        "percentHint": "From 0 to 100, at most two decimals, such as 7.5.",
+        "startsOn": "From (optional)",
+        "startsOnHint": "Empty or today: from now. A later day: from midnight, Cairo time.",
+        "reason": "Reason (optional)",
+        "reasonHint": "Kept with the agreement and in the audit log. The store's team reads it.",
+        "submit": "Set the percent",
+        "confirm": "Set this percent? The agreement in effect for the same choice ends where it starts, and any planned after it is withdrawn.",
+        "saved": "Saved. The percent applies to orders placed from its start."
+      },
+      "promoForm": {
+        "title": "Add a promo period",
+        "percent": "Commission percent during the promo",
+        "percentHint": "Empty for 0%: no commission.",
+        "startsOn": "From (optional)",
+        "startsOnHint": "Empty or today: from now. A later day: from midnight, Cairo time.",
+        "lastDay": "Last day",
+        "lastDayHint": "The promo ends at midnight after this day, Cairo time.",
+        "reason": "Reason (optional)",
+        "reasonHint": "Kept with the promo and in the audit log. The store's team reads it.",
+        "submit": "Add the promo",
+        "confirm": "Add this promo? It replaces every agreement of the store while it lasts, a promo in effect ends where it starts, and any planned after it is withdrawn.",
+        "saved": "Saved. The promo percent applies to orders placed while it lasts."
+      },
+      "end": {
+        "endNow": "End now",
+        "withdraw": "Withdraw",
+        "endConfirm": "End this now? The next percent that applies takes over from now.",
+        "withdrawConfirm": "Withdraw this before it starts?"
+      }
     }
   },
   "csvImport": {
@@ -1620,8 +1744,11 @@
     "nav": {
       "label": "Store sections",
       "overview": "Overview",
+      "orders": "Orders",
+      "payments": "Payments",
       "offers": "Offers",
       "requests": "Product requests",
+      "statements": "Statements",
       "profile": "Profile",
       "zones": "Delivery zones",
       "team": "Team"
@@ -1784,6 +1911,41 @@
       "expires": "Valid until {date}",
       "revoke": "Revoke",
       "revokeConfirm": "Revoke this invite?"
+    },
+    "orders": {
+      "title": "Orders",
+      "intro": "Orders for your store, newest first. Accept new ones, ship accepted ones and mark them delivered. A late order carries a flag.",
+      "empty": "No orders yet.",
+      "emptyFiltered": "No orders match these filters.",
+      "back": "All orders",
+      "next": "What to do now",
+      "awaitingPayment": "This order is paid by InstaPay: it ships once you confirm the transfer in the payment below.",
+      "nothingToDo": "Nothing to do on this order now.",
+      "confirmPayment": "Confirm the payment",
+      "confirmPaymentQuestion": "Confirm that the money arrived in the store's InstaPay account?",
+      "refundTitle": "Record the refund"
+    },
+    "payments": {
+      "title": "Payments",
+      "intro": "How buyers pay your store, and the payment of every order, newest first.",
+      "empty": "No payments match.",
+      "methods": {
+        "title": "Payment methods",
+        "intro": "At checkout, buyers choose one for each store in their cart.",
+        "cod": "Cash on delivery: always on.",
+        "instapayOff": "InstaPay: off. Add an address to take transfers.",
+        "instapayOn": "InstaPay: on, to",
+        "ownersOnly": "Only the store's owners change the InstaPay address."
+      }
+    },
+    "statements": {
+      "title": "Statements",
+      "intro": "What the store pays the platform: the commission set by the platform team, and the monthly statements.",
+      "statementsTitle": "Monthly statements",
+      "statementsIntro": "Issued on the 1st for the orders that closed the month before, each line with the commission frozen when its order was placed.",
+      "empty": "No statements yet.",
+      "emptyFiltered": "No statements match these filters.",
+      "back": "All statements"
     }
   },
   "buyer": {
@@ -1876,9 +2038,7 @@
       "intro": "Every order placed for this organization, newest first.",
       "filters": {
         "status": "Status",
-        "anyStatus": "Any status",
-        "apply": "Filter",
-        "clear": "Clear"
+        "anyStatus": "Any status"
       },
       "placed": {
         "title": "Checkout {number} is placed",
@@ -1894,16 +2054,7 @@
     },
     "order": {
       "back": "All orders",
-      "title": "Order {number}",
-      "placedOn": "Placed {date}",
-      "lines": "Items",
-      "quantityAt": "{count, plural, one {{n} pack at {price}} other {{n} packs at {price}}}",
-      "linesTotal": "Items",
-      "deliveryFee": "Delivery",
-      "rounding": "Rounding",
-      "totalDue": "Total due",
       "payment": {
-        "title": "Payment",
         "transfer": "Transfer <strong>{amount}</strong> by InstaPay to <ltr>{address}</ltr>, then send the proof of the transfer below. The seller ships once the transfer is confirmed.",
         "cash": "Pay {amount} in cash when the order arrives.",
         "refundDue": "A refund of {amount} is due to you.",
@@ -1911,10 +2062,6 @@
         "refundedWithReference": "Refunded on {date}, reference {reference}."
       },
       "proof": {
-        "list": "Proofs sent",
-        "referenceIs": "Reference:",
-        "fileAttached": "Receipt attached",
-        "rejected": "Rejected: {reason}",
         "title": "Send the proof of the transfer",
         "intro": "Send the reference of the transfer, a picture of the receipt, or both. The seller checks it and confirms the payment.",
         "reference": "Transfer reference",
@@ -1930,20 +2077,6 @@
         "submit": "Send the proof",
         "sent": "Proof sent. The seller checks it and confirms the payment."
       },
-      "delivery": "Delivery",
-      "shipTo": "Delivery address",
-      "contact": "Contact",
-      "shipment": "Shipment",
-      "shippedOn": "Shipped {date}",
-      "tracking": "Tracking number",
-      "history": "History",
-      "actors": {
-        "buyer": "by your team",
-        "seller": "by the seller",
-        "staff": "by the platform team",
-        "system": "automatically"
-      },
-      "reason": "Reason: {reason}",
       "actions": "Actions",
       "reorderHint": "Puts the same items back in the cart at the current prices, from the same seller while it still sells them.",
       "reorder": "Order again",
@@ -1955,5 +2088,245 @@
         "submit": "Cancel the order"
       }
     }
+  },
+  "filters": {
+    "apply": "Filter",
+    "clear": "Clear"
+  },
+  "orderParts": {
+    "title": "Order {number}",
+    "placedOn": "Placed {date}",
+    "open": "Open",
+    "lines": "Items",
+    "quantityAt": "{count, plural, one {{n} pack at {price}} other {{n} packs at {price}}}",
+    "commission": "Commission {percent}: {amount}",
+    "linesTotal": "Items",
+    "deliveryFee": "Delivery",
+    "rounding": "Rounding",
+    "totalDue": "Total due",
+    "commissionTotal": "Commission on this order",
+    "delivery": "Delivery",
+    "buyer": "Buyer",
+    "taxNumber": "Tax number",
+    "shipTo": "Delivery address",
+    "contact": "Contact",
+    "shipment": "Shipment",
+    "shippedOn": "Shipped {date}",
+    "tracking": "Tracking number",
+    "history": "History",
+    "reason": "Reason: {reason}",
+    "overdue": {
+      "not_accepted": "Late to accept",
+      "not_shipped": "Late to ship"
+    },
+    "actors": {
+      "buyer": {
+        "buyer": "by your team",
+        "seller": "by the seller",
+        "staff": "by the platform team",
+        "system": "automatically"
+      },
+      "seller": {
+        "buyer": "by the buyer",
+        "seller": "by your team",
+        "staff": "by the platform team",
+        "system": "automatically"
+      },
+      "staff": {
+        "buyer": "by the buyer",
+        "seller": "by the seller",
+        "staff": "by staff",
+        "system": "automatically"
+      }
+    },
+    "payment": {
+      "title": "Payment",
+      "proofs": "Proofs sent",
+      "referenceIs": "Reference:",
+      "fileAttached": "Receipt attached",
+      "openFile": "Open the receipt",
+      "rejected": "Rejected: {reason}"
+    }
+  },
+  "orderDesk": {
+    "steps": {
+      "accepted": {
+        "title": "Accept the order",
+        "hint": "You will supply it. The buyer is told, and an InstaPay buyer learns where to transfer.",
+        "submit": "Accept",
+        "confirm": "Accept this order?"
+      },
+      "rejected": {
+        "title": "Reject the order",
+        "hint": "When you cannot supply it. The packs held for it go back on sale.",
+        "submit": "Reject",
+        "confirm": "Reject this order? This cannot be undone."
+      },
+      "shipped": {
+        "title": "Mark as shipped",
+        "hint": "When the order leaves with a courier or your own driver. The buyer is told.",
+        "submit": "Mark as shipped",
+        "confirm": "Mark this order as shipped?"
+      },
+      "delivered": {
+        "title": "Mark as delivered",
+        "hint": "When the buyer has the order. Cash on delivery counts as paid then.",
+        "submit": "Mark as delivered",
+        "confirm": "Mark this order as delivered? This cannot be undone."
+      },
+      "delivery_failed": {
+        "title": "Delivery failed",
+        "hint": "When the order came back undelivered. Its packs return to stock.",
+        "submit": "Record the failed delivery",
+        "confirm": "Record that this delivery failed? This cannot be undone."
+      },
+      "cancelled": {
+        "title": "Cancel the order",
+        "hint": "When the order cannot go ahead after all. The packs held for it go back on sale.",
+        "submit": "Cancel the order",
+        "confirm": "Cancel this order? This cannot be undone."
+      }
+    },
+    "reason": "Reason",
+    "reasonHint": "The buyer reads it.",
+    "courierName": "Courier (optional)",
+    "courierHint": "The delivery company; leave it empty for your own driver.",
+    "trackingNumber": "Tracking number (optional)",
+    "staff": {
+      "confirm": "Change the status of this order? The seller and the buyer are told.",
+      "status": "New status",
+      "chooseStatus": "Choose a status",
+      "reason": "Reason",
+      "reasonHint": "Kept in the order history and the audit log. The seller and the buyer read it.",
+      "shipmentHint": "When shipping, the courier and the tracking number are optional.",
+      "submit": "Change the status"
+    },
+    "payment": {
+      "amount": "Amount",
+      "instapayAddress": "Transfer to",
+      "confirmedAt": "Confirmed",
+      "byDelivery": "on delivery",
+      "refundedAt": "Refunded",
+      "notes": {
+        "pendingInstapay": "Waiting for the transfer. Once the money shows in the InstaPay account above, confirm the payment: the order ships after that.",
+        "pendingCashOwnStock": "Cash on delivery for the platform stock: confirm the payment once the courier hands over the cash.",
+        "pendingCash": "Cash on delivery: the payment counts as confirmed when the order is marked delivered.",
+        "refundDue": "The order ended after the money arrived. Send it back to the buyer, then record the refund.",
+        "failed": "The order ended before any money arrived. If a transfer comes anyway, confirm it so the refund shows as due."
+      },
+      "proofWaiting": "Proof to check",
+      "ownStock": "Platform stock",
+      "proofRejected": "Proof rejected. The buyer is told why.",
+      "rejectProof": "Reject this proof",
+      "rejectReason": "Why it does not show the money",
+      "rejectReasonHint": "The buyer reads it and can send another proof.",
+      "rejectSubmit": "Reject the proof",
+      "refundConfirm": "Record that the money went back to the buyer? This cannot be undone.",
+      "refundReference": "Refund reference (optional)",
+      "refundReferenceHint": "The reference of the transfer back to the buyer: Latin letters, digits and symbols, up to 100 characters.",
+      "refundSubmit": "Record the refund"
+    },
+    "instapay": {
+      "address": "InstaPay address",
+      "addressHint": "An InstaPay address such as name@instapay, or the mobile number registered with InstaPay. Buyers transfer to it and see it on their orders.",
+      "saved": "Saved. New InstaPay orders go to this address.",
+      "save": "Save",
+      "turnOff": "Turn off InstaPay",
+      "turnOffConfirm": "Turn off InstaPay? Buyers can then pay this store in cash on delivery only. Orders already placed keep their address."
+    },
+    "filters": {
+      "status": "Status",
+      "anyStatus": "Any status",
+      "overdue": "Late",
+      "allOrders": "All orders",
+      "overdueKinds": {
+        "any": "Late in any way",
+        "not_accepted": "Late to accept",
+        "not_shipped": "Late to ship"
+      },
+      "method": "Method",
+      "anyMethod": "Any method",
+      "proofs": "Proofs",
+      "allPayments": "All payments",
+      "proofWaiting": "A proof to check",
+      "noProofWaiting": "No proof to check",
+      "number": "Order or checkout number",
+      "placedFrom": "Placed from",
+      "placedTo": "Placed until",
+      "store": "Store",
+      "anyStore": "Any store",
+      "ownStock": "Platform stock",
+      "marketplace": "Marketplace sellers",
+      "more": "Older"
+    }
+  },
+  "statements": {
+    "statuses": {
+      "open": "Due",
+      "settled": "Settled"
+    },
+    "title": "Statement for {month}",
+    "lineCount": "{count, plural, =0 {No lines} one {{n} line} other {{n} lines}}",
+    "dueOn": "due {date}",
+    "open": "Open",
+    "issuedOn": "Issued {date}",
+    "totals": {
+      "title": "What the store pays",
+      "openIntro": "The commission on the sales below and the VAT on it, due by the date at the end.",
+      "settledIntro": "Nothing is due for this month.",
+      "sales": "Sales on these lines",
+      "commission": "Commission",
+      "adjustments": "Adjustments",
+      "vat": "VAT ({percent}) on the commission",
+      "vatNoRate": "VAT on the commission (no rate on record)",
+      "totalDue": "Total due",
+      "dueDate": "Due by"
+    },
+    "lines": {
+      "title": "Lines",
+      "intro": "Every order line billed, with the commission frozen when the order was placed.",
+      "none": "No lines.",
+      "closedOn": "closed {date}",
+      "sources": {
+        "promo": "promo period",
+        "agreement": "agreement",
+        "default": "platform default"
+      },
+      "unknownProduct": "A product no longer listed"
+    },
+    "filters": {
+      "month": "Month",
+      "status": "Status",
+      "anyStatus": "Any status",
+      "more": "Older statements"
+    }
+  },
+  "commissionTerms": {
+    "inEffect": "Commission in effect",
+    "inEffectIntro": "The percent kept now on a sale of a product that has no category agreement.",
+    "sources": {
+      "promo": "Promo period",
+      "agreement": "Agreement",
+      "default": "Platform default"
+    },
+    "agreements": "Agreements",
+    "agreementsIntro": "A percent for one category and the categories under it, or for all categories. Every order keeps the percent of the day it was placed. Latest start first.",
+    "promoPeriods": "Promo periods",
+    "promoIntro": "A percent that replaces every agreement for a while, such as a store's first commission-free months. Latest start first.",
+    "noAgreements": "No agreements: the platform default applies.",
+    "noPromos": "No promo periods.",
+    "allCategories": "All categories",
+    "unknownCategory": "A category no longer listed",
+    "everyProduct": "Every product",
+    "openEnded": "From {from}, until changed",
+    "fromTo": "From {from} to {to}",
+    "states": {
+      "planned": "Planned",
+      "current": "In effect",
+      "ended": "Ended",
+      "withdrawn": "Withdrawn"
+    },
+    "reason": "Reason: {reason}",
+    "byApproval": "Set when the store was approved"
   }
 }

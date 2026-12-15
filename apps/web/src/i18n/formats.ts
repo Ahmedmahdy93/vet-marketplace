@@ -28,5 +28,7 @@ export const formats: Formats = {
       minute: 'numeric',
       numberingSystem: 'latn',
     },
+    /** A calendar month from the API (YYYY-MM), such as a statement's month, read as its 1st. */
+    month: { month: 'long', year: 'numeric', numberingSystem: 'latn', timeZone: 'UTC' },
   },
 };

@@ -31,8 +31,11 @@ export const sellerAreaPath = (sellerId: string, sub = ''): string =>
 /** The sections of one store's dashboard, in the order of its tabs. */
 export const SELLER_AREA_SECTIONS = {
   overview: '',
+  orders: '/orders',
+  payments: '/payments',
   offers: '/offers',
   requests: '/requests',
+  statements: '/statements',
   profile: '/profile',
   zones: '/delivery-zones',
   team: '/team',
@@ -47,6 +50,19 @@ export const myRequestsPath = (sellerId: string, sub = ''): string =>
   sellerAreaPath(sellerId, `${SELLER_AREA_SECTIONS.requests}${sub}`);
 export const myRequestPath = (sellerId: string, requestId: string): string =>
   myRequestsPath(sellerId, `/${requestId}`);
+export const myOrdersPath = (sellerId: string, sub = ''): string =>
+  sellerAreaPath(sellerId, `${SELLER_AREA_SECTIONS.orders}${sub}`);
+export const myOrderPath = (sellerId: string, orderId: string): string =>
+  myOrdersPath(sellerId, `/${orderId}`);
+/** Opens a proof's receipt for the store's team: a route that answers with a short-lived link. */
+export const myProofPath = (sellerId: string, orderId: string, proofId: string): string =>
+  myOrdersPath(sellerId, `/${orderId}/proofs/${proofId}`);
+export const myPaymentsPath = (sellerId: string): string =>
+  sellerAreaPath(sellerId, SELLER_AREA_SECTIONS.payments);
+export const myStatementsPath = (sellerId: string, sub = ''): string =>
+  sellerAreaPath(sellerId, `${SELLER_AREA_SECTIONS.statements}${sub}`);
+export const myStatementPath = (sellerId: string, statementId: string): string =>
+  myStatementsPath(sellerId, `/${statementId}`);
 
 const trimmed = (value: string | undefined): string => value?.trim() ?? '';
 

@@ -1,14 +1,21 @@
 import { CircleCheck } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { OrderFilterForm } from '@/components/orders/order-filter-form';
+import { FilterForm } from '@/components/forms/filter-form';
 import { OrderStatusBadge } from '@/components/orders/status-badges';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { price } from '@/lib/money';
-import { orderFilterFrom, orderPath, ordersHref, ordersPath, placedFrom } from '@/lib/orders/forms';
+import {
+  ORDER_STATUSES,
+  orderFilterFrom,
+  orderPath,
+  ordersHref,
+  ordersPath,
+  placedFrom,
+} from '@/lib/orders/forms';
 import { loadOrders } from '@/lib/orders/server';
 
 interface PageProps {
@@ -32,10 +39,11 @@ export default async function OrdersPage({ params, searchParams }: PageProps) {
   const query = await searchParams;
   const filter = orderFilterFrom(query);
   const placed = placedFrom(query);
-  const [{ items, nextCursor }, t, methods, format] = await Promise.all([
+  const [{ items, nextCursor }, t, methods, statuses, format] = await Promise.all([
     loadOrders(locale, organizationId, filter),
     getTranslations('buyer.orders'),
     getTranslations('buyer.paymentMethods'),
+    getTranslations('buyer.orderStatuses'),
     getFormatter(),
   ]);
   const justPlaced =
@@ -58,7 +66,19 @@ export default async function OrdersPage({ params, searchParams }: PageProps) {
           </AlertDescription>
         </Alert>
       )}
-      <OrderFilterForm path={ordersPath(organizationId)} filter={filter} />
+      <FilterForm
+        path={ordersPath(organizationId)}
+        fields={[
+          {
+            kind: 'select',
+            name: 'status',
+            label: t('filters.status'),
+            value: filter.status ?? '',
+            anyLabel: t('filters.anyStatus'),
+            options: ORDER_STATUSES.map((status) => ({ value: status, label: statuses(status) })),
+          },
+        ]}
+      />
       {items.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-body-sm text-muted-foreground">
           {filter.status === undefined ? t('empty') : t('emptyFiltered')}
