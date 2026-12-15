@@ -448,7 +448,24 @@ and _which values_ it carries, staff decide _the words_.
   (`notifications.templates` + `template_channels` + one `template_translations` row per language)
   and a trigger in `domain/triggers.ts`, which maps an event type to the template and the audience
   (a seller's team through `SellerDirectory.teamOf`, an organization's owners through
-  `OrganizationDirectory.membersOf`). Nothing else in the code names a template.
+  `OrganizationDirectory.membersOf`, or an order's buyer: the member who placed it, from Orders'
+  `OrderDirectory`, while still a member, and the owners). Nothing else in the code names a
+  template. An event may send several messages or none (`triggersOf`): a step staff take on an
+  order goes to the buyer and, in its own words, to the seller's team; an order's own step never
+  goes back to the side that took it; a cash payment confirmed by its delivery sends nothing beyond
+  the delivery's message.
+- The values a message uses come from the event, and what it does not carry is looked up once: the
+  names frozen on the order (`OrderDirectory`), the current names of a store or an organization,
+  product names per language, and the InstaPay address an order is paid to (Payments'
+  `OrderPayments.instapayAddressFor`). Amounts of money (`amounts` in `MESSAGE_KINDS`) travel as
+  decimal strings and are written as prices in each person's language (`withAmounts`, through
+  `formatPrice` from `@vet/money`), never as JavaScript numbers.
+- The messages about orders and payments: to the seller's team `order_placed`, `order_overdue`,
+  `order_cancelled_by_buyer`, `order_changed_by_staff`, `payment_proof_submitted` and
+  `payment_refund_due`; to the buyer `order_accepted` (with the InstaPay address and amount, or the
+  cash to have ready), `order_rejected`, `order_shipped` (courier and tracking number when given),
+  `order_delivered`, `order_delivery_failed`, `order_cancelled`, `payment_confirmed` (InstaPay
+  only), `payment_proof_rejected` and `payment_refunded`.
 - Texts are ICU messages (`intl-messageformat`), so counts use `plural` with Arabic's six forms.
   Staff edit them at `PUT /v1/admin/notifications/templates/{key}`; a text that does not compile or
   names a value the kind does not carry is refused, and an enabled template must be complete.
@@ -479,7 +496,7 @@ and _which values_ it carries, staff decide _the words_.
 | `offers`        | Seller offers on products: price, tiers, MOQ, expiry; stock levels, reservations and own-stock receipts; offers CSV files; read copies of seller status and delivery regions | OfferChanged, StockLow, AuditRecorded                                                                                                                       |
 | `search`        | One search document per product and language, built from Catalog and Offers events; stop words and synonyms                                                                  | SearchPerformed (transient)                                                                                                                                 |
 | `checkout`      | Carts, and checkout that splits into one order per seller                                                                                                                    | CheckoutCompleted                                                                                                                                           |
-| `orders`        | Orders, lines (price, tier, VAT, commission and product names frozen at checkout), status history, shipments                                                                 | OrderPlaced, OrderAccepted, OrderRejected, OrderShipped, OrderDelivered, OrderDeliveryFailed, OrderCancelled, OrderClosed                                   |
+| `orders`        | Orders, lines (price, tier, VAT, commission and product names frozen at checkout), status history, shipments                                                                 | OrderPlaced, OrderAccepted, OrderRejected, OrderShipped, OrderDelivered, OrderDeliveryFailed, OrderCancelled, OrderClosed, OrderOverdue, AuditRecorded      |
 | `payments`      | One payment per order (COD, InstaPay now; gateways later), InstaPay proofs and their review, confirmation, refunds, sellers' InstaPay addresses                              | PaymentOpened, PaymentConfirmed, PaymentFailed, PaymentRefundDue, PaymentRefunded, PaymentProofSubmitted, PaymentProofRejected, AuditRecorded               |
 | `quotes`        | Requests for quote, seller quotes on their own offers, expiry, conversion to order                                                                                           | QuoteRequested, QuoteAccepted                                                                                                                               |
 | `claims`        | Defect and expiry claims, photos, resolution                                                                                                                                 | ClaimOpened, ClaimResolved                                                                                                                                  |

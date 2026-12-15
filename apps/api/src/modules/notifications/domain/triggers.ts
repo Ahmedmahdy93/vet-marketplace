@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { MessageValues } from './render.js';
 import type { TemplateKey } from './template.js';
 
-/** The events that send a message (spec: order messages join in Phase 7). */
+/** The events that send a message (spec: "Notifications by SMS and WhatsApp for order confirmed, shipped and delivered"). */
 export const NOTIFIED_EVENTS = [
   'sellers.SellerApproved',
   'sellers.SellerSuspended',
@@ -11,13 +11,37 @@ export const NOTIFIED_EVENTS = [
   'organizations.BuyerVerified',
   'organizations.BuyerVerificationRejected',
   'offers.StockLow',
+  'orders.OrderPlaced',
+  'orders.OrderAccepted',
+  'orders.OrderRejected',
+  'orders.OrderShipped',
+  'orders.OrderDelivered',
+  'orders.OrderDeliveryFailed',
+  'orders.OrderCancelled',
+  'orders.OrderOverdue',
+  'payments.PaymentConfirmed',
+  'payments.PaymentProofSubmitted',
+  'payments.PaymentProofRejected',
+  'payments.PaymentRefundDue',
+  'payments.PaymentRefunded',
 ] as const;
 
-/** What an event asks the module to send: the template, who to (a seller's team or an organization's owners) and the values the text uses. */
+/**
+ * Who a message goes to: the seller's whole team, the organization's owners, or an order's buyer
+ * (the member who placed the order, while still a member, and the organization's owners).
+ */
+export type Audience = 'seller_team' | 'organization_owners' | 'buyer';
+
+/** What an event asks the module to send: the template, who to, and the values the text uses. */
 export interface Trigger {
   readonly templateKey: TemplateKey;
+  readonly audience: Audience;
+  /** The seller whose team receives it (`seller_team`), and whose name the text may use. */
   readonly sellerId?: string;
+  /** The organization whose owners or buyer receive it, and whose name the text may use. */
   readonly organizationId?: string;
+  /** The order it is about: the names frozen on the order and the member who placed it come from Orders. */
+  readonly orderId?: string;
   /** Named per language from Catalog before rendering. */
   readonly productId?: string;
   readonly values: MessageValues;
@@ -33,6 +57,44 @@ const StockLowPayload = z.object({
   threshold: z.int().min(0),
 });
 
+const decimal = z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/);
+const paymentMethod = z.enum(['cod', 'instapay']);
+const OrderFacts = z.object({
+  orderId: z.uuid(),
+  number: z.string().min(1),
+  organizationId: z.uuid(),
+  sellerId: z.uuid(),
+  sellerName: z.string().min(1),
+});
+const OrderPlacedPayload = OrderFacts.extend({
+  paymentMethod,
+  totalDue: decimal,
+  lines: z.array(z.unknown()).min(1),
+});
+const OrderStepPayload = OrderFacts.extend({
+  paymentMethod,
+  status: z.string().min(1),
+  actorKind: z.enum(['buyer', 'seller', 'staff', 'system']),
+  reason: z.string().nullable(),
+  totalDue: decimal,
+  courierName: z.string().nullable().optional(),
+  trackingNumber: z.string().nullable().optional(),
+});
+const OrderOverduePayload = OrderFacts.extend({ kind: z.enum(['not_accepted', 'not_shipped']) });
+const PaymentFacts = z.object({
+  orderId: z.uuid(),
+  orderNumber: z.string().min(1),
+  organizationId: z.uuid(),
+  sellerId: z.uuid(),
+  amount: decimal,
+});
+const PaymentPayload = PaymentFacts.extend({
+  method: paymentMethod,
+  closedReason: z.enum(['order_rejected', 'order_cancelled', 'delivery_failed']).nullable(),
+  refundReference: z.string().nullable(),
+});
+const ProofPayload = PaymentFacts.extend({ rejectionReason: z.string().nullable() });
+
 const SELLER_TEMPLATES: Readonly<Record<string, TemplateKey>> = {
   'sellers.SellerApproved': 'seller_approved',
   'sellers.SellerSuspended': 'seller_suspended',
@@ -45,11 +107,39 @@ const ORGANIZATION_TEMPLATES: Readonly<Record<string, TemplateKey>> = {
   'organizations.BuyerVerificationRejected': 'buyer_verification_rejected',
 };
 
-/** The trigger of an event, or undefined when the event is not one the module sends for or its payload is not what it should be. */
-export function triggerOf(event: {
+/** The buyer's message for each step a seller or staff take; a buyer's own cancellation goes to the seller instead. */
+const BUYER_STEP_TEMPLATES: Readonly<Record<string, TemplateKey>> = {
+  'orders.OrderAccepted': 'order_accepted',
+  'orders.OrderRejected': 'order_rejected',
+  'orders.OrderShipped': 'order_shipped',
+  'orders.OrderDelivered': 'order_delivered',
+  'orders.OrderDeliveryFailed': 'order_delivery_failed',
+  'orders.OrderCancelled': 'order_cancelled',
+};
+
+function yesNo(value: string | null | undefined): 'yes' | 'no' {
+  return value === null || value === undefined || value === '' ? 'no' : 'yes';
+}
+
+interface Event {
   readonly type: string;
   readonly payload: Record<string, unknown>;
-}): Trigger | undefined {
+}
+
+/**
+ * The messages an event sends: none for an event the module subscribes to but has nothing to say
+ * about (a cash payment confirmed by its delivery, the buyer's message about their own step), and
+ * undefined when the event is not one the module sends for or its payload is not what it should be.
+ */
+export function triggersOf(event: Event): readonly Trigger[] | undefined {
+  if (event.type.startsWith('orders.')) return orderTriggers(event);
+  if (event.type.startsWith('payments.')) return paymentTriggers(event);
+  const trigger = triggerOf(event);
+  return trigger === undefined ? undefined : [trigger];
+}
+
+/** The one message of a seller, organization or stock event. */
+function triggerOf(event: Event): Trigger | undefined {
   const sellerTemplate = SELLER_TEMPLATES[event.type];
   if (sellerTemplate !== undefined) {
     const parsed =
@@ -61,7 +151,12 @@ export function triggerOf(event: {
     if (sellerTemplate === 'seller_suspended') {
       values.reason = (parsed.data as z.infer<typeof SuspendedPayload>).reason ?? '';
     }
-    return { templateKey: sellerTemplate, sellerId: parsed.data.sellerId, values };
+    return {
+      templateKey: sellerTemplate,
+      audience: 'seller_team',
+      sellerId: parsed.data.sellerId,
+      values,
+    };
   }
   const organizationTemplate = ORGANIZATION_TEMPLATES[event.type];
   if (organizationTemplate !== undefined) {
@@ -69,6 +164,7 @@ export function triggerOf(event: {
     if (!parsed.success) return undefined;
     return {
       templateKey: organizationTemplate,
+      audience: 'organization_owners',
       organizationId: parsed.data.organizationId,
       values: {},
     };
@@ -78,10 +174,189 @@ export function triggerOf(event: {
     if (!parsed.success) return undefined;
     return {
       templateKey: 'stock_low',
+      audience: 'seller_team',
       sellerId: parsed.data.sellerId,
       productId: parsed.data.productId,
       values: { available: parsed.data.available, threshold: parsed.data.threshold },
     };
   }
   return undefined;
+}
+
+function orderTriggers(event: Event): readonly Trigger[] | undefined {
+  if (event.type === 'orders.OrderPlaced') {
+    const parsed = OrderPlacedPayload.safeParse(event.payload);
+    if (!parsed.success) return undefined;
+    const order = parsed.data;
+    return [
+      {
+        templateKey: 'order_placed',
+        audience: 'seller_team',
+        sellerId: order.sellerId,
+        organizationId: order.organizationId,
+        orderId: order.orderId,
+        values: {
+          orderNumber: order.number,
+          lineCount: order.lines.length,
+          totalDue: order.totalDue,
+          paymentMethod: order.paymentMethod,
+        },
+      },
+    ];
+  }
+  if (event.type === 'orders.OrderOverdue') {
+    const parsed = OrderOverduePayload.safeParse(event.payload);
+    if (!parsed.success) return undefined;
+    const order = parsed.data;
+    return [
+      {
+        templateKey: 'order_overdue',
+        audience: 'seller_team',
+        sellerId: order.sellerId,
+        organizationId: order.organizationId,
+        orderId: order.orderId,
+        values: { orderNumber: order.number, kind: order.kind },
+      },
+    ];
+  }
+  const buyerTemplate = BUYER_STEP_TEMPLATES[event.type];
+  if (buyerTemplate === undefined) return undefined;
+  const parsed = OrderStepPayload.safeParse(event.payload);
+  if (!parsed.success) return undefined;
+  const step = parsed.data;
+  const about = {
+    sellerId: step.sellerId,
+    organizationId: step.organizationId,
+    orderId: step.orderId,
+  };
+  const reason = step.reason ?? '';
+  if (step.actorKind === 'buyer') {
+    // The buyer took the step (only a cancellation is theirs): the seller's team hears of it.
+    if (event.type !== 'orders.OrderCancelled') return [];
+    return [
+      {
+        templateKey: 'order_cancelled_by_buyer',
+        audience: 'seller_team',
+        ...about,
+        values: { orderNumber: step.number, hasReason: yesNo(step.reason), reason },
+      },
+    ];
+  }
+  const triggers: Trigger[] = [
+    {
+      templateKey: buyerTemplate,
+      audience: 'buyer',
+      ...about,
+      values: {
+        orderNumber: step.number,
+        storeName: step.sellerName,
+        ...buyerStepValues(buyerTemplate, step),
+      },
+    },
+  ];
+  if (step.actorKind === 'staff') {
+    // Staff acted for the seller: the seller's team learns what was done in its name, and why.
+    triggers.push({
+      templateKey: 'order_changed_by_staff',
+      audience: 'seller_team',
+      ...about,
+      values: { orderNumber: step.number, status: step.status, reason },
+    });
+  }
+  return triggers;
+}
+
+function buyerStepValues(
+  template: TemplateKey,
+  step: z.infer<typeof OrderStepPayload>,
+): Record<string, string> {
+  switch (template) {
+    case 'order_accepted':
+      return { totalDue: step.totalDue, paymentMethod: step.paymentMethod };
+    case 'order_shipped':
+      return {
+        hasCourier: yesNo(step.courierName),
+        courierName: step.courierName ?? '',
+        hasTracking: yesNo(step.trackingNumber),
+        trackingNumber: step.trackingNumber ?? '',
+      };
+    case 'order_cancelled':
+      return { by: step.actorKind === 'staff' ? 'staff' : 'seller', reason: step.reason ?? '' };
+    case 'order_rejected':
+    case 'order_delivery_failed':
+      return { reason: step.reason ?? '' };
+    default:
+      return {};
+  }
+}
+
+function paymentTriggers(event: Event): readonly Trigger[] | undefined {
+  if (
+    event.type === 'payments.PaymentProofSubmitted' ||
+    event.type === 'payments.PaymentProofRejected'
+  ) {
+    const parsed = ProofPayload.safeParse(event.payload);
+    if (!parsed.success) return undefined;
+    const proof = parsed.data;
+    const about = {
+      sellerId: proof.sellerId,
+      organizationId: proof.organizationId,
+      orderId: proof.orderId,
+    };
+    const values = { orderNumber: proof.orderNumber, amount: proof.amount };
+    if (event.type === 'payments.PaymentProofSubmitted') {
+      return [
+        { templateKey: 'payment_proof_submitted', audience: 'seller_team', ...about, values },
+      ];
+    }
+    return [
+      {
+        templateKey: 'payment_proof_rejected',
+        audience: 'buyer',
+        ...about,
+        values: { ...values, reason: proof.rejectionReason ?? '' },
+      },
+    ];
+  }
+  const parsed = PaymentPayload.safeParse(event.payload);
+  if (!parsed.success) return undefined;
+  const payment = parsed.data;
+  const about = {
+    sellerId: payment.sellerId,
+    organizationId: payment.organizationId,
+    orderId: payment.orderId,
+  };
+  const values = { orderNumber: payment.orderNumber, amount: payment.amount };
+  switch (event.type) {
+    case 'payments.PaymentConfirmed':
+      // Cash is confirmed by the delivery (whose own message goes out) or counted in by staff:
+      // only an InstaPay transfer the store confirms is news for the buyer.
+      return payment.method === 'instapay'
+        ? [{ templateKey: 'payment_confirmed', audience: 'buyer', ...about, values }]
+        : [];
+    case 'payments.PaymentRefundDue':
+      return [
+        {
+          templateKey: 'payment_refund_due',
+          audience: 'seller_team',
+          ...about,
+          values: { ...values, closedReason: payment.closedReason ?? 'order_cancelled' },
+        },
+      ];
+    case 'payments.PaymentRefunded':
+      return [
+        {
+          templateKey: 'payment_refunded',
+          audience: 'buyer',
+          ...about,
+          values: {
+            ...values,
+            hasReference: yesNo(payment.refundReference),
+            refundReference: payment.refundReference ?? '',
+          },
+        },
+      ];
+    default:
+      return undefined;
+  }
 }

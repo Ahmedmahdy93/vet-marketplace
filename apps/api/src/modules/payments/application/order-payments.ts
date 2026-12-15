@@ -68,6 +68,14 @@ export class OrderPayments {
     });
   }
 
+  /**
+   * Where the order's buyer sends an InstaPay transfer: the seller's address frozen on the order's
+   * payment, or null for cash on delivery (Notifications puts it in the order's acceptance message).
+   */
+  async instapayAddressFor(orderId: string): Promise<string | null> {
+    return (await this.payments.forOrder(orderId))?.instapayAddress ?? null;
+  }
+
   /** Whether the order's payment is in: confirmed, and not owed back. */
   async isConfirmed(orderId: string): Promise<boolean> {
     return (await this.payments.forOrder(orderId))?.status === 'confirmed';

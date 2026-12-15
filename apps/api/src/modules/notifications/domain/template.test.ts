@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  amountsOf,
   flattenTemplate,
   MESSAGE_KINDS,
+  messageKind,
+  TEMPLATE_KEYS,
   templateGaps,
   type TemplateTranslation,
   type WhatsAppTemplate,
@@ -145,5 +148,18 @@ describe('flattenTemplate', () => {
       'body.en': 'Welcome {storeName}',
       'whatsapp.en': null,
     });
+  });
+});
+
+describe('MESSAGE_KINDS', () => {
+  it('gives every value a sample, and lists amounts among the values', () => {
+    for (const key of TEMPLATE_KEYS) {
+      const kind = messageKind(key);
+      expect(Object.keys(kind.sample).sort(), key).toEqual([...kind.params].sort());
+      for (const name of amountsOf(kind)) {
+        expect(kind.params, key).toContain(name);
+        expect(kind.sample[name], key).toMatch(/^[0-9]+\.[0-9]{2}$/);
+      }
+    }
   });
 });

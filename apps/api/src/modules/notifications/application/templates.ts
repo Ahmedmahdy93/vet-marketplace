@@ -2,10 +2,17 @@ import { DomainError } from '@vet/contracts';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import { auditEvent } from '../../../shared/events/audit.js';
 import { diffFlat } from '../../../shared/events/flat-diff.js';
-import { renderTranslation, type MessageValues, whatsappValues } from '../domain/render.js';
 import {
+  renderTranslation,
+  type MessageValues,
+  whatsappValues,
+  withAmounts,
+} from '../domain/render.js';
+import {
+  amountsOf,
   flattenTemplate,
   isTemplateKey,
+  type MessageKind,
   messageKind,
   type Template,
   templateGaps,
@@ -92,8 +99,10 @@ export class NotificationTemplates {
     const template = await this.get(key);
     const translation = template.translations.find((row) => row.languageCode === languageCode);
     if (translation === undefined) throw new DomainError('common.not_found');
-    const kind = isTemplateKey(template.key) ? messageKind(template.key) : { sample: {} };
-    const merged = { ...kind.sample, ...values };
+    const kind: MessageKind = isTemplateKey(template.key)
+      ? messageKind(template.key)
+      : { params: [], sample: {} };
+    const merged = withAmounts({ ...kind.sample, ...values }, amountsOf(kind), languageCode);
     const rendered = renderTranslation(translation, languageCode, merged);
     return {
       languageCode,

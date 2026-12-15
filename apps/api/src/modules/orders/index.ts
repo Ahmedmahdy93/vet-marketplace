@@ -19,6 +19,8 @@ export {
   type OrderSummary,
   type OrderView,
 } from './application/order-reads.js';
+/** Who an order concerns (buyer, the member who placed it, store and their names), for messages; bind a port with `useExisting: OrderDirectory`. */
+export { OrderDirectory, type OrderParties } from './application/order-directory.js';
 export type {
   Order,
   OrderLine,

@@ -1,93 +1,427 @@
 import { describe, expect, it } from 'vitest';
-import { NOTIFIED_EVENTS, triggerOf } from './triggers.js';
+import { messageKind } from './template.js';
+import { NOTIFIED_EVENTS, type Trigger, triggersOf } from './triggers.js';
 
 const sellerId = '0193a5c0-1111-7aaa-8bbb-000000000001';
 const organizationId = '0193a5c0-1111-7aaa-8bbb-000000000002';
 const productId = '0193a5c0-1111-7aaa-8bbb-000000000003';
+const orderId = '0193a5c0-1111-7aaa-8bbb-000000000004';
+const paymentId = '0193a5c0-1111-7aaa-8bbb-000000000005';
+const proofId = '0193a5c0-1111-7aaa-8bbb-000000000006';
 
-describe('triggerOf', () => {
+const about = { sellerId, organizationId, orderId };
+
+function step(
+  type: string,
+  actorKind: string,
+  extra: Record<string, unknown> = {},
+): { type: string; payload: Record<string, unknown> } {
+  return {
+    type,
+    payload: {
+      ...about,
+      number: '1042-1',
+      checkoutId: productId,
+      sellerName: 'Nile Vet',
+      sellerIsPlatform: false,
+      paymentMethod: 'cod',
+      fromStatus: 'placed',
+      status: 'accepted',
+      actorKind,
+      reason: null,
+      changedAt: '2026-12-15T10:00:00.000Z',
+      totalDue: '1285.50',
+      commissionTotal: '64.28',
+      ...extra,
+    },
+  };
+}
+
+function payment(type: string, extra: Record<string, unknown> = {}) {
+  return {
+    type,
+    payload: {
+      paymentId,
+      ...about,
+      orderNumber: '1042-1',
+      checkoutId: productId,
+      sellerIsPlatform: false,
+      method: 'instapay',
+      amount: '1285.50',
+      status: 'confirmed',
+      confirmedByKind: 'seller',
+      closedReason: null,
+      refundReference: null,
+      ...extra,
+    },
+  };
+}
+
+function only(triggers: readonly Trigger[] | undefined): Trigger {
+  expect(triggers).toHaveLength(1);
+  const [first] = triggers ?? [];
+  if (first === undefined) throw new Error('No trigger');
+  return first;
+}
+
+describe('triggersOf', () => {
   it('maps each seller status event to its template, with the store name', () => {
     expect(
-      triggerOf({
+      triggersOf({
         type: 'sellers.SellerApproved',
         payload: { sellerId, name: 'Nile', status: 'active' },
       }),
-    ).toEqual({ templateKey: 'seller_approved', sellerId, values: { storeName: 'Nile' } });
+    ).toEqual([
+      {
+        templateKey: 'seller_approved',
+        audience: 'seller_team',
+        sellerId,
+        values: { storeName: 'Nile' },
+      },
+    ]);
     expect(
-      triggerOf({ type: 'sellers.SellerReinstated', payload: { sellerId, name: 'Nile' } })
-        ?.templateKey,
+      only(triggersOf({ type: 'sellers.SellerReinstated', payload: { sellerId, name: 'Nile' } }))
+        .templateKey,
     ).toBe('seller_reinstated');
     expect(
-      triggerOf({ type: 'sellers.SellerClosed', payload: { sellerId, name: 'Nile' } })?.templateKey,
+      only(triggersOf({ type: 'sellers.SellerClosed', payload: { sellerId, name: 'Nile' } }))
+        .templateKey,
     ).toBe('seller_closed');
   });
 
   it('carries the suspension reason, blank when the event has none', () => {
     expect(
-      triggerOf({
-        type: 'sellers.SellerSuspended',
-        payload: { sellerId, name: 'Nile', reason: 'Settlement overdue' },
-      }),
+      only(
+        triggersOf({
+          type: 'sellers.SellerSuspended',
+          payload: { sellerId, name: 'Nile', reason: 'Settlement overdue' },
+        }),
+      ),
     ).toEqual({
       templateKey: 'seller_suspended',
+      audience: 'seller_team',
       sellerId,
       values: { storeName: 'Nile', reason: 'Settlement overdue' },
     });
     expect(
-      triggerOf({ type: 'sellers.SellerSuspended', payload: { sellerId, name: 'Nile' } })?.values,
+      only(triggersOf({ type: 'sellers.SellerSuspended', payload: { sellerId, name: 'Nile' } }))
+        .values,
     ).toEqual({ storeName: 'Nile', reason: '' });
   });
 
   it('maps the organization events to the owners of the organization', () => {
-    expect(triggerOf({ type: 'organizations.BuyerVerified', payload: { organizationId } })).toEqual(
+    expect(
+      triggersOf({ type: 'organizations.BuyerVerified', payload: { organizationId } }),
+    ).toEqual([
       {
         templateKey: 'buyer_verified',
+        audience: 'organization_owners',
         organizationId,
         values: {},
       },
-    );
+    ]);
     expect(
-      triggerOf({ type: 'organizations.BuyerVerificationRejected', payload: { organizationId } })
-        ?.templateKey,
+      only(
+        triggersOf({
+          type: 'organizations.BuyerVerificationRejected',
+          payload: { organizationId },
+        }),
+      ).templateKey,
     ).toBe('buyer_verification_rejected');
   });
 
   it('maps StockLow with the product to name later', () => {
     expect(
-      triggerOf({
+      triggersOf({
         type: 'offers.StockLow',
         payload: { sellerId, productId, offerId: productId, available: 3, threshold: 5 },
       }),
+    ).toEqual([
+      {
+        templateKey: 'stock_low',
+        audience: 'seller_team',
+        sellerId,
+        productId,
+        values: { available: 3, threshold: 5 },
+      },
+    ]);
+  });
+
+  it("tells the seller's team of a new order and of a late one", () => {
+    expect(
+      triggersOf({
+        type: 'orders.OrderPlaced',
+        payload: {
+          ...about,
+          number: '1042-2',
+          sellerName: 'Nile Vet',
+          paymentMethod: 'instapay',
+          totalDue: '1285.50',
+          lines: [{}, {}, {}],
+        },
+      }),
+    ).toEqual([
+      {
+        templateKey: 'order_placed',
+        audience: 'seller_team',
+        ...about,
+        values: {
+          orderNumber: '1042-2',
+          lineCount: 3,
+          totalDue: '1285.50',
+          paymentMethod: 'instapay',
+        },
+      },
+    ]);
+    expect(
+      only(
+        triggersOf({
+          type: 'orders.OrderOverdue',
+          payload: { ...about, number: '1042-2', sellerName: 'Nile Vet', kind: 'not_shipped' },
+        }),
+      ),
+    ).toMatchObject({
+      templateKey: 'order_overdue',
+      audience: 'seller_team',
+      values: { orderNumber: '1042-2', kind: 'not_shipped' },
+    });
+  });
+
+  it("tells the buyer of the seller's steps, with what each step needs", () => {
+    expect(only(triggersOf(step('orders.OrderAccepted', 'seller')))).toEqual({
+      templateKey: 'order_accepted',
+      audience: 'buyer',
+      ...about,
+      values: {
+        orderNumber: '1042-1',
+        storeName: 'Nile Vet',
+        totalDue: '1285.50',
+        paymentMethod: 'cod',
+      },
+    });
+    expect(
+      only(
+        triggersOf(
+          step('orders.OrderShipped', 'seller', {
+            status: 'shipped',
+            courierName: 'Bosta',
+            trackingNumber: null,
+          }),
+        ),
+      ).values,
     ).toEqual({
-      templateKey: 'stock_low',
-      sellerId,
-      productId,
-      values: { available: 3, threshold: 5 },
+      orderNumber: '1042-1',
+      storeName: 'Nile Vet',
+      hasCourier: 'yes',
+      courierName: 'Bosta',
+      hasTracking: 'no',
+      trackingNumber: '',
+    });
+    expect(
+      only(
+        triggersOf(step('orders.OrderRejected', 'seller', { status: 'rejected', reason: 'None' })),
+      ).values,
+    ).toMatchObject({ reason: 'None' });
+    expect(
+      only(triggersOf(step('orders.OrderDelivered', 'seller', { status: 'delivered' }))),
+    ).toMatchObject({ templateKey: 'order_delivered', audience: 'buyer' });
+    expect(
+      only(
+        triggersOf(
+          step('orders.OrderDeliveryFailed', 'seller', {
+            status: 'delivery_failed',
+            reason: 'Closed',
+          }),
+        ),
+      ),
+    ).toMatchObject({ templateKey: 'order_delivery_failed', values: { reason: 'Closed' } });
+    expect(
+      only(
+        triggersOf(step('orders.OrderCancelled', 'seller', { status: 'cancelled', reason: 'X' })),
+      ),
+    ).toMatchObject({
+      templateKey: 'order_cancelled',
+      audience: 'buyer',
+      values: { by: 'seller', reason: 'X' },
+    });
+  });
+
+  it("tells the seller's team when the buyer cancels, and both sides when staff act", () => {
+    expect(
+      only(triggersOf(step('orders.OrderCancelled', 'buyer', { status: 'cancelled' }))),
+    ).toEqual({
+      templateKey: 'order_cancelled_by_buyer',
+      audience: 'seller_team',
+      ...about,
+      values: { orderNumber: '1042-1', hasReason: 'no', reason: '' },
+    });
+    const staff = triggersOf(
+      step('orders.OrderCancelled', 'staff', { status: 'cancelled', reason: 'Asked by phone' }),
+    );
+    expect(staff?.map((trigger) => [trigger.templateKey, trigger.audience])).toEqual([
+      ['order_cancelled', 'buyer'],
+      ['order_changed_by_staff', 'seller_team'],
+    ]);
+    expect(staff?.[0]?.values).toMatchObject({ by: 'staff', reason: 'Asked by phone' });
+    expect(staff?.[1]?.values).toEqual({
+      orderNumber: '1042-1',
+      status: 'cancelled',
+      reason: 'Asked by phone',
+    });
+    expect(
+      triggersOf(step('orders.OrderShipped', 'staff', { status: 'shipped', reason: 'R' }))?.map(
+        (trigger) => trigger.templateKey,
+      ),
+    ).toEqual(['order_shipped', 'order_changed_by_staff']);
+  });
+
+  it('maps the payment events: an InstaPay confirmation, proofs, refunds owed and made', () => {
+    expect(only(triggersOf(payment('payments.PaymentConfirmed')))).toEqual({
+      templateKey: 'payment_confirmed',
+      audience: 'buyer',
+      ...about,
+      values: { orderNumber: '1042-1', amount: '1285.50' },
+    });
+    expect(
+      triggersOf(
+        payment('payments.PaymentConfirmed', { method: 'cod', confirmedByKind: 'delivery' }),
+      ),
+    ).toEqual([]);
+    const proof = (type: string, rejectionReason: string | null) => ({
+      type,
+      payload: {
+        proofId,
+        paymentId,
+        ...about,
+        orderNumber: '1042-1',
+        sellerIsPlatform: false,
+        amount: '1285.50',
+        status: rejectionReason === null ? 'submitted' : 'rejected',
+        hasReference: true,
+        hasFile: false,
+        rejectionReason,
+      },
+    });
+    expect(only(triggersOf(proof('payments.PaymentProofSubmitted', null)))).toMatchObject({
+      templateKey: 'payment_proof_submitted',
+      audience: 'seller_team',
+      values: { orderNumber: '1042-1', amount: '1285.50' },
+    });
+    expect(only(triggersOf(proof('payments.PaymentProofRejected', 'Blurry')))).toMatchObject({
+      templateKey: 'payment_proof_rejected',
+      audience: 'buyer',
+      values: { reason: 'Blurry' },
+    });
+    expect(
+      only(
+        triggersOf(
+          payment('payments.PaymentRefundDue', {
+            status: 'refund_due',
+            closedReason: 'order_rejected',
+          }),
+        ),
+      ),
+    ).toMatchObject({
+      templateKey: 'payment_refund_due',
+      audience: 'seller_team',
+      values: { closedReason: 'order_rejected' },
+    });
+    expect(
+      only(
+        triggersOf(
+          payment('payments.PaymentRefunded', {
+            status: 'refunded',
+            closedReason: 'order_cancelled',
+            refundReference: 'IPN-1',
+          }),
+        ),
+      ).values,
+    ).toEqual({
+      orderNumber: '1042-1',
+      amount: '1285.50',
+      hasReference: 'yes',
+      refundReference: 'IPN-1',
     });
   });
 
   it('ignores an event of another kind or with a payload it cannot read', () => {
     expect(
-      triggerOf({ type: 'sellers.SellerUpdated', payload: { sellerId, name: 'Nile' } }),
+      triggersOf({ type: 'sellers.SellerUpdated', payload: { sellerId, name: 'Nile' } }),
     ).toBeUndefined();
-    expect(triggerOf({ type: 'sellers.SellerApproved', payload: { sellerId } })).toBeUndefined();
+    expect(triggersOf({ type: 'sellers.SellerApproved', payload: { sellerId } })).toBeUndefined();
     expect(
-      triggerOf({ type: 'offers.StockLow', payload: { sellerId, productId, available: -1 } }),
+      triggersOf({ type: 'offers.StockLow', payload: { sellerId, productId, available: -1 } }),
+    ).toBeUndefined();
+    expect(triggersOf(step('orders.OrderClosed', 'system', { status: 'closed' }))).toBeUndefined();
+    expect(triggersOf(payment('payments.PaymentFailed', { status: 'failed' }))).toBeUndefined();
+    expect(
+      triggersOf({ type: 'orders.OrderAccepted', payload: { orderId, number: '1042-1' } }),
     ).toBeUndefined();
   });
 
-  it('maps every event it subscribes to', () => {
-    const payloads: Record<string, Record<string, unknown>> = {
-      'sellers.SellerApproved': { sellerId, name: 'Nile' },
-      'sellers.SellerSuspended': { sellerId, name: 'Nile', reason: null },
-      'sellers.SellerReinstated': { sellerId, name: 'Nile' },
-      'sellers.SellerClosed': { sellerId, name: 'Nile' },
-      'organizations.BuyerVerified': { organizationId },
-      'organizations.BuyerVerificationRejected': { organizationId },
-      'offers.StockLow': { sellerId, productId, available: 0, threshold: 5 },
+  it('maps every event it subscribes to, with values every template may use', () => {
+    const payloads: Record<string, { type: string; payload: Record<string, unknown> }> = {
+      'sellers.SellerApproved': {
+        type: 'sellers.SellerApproved',
+        payload: { sellerId, name: 'Nile' },
+      },
+      'sellers.SellerSuspended': {
+        type: 'sellers.SellerSuspended',
+        payload: { sellerId, name: 'Nile', reason: null },
+      },
+      'sellers.SellerReinstated': {
+        type: 'sellers.SellerReinstated',
+        payload: { sellerId, name: 'Nile' },
+      },
+      'sellers.SellerClosed': { type: 'sellers.SellerClosed', payload: { sellerId, name: 'Nile' } },
+      'organizations.BuyerVerified': {
+        type: 'organizations.BuyerVerified',
+        payload: { organizationId },
+      },
+      'organizations.BuyerVerificationRejected': {
+        type: 'organizations.BuyerVerificationRejected',
+        payload: { organizationId },
+      },
+      'offers.StockLow': {
+        type: 'offers.StockLow',
+        payload: { sellerId, productId, available: 0, threshold: 5 },
+      },
+      'orders.OrderPlaced': {
+        type: 'orders.OrderPlaced',
+        payload: {
+          ...about,
+          number: '1042-1',
+          sellerName: 'Nile',
+          paymentMethod: 'cod',
+          totalDue: '10.00',
+          lines: [{}],
+        },
+      },
+      'orders.OrderOverdue': {
+        type: 'orders.OrderOverdue',
+        payload: { ...about, number: '1042-1', sellerName: 'Nile', kind: 'not_accepted' },
+      },
+      'payments.PaymentProofSubmitted': {
+        type: 'payments.PaymentProofSubmitted',
+        payload: { ...about, orderNumber: '1042-1', amount: '10.00', rejectionReason: null },
+      },
+      'payments.PaymentProofRejected': {
+        type: 'payments.PaymentProofRejected',
+        payload: { ...about, orderNumber: '1042-1', amount: '10.00', rejectionReason: 'No' },
+      },
     };
     for (const type of NOTIFIED_EVENTS) {
-      expect(triggerOf({ type, payload: payloads[type] ?? {} }), type).toBeDefined();
+      const event =
+        payloads[type] ??
+        (type.startsWith('payments.') ? payment(type) : step(type, 'staff', { reason: 'R' }));
+      const triggers = triggersOf(event);
+      expect(triggers, type).toBeDefined();
+      expect(triggers?.length, type).toBeGreaterThan(0);
+      for (const trigger of triggers ?? []) {
+        // Every value a trigger gives is one its template's kind declares.
+        const params = messageKind(trigger.templateKey).params;
+        for (const name of Object.keys(trigger.values)) expect(params, type).toContain(name);
+      }
     }
   });
 });

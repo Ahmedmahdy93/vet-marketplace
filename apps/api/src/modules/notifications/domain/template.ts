@@ -59,11 +59,17 @@ export interface TemplateInput {
 /** A message the code sends: the values its text may use, and sample values for the preview. */
 export interface MessageKind {
   readonly params: readonly string[];
+  /**
+   * The values that are amounts of money: the event gives them as decimal strings and each
+   * person's text shows them as prices in its own language (`withAmounts` in `render.ts`).
+   */
+  readonly amounts?: readonly string[];
   readonly sample: Readonly<Record<string, string | number>>;
 }
 
 const STORE = { storeName: 'Nile Vet Supplies' };
 const CLINIC = { organizationName: 'Maadi Vet Clinic' };
+const ORDER = { orderNumber: '1042-1' };
 
 /**
  * The messages the platform sends (the code decides when, staff decide the words): one row of
@@ -85,6 +91,100 @@ export const MESSAGE_KINDS = {
     sample: { ...STORE, productName: 'Drontal Plus 20 tablets', available: 3, threshold: 5 },
   },
   test_message: { params: ['channel'], sample: { channel: 'sms' } },
+
+  // To the seller's team, about an order or its payment.
+  order_placed: {
+    params: ['orderNumber', 'organizationName', 'lineCount', 'totalDue', 'paymentMethod'],
+    amounts: ['totalDue'],
+    sample: { ...ORDER, ...CLINIC, lineCount: 3, totalDue: '1285.50', paymentMethod: 'instapay' },
+  },
+  order_overdue: {
+    params: ['orderNumber', 'organizationName', 'kind'],
+    sample: { ...ORDER, ...CLINIC, kind: 'not_accepted' },
+  },
+  order_cancelled_by_buyer: {
+    params: ['orderNumber', 'organizationName', 'hasReason', 'reason'],
+    sample: { ...ORDER, ...CLINIC, hasReason: 'yes', reason: 'Ordered twice by mistake' },
+  },
+  order_changed_by_staff: {
+    params: ['orderNumber', 'status', 'reason'],
+    sample: { ...ORDER, status: 'cancelled', reason: 'The buyer asked us by phone' },
+  },
+  payment_proof_submitted: {
+    params: ['orderNumber', 'organizationName', 'amount'],
+    amounts: ['amount'],
+    sample: { ...ORDER, ...CLINIC, amount: '1285.50' },
+  },
+  payment_refund_due: {
+    params: ['orderNumber', 'organizationName', 'amount', 'closedReason'],
+    amounts: ['amount'],
+    sample: { ...ORDER, ...CLINIC, amount: '1285.50', closedReason: 'order_cancelled' },
+  },
+
+  // To the buyer: the member who placed the order and the organization's owners.
+  order_accepted: {
+    params: ['orderNumber', 'storeName', 'totalDue', 'paymentMethod', 'instapayAddress'],
+    amounts: ['totalDue'],
+    sample: {
+      ...ORDER,
+      ...STORE,
+      totalDue: '1285.50',
+      paymentMethod: 'instapay',
+      instapayAddress: 'nile.vet@instapay',
+    },
+  },
+  order_rejected: {
+    params: ['orderNumber', 'storeName', 'reason'],
+    sample: { ...ORDER, ...STORE, reason: 'Out of stock until next week' },
+  },
+  order_shipped: {
+    params: [
+      'orderNumber',
+      'storeName',
+      'hasCourier',
+      'courierName',
+      'hasTracking',
+      'trackingNumber',
+    ],
+    sample: {
+      ...ORDER,
+      ...STORE,
+      hasCourier: 'yes',
+      courierName: 'Bosta',
+      hasTracking: 'yes',
+      trackingNumber: 'BX-48213',
+    },
+  },
+  order_delivered: { params: ['orderNumber', 'storeName'], sample: { ...ORDER, ...STORE } },
+  order_delivery_failed: {
+    params: ['orderNumber', 'storeName', 'reason'],
+    sample: { ...ORDER, ...STORE, reason: 'Nobody at the clinic' },
+  },
+  order_cancelled: {
+    params: ['orderNumber', 'storeName', 'by', 'reason'],
+    sample: { ...ORDER, ...STORE, by: 'seller', reason: 'The courier cannot reach your area' },
+  },
+  payment_confirmed: {
+    params: ['orderNumber', 'storeName', 'amount'],
+    amounts: ['amount'],
+    sample: { ...ORDER, ...STORE, amount: '1285.50' },
+  },
+  payment_proof_rejected: {
+    params: ['orderNumber', 'storeName', 'amount', 'reason'],
+    amounts: ['amount'],
+    sample: { ...ORDER, ...STORE, amount: '1285.50', reason: 'No transfer with this reference' },
+  },
+  payment_refunded: {
+    params: ['orderNumber', 'storeName', 'amount', 'hasReference', 'refundReference'],
+    amounts: ['amount'],
+    sample: {
+      ...ORDER,
+      ...STORE,
+      amount: '1285.50',
+      hasReference: 'yes',
+      refundReference: 'IPN-7731',
+    },
+  },
 } as const satisfies Record<string, MessageKind>;
 
 export type TemplateKey = keyof typeof MESSAGE_KINDS;
@@ -96,6 +196,11 @@ export function isTemplateKey(value: string): value is TemplateKey {
 
 export function messageKind(key: TemplateKey): MessageKind {
   return MESSAGE_KINDS[key];
+}
+
+/** The kind's amounts of money; none for most kinds. */
+export function amountsOf(kind: MessageKind): readonly string[] {
+  return kind.amounts ?? [];
 }
 
 function unknownParameter(pointer: string, name: string): DomainErrorItem {
