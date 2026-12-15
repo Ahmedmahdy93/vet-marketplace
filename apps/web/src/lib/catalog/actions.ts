@@ -4,11 +4,13 @@ import { hasLocale } from 'next-intl';
 import { revalidatePath } from 'next/cache';
 import { redirect } from '@/i18n/navigation';
 import { type Locale, routing } from '@/i18n/routing';
-import { ApiError, type Problem, unwrap } from '@/lib/api/problem';
-import type { components, operations } from '@/lib/api/schema';
+import { ApiError, unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
+import type { ImportOutcome } from '@/lib/csv-import';
 import { failed, type FormStatus, text } from '@/lib/forms';
 import { versionFrom } from '@/lib/organizations/forms';
+import type { UploadRequest } from '@/lib/uploads/request';
+import { requestUpload } from '@/lib/uploads/server';
 import {
   CSV_TYPES,
   type ImportResult,
@@ -32,8 +34,6 @@ import {
   termValuesFrom,
   updateTermBody,
 } from './forms';
-
-type UploadPolicy = components['schemas']['UploadPolicy'];
 
 const asLocale = (locale: string): Locale =>
   hasLocale(routing.locales, locale) ? locale : routing.defaultLocale;
@@ -266,47 +266,6 @@ export async function reorderProductImages(
   );
 }
 
-export type UploadRequest =
-  | { readonly ok: true; readonly policy: UploadPolicy }
-  | { readonly ok: false; readonly problem: Problem };
-
-type UploadKind = NonNullable<
-  operations['uploads.start']['requestBody']
->['content']['application/json']['kind'];
-
-/**
- * A signed policy for one file, for the browser to POST it straight to the bucket: the file never
- * passes through the web server or the API. Called from an uploader, not from a form, so it
- * answers a plain result instead of a FormStatus.
- */
-async function requestUpload(
-  lang: Locale,
-  kind: UploadKind,
-  accepted: readonly string[],
-  maxBytes: number,
-  contentType: string,
-  sizeBytes: number,
-): Promise<UploadRequest> {
-  if (
-    !accepted.includes(contentType) ||
-    !Number.isInteger(sizeBytes) ||
-    sizeBytes <= 0 ||
-    sizeBytes > maxBytes
-  ) {
-    return { ok: false, problem: { status: 422, code: 'uploads.unsupported_content_type' } };
-  }
-  try {
-    const api = await serverApi({ lang });
-    const policy = await unwrap(
-      api.POST('/v1/uploads', { body: { kind, contentType, sizeBytes } }),
-    );
-    return { ok: true, policy };
-  } catch (error) {
-    if (!(error instanceof ApiError)) throw error;
-    return { ok: false, problem: error.problem };
-  }
-}
-
 /** The policy for one product image. */
 export async function requestImageUpload(
   locale: string,
@@ -339,10 +298,6 @@ export async function requestImportUpload(
   );
 }
 
-export type ImportOutcome =
-  | { readonly ok: true; readonly result: ImportResult }
-  | { readonly ok: false; readonly problem: Problem };
-
 /**
  * Runs the import of an uploaded file: products or one kind of term, checked only (`validate`) or
  * saved (`apply`). The API's row-and-column errors come back in the problem for the screen's table.
@@ -352,7 +307,7 @@ export async function runImport(
   target: string,
   uploadKey: string,
   mode: string,
-): Promise<ImportOutcome> {
+): Promise<ImportOutcome<ImportResult>> {
   const lang = asLocale(locale);
   if (!isImportTarget(target) || !isImportMode(mode)) {
     return { ok: false, problem: { status: 422, code: 'common.validation_failed' } };

@@ -4,9 +4,9 @@ import { ImagePlus, LoaderCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type ChangeEvent, useId, useState } from 'react';
 import { useProblemMessage } from '@/components/forms/form-messages';
-import type { UploadRequest } from '@/lib/catalog/actions';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@/lib/catalog/forms';
 import { type FormStatus, IDLE } from '@/lib/forms';
+import type { UploadRequest } from '@/lib/uploads/request';
 import { useRouter } from '@/i18n/navigation';
 
 interface ImageUploaderProps {

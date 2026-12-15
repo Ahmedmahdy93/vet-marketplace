@@ -724,43 +724,7 @@
         "form": {
           "title": "Import a file",
           "intro": "The file goes straight to storage; the import reads it from there.",
-          "target": "What the file holds",
-          "file": "CSV file",
-          "fileHint": "UTF-8 CSV, up to {size} MB.",
-          "noFile": "Choose a file first.",
-          "tooLarge": "The file is larger than {size} MB.",
-          "uploadFailed": "The upload did not finish. Check the connection and try again.",
-          "mode": "What to do",
-          "modes": {
-            "validate": "Check only",
-            "validateHint": "Reports every problem; saves nothing.",
-            "apply": "Apply",
-            "applyHint": "Saves the file when it has no problems; otherwise nothing changes."
-          },
-          "submit": {
-            "validate": "Check the file",
-            "apply": "Import the file"
-          },
-          "uploading": "Uploading…",
-          "importing": "Importing…"
-        },
-        "result": {
-          "validate": "The file is valid. Nothing was saved; run it again with Apply to import it.",
-          "apply": "The file was imported.",
-          "rows": "Rows",
-          "created": "Created",
-          "updated": "Updated",
-          "unchanged": "Unchanged",
-          "published": "Published",
-          "unpublished": "Unpublished"
-        },
-        "errors": {
-          "title": "The file was not imported",
-          "intro": "{count, plural, one {{n} problem; nothing was saved.} other {{n} problems; nothing was saved.}}",
-          "row": "Row",
-          "column": "Column",
-          "message": "Problem",
-          "wholeFile": "File"
+          "target": "What the file holds"
         }
       }
     },
@@ -953,7 +917,7 @@
         "leadTimeDays": "Lead time (days)",
         "leadTimeHint": "From the order to the shipment; 0 means the same day.",
         "lowStockThreshold": "Low-stock threshold",
-        "lowStockHint": "The seller is alerted when the available count drops to this number.",
+        "lowStockHint": "An alert goes out when the available count drops to this number.",
         "onHand": "Packs on the shelf",
         "onHandHint": "The stock when the offer is created; later from the stock card.",
         "expiryFrom": "Earliest expiry",
@@ -1025,6 +989,48 @@
         "button": "Rebuild the index",
         "queued": "Runs in the background; search stays available meanwhile."
       }
+    }
+  },
+  "csvImport": {
+    "form": {
+      "file": "CSV file",
+      "fileHint": "UTF-8 CSV, up to {size} MB.",
+      "noFile": "Choose a file first.",
+      "tooLarge": "The file is larger than {size} MB.",
+      "uploadFailed": "The upload did not finish. Check the connection and try again.",
+      "mode": "What to do",
+      "modes": {
+        "validate": "Check only",
+        "validateHint": "Reports every problem; saves nothing.",
+        "apply": "Apply",
+        "applyHint": "Saves the file when it has no problems; otherwise nothing changes."
+      },
+      "submit": {
+        "validate": "Check the file",
+        "apply": "Import the file"
+      },
+      "uploading": "Uploading…",
+      "importing": "Importing…"
+    },
+    "result": {
+      "validate": "The file is valid. Nothing was saved; run it again with Apply to import it.",
+      "apply": "The file was imported."
+    },
+    "counts": {
+      "rows": "Rows",
+      "created": "Created",
+      "updated": "Updated",
+      "unchanged": "Unchanged",
+      "published": "Published",
+      "unpublished": "Unpublished"
+    },
+    "errors": {
+      "title": "The file was not imported",
+      "intro": "{count, plural, one {{n} problem; nothing was saved.} other {{n} problems; nothing was saved.}}",
+      "row": "Row",
+      "column": "Column",
+      "message": "Problem",
+      "wholeFile": "File"
     }
   },
   "catalog": {
@@ -1204,6 +1210,8 @@
     "nav": {
       "label": "Store sections",
       "overview": "Overview",
+      "offers": "Offers",
+      "requests": "Product requests",
       "profile": "Profile",
       "zones": "Delivery zones",
       "team": "Team"
@@ -1227,6 +1235,8 @@
       "intro": "What the store still needs before buyers can order from it.",
       "zones": "Choose the governorates you deliver to",
       "zonesHint": "Without them, no buyer sees your offers.",
+      "offers": "List your first offer",
+      "offersHint": "Find the product in the catalog and set your price; buyers see it once the store is active.",
       "team": "Invite your team",
       "teamHint": "Optional: the people who manage your offers and stock.",
       "done": "Done",
@@ -1241,6 +1251,97 @@
       "zones": "Delivery zones",
       "zonesNone": "None yet",
       "createdAt": "Applied on"
+    },
+    "offers": {
+      "title": "Offers",
+      "intro": "What your store lists. Buyers in your delivery zones see the active ones while the store is active.",
+      "new": "New offer",
+      "newIntro": "Find the product in the catalog, then set the price, the quantities and the stock.",
+      "findProductHint": "Type part of the name in Arabic or English, or the whole barcode; the newest 20 matches show.",
+      "notActive": "New offers can be listed once the store is active; its current offers stay as they are.",
+      "empty": "No offers yet. List your first product, or import a file.",
+      "importLink": "Import a file",
+      "missing": "Can't find the product in the catalog?",
+      "missingLink": "Ask us to add it.",
+      "visibilityIntro": "Buyers see the offer in the governorates you deliver to, while both the offer and the store are active.",
+      "storeStatus": "Store status",
+      "imports": {
+        "title": "Offers from a file",
+        "intro": "Keep your offers in a spreadsheet: prices, tiers, minimums and stock counts for many products at once. A file is checked as a whole; one wrong cell and nothing is saved.",
+        "how": {
+          "title": "How it works",
+          "template": "Download the template, or export the current offers to edit them.",
+          "fill": "A row with an offer_id changes that offer; a row without one names its product by barcode, product_id or the exact product_name and creates the offer. An empty cell keeps what the offer has.",
+          "validate": "Run the file as a check first: it reports every problem by row and column and saves nothing.",
+          "apply": "Then apply it. A stock count goes with stock_seen, the count you read before counting (the export fills both), so two people counting at once cannot overwrite each other."
+        },
+        "files": {
+          "template": "Template",
+          "export": "Current offers"
+        },
+        "columns": "Columns: offer_id, product_id, barcode, product_name, status, unit_price, price_tiers (such as 10: 110.50; 50: 100.00), min_order_quantity, lead_time_days, expiry_from, expiry_to, note, on_hand, stock_seen, low_stock_threshold.",
+        "form": {
+          "title": "Import a file",
+          "intro": "The file goes straight to storage; the import reads it from there."
+        }
+      }
+    },
+    "requests": {
+      "title": "Product requests",
+      "intro": "Products you want to list that the catalog does not have yet. Staff add them to the catalog, or tell you why not.",
+      "new": "Request a product",
+      "newIntro": "Describe the product as printed on the pack; photos help staff find or create it.",
+      "empty": "No requests yet.",
+      "more": "More requests",
+      "requestedOn": "Requested on {date}",
+      "decidedOn": "Decided on {date}",
+      "reason": "Reason given",
+      "listIt": "List it with an offer",
+      "withdraw": "Withdraw the request",
+      "withdrawConfirm": "Withdraw this request? Staff will not look at it.",
+      "photoAlt": "Photo {n}",
+      "statuses": {
+        "open": "Open",
+        "approved": "Added",
+        "rejected": "Declined",
+        "withdrawn": "Withdrawn"
+      },
+      "status": {
+        "title": "Status",
+        "open": "Staff are reviewing the request. You can withdraw it meanwhile.",
+        "approved": "The product is in the catalog: list it with an offer.",
+        "rejected": "Staff declined the request; the reason is below.",
+        "withdrawn": "You withdrew the request."
+      },
+      "details": {
+        "title": "What you asked for"
+      },
+      "form": {
+        "title": "The product",
+        "intro": "The name as printed, and whatever else you know.",
+        "productName": "Product name",
+        "productNameHint": "As printed on the pack, in Arabic or English.",
+        "brandText": "Brand",
+        "barcode": "Barcode",
+        "barcodeHint": "8 to 14 digits, if the pack has one.",
+        "packText": "Pack size",
+        "packTextHint": "As printed, such as 100 ml bottle or 20 tablets.",
+        "category": "Category",
+        "categoryHint": "If you know where it belongs.",
+        "anyCategory": "Not sure",
+        "details": "Details",
+        "detailsHint": "Species, ingredients, a link to the maker: anything that helps staff.",
+        "photos": "Photos of the pack",
+        "photosHint": "Up to {max} photos; JPEG, PNG or WebP, up to {size} MB each.",
+        "addPhoto": "Add a photo",
+        "uploading": "Uploading…",
+        "removePhoto": "Remove the photo",
+        "tooMany": "No more than {max} photos.",
+        "tooLarge": "The file is larger than {size} MB.",
+        "wrongType": "Choose a JPEG, PNG or WebP image.",
+        "uploadFailed": "The upload did not finish. Check the connection and try again.",
+        "submit": "Send the request"
+      }
     },
     "profile": {
       "title": "Profile",

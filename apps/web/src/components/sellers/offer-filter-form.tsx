@@ -13,10 +13,17 @@ interface OfferFilterFormProps {
   filter: OfferFilter;
   /** On the list of every seller's offers: the sellers to narrow to. */
   sellers?: readonly { readonly id: string; readonly name: string }[] | undefined;
+  /** Staff narrow by a product id; a seller's own list does not. */
+  productFilter?: boolean | undefined;
 }
 
 /** A GET form: the filters live in the URL, so a filtered list can be shared and paged. */
-export function OfferFilterForm({ path, filter, sellers }: OfferFilterFormProps) {
+export function OfferFilterForm({
+  path,
+  filter,
+  sellers,
+  productFilter = true,
+}: OfferFilterFormProps) {
   const t = useTranslations('admin.offers');
   const locale = useLocale();
   return (
@@ -53,19 +60,21 @@ export function OfferFilterForm({ path, filter, sellers }: OfferFilterFormProps)
           </NativeSelect>
         </div>
       )}
-      <div className="flex flex-col gap-1.5">
-        <label htmlFor="offer-product" className="text-label">
-          {t('filters.productId')}
-        </label>
-        <Input
-          id="offer-product"
-          name="productId"
-          defaultValue={filter.productId ?? ''}
-          dir="ltr"
-          maxLength={36}
-          autoComplete="off"
-        />
-      </div>
+      {productFilter && (
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="offer-product" className="text-label">
+            {t('filters.productId')}
+          </label>
+          <Input
+            id="offer-product"
+            name="productId"
+            defaultValue={filter.productId ?? ''}
+            dir="ltr"
+            maxLength={36}
+            autoComplete="off"
+          />
+        </div>
+      )}
       <div className="flex flex-wrap items-end gap-2">
         <Button type="submit" variant="outline" size="sm">
           {t('filters.apply')}

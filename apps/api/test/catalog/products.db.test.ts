@@ -439,6 +439,13 @@ describe('catalog: products', () => {
       products: [{ id: product.id, name: 'Vitamin E for dogs', speciesCodes: ['cat', 'dog'] }],
       nextCursor: null,
     });
+    const byIds = await publicList(`?ids=${product.id},${randomUUID()}&lang=en`);
+    expect(byIds.body).toMatchObject({ products: [{ id: product.id }], nextCursor: null });
+    expect((await publicList(`?ids=${randomUUID()}`)).body).toEqual({
+      products: [],
+      nextCursor: null,
+    });
+    expect((await publicList('?ids=nope')).status).toBe(422);
     const topLevel = await publicList(`?categoryId=${supplements.id}`);
     expect((topLevel.body as { products: PublicProduct[] }).products).toHaveLength(1);
     expect((await publicList(`?categoryId=${care.id}`)).body).toEqual({

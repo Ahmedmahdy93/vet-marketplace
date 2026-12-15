@@ -46,7 +46,7 @@ export default async function NewOfferPage({ params, searchParams }: PageProps) 
   const choices = products.map((product) => ({
     id: product.id,
     name: pickText(product.translations, order)?.text.name ?? product.id,
-    barcode: product.barcode,
+    caption: product.barcode,
   }));
 
   return (

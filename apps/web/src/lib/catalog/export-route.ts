@@ -13,18 +13,21 @@ type ExportCall = (api: ApiClient) => Promise<{
 }>;
 
 /**
- * Streams a CSV the API makes for the signed-in staff member to the browser, with the API's own
- * file name. Anyone else gets a 404, like every staff page. When the API refuses, the person lands
- * back on `backTo` with the status in `export`, and the page says what happened.
+ * Streams a CSV the API makes for the signed-in person to the browser, with the API's own file
+ * name. A visitor gets a 404, and so does anyone who is not staff when the route is for staff
+ * (`access` 'staff', the default), like every staff page; a seller's own file ('account') lets the
+ * API decide (its 404 for someone outside the team sends the person back). When the API refuses,
+ * the person lands back on `backTo` with the status in `export`, and the page says what happened.
  */
 export async function exportResponse(
   rawLocale: string,
   backTo: string,
   call: ExportCall,
+  access: 'staff' | 'account' = 'staff',
 ): Promise<Response> {
   const lang: Locale = hasLocale(routing.locales, rawLocale) ? rawLocale : routing.defaultLocale;
   const claims = await currentClaims();
-  if (claims === undefined || !isStaff(claims.roles)) {
+  if (claims === undefined || (access === 'staff' && !isStaff(claims.roles))) {
     return new NextResponse(null, { status: 404 });
   }
   // No retries: a person is waiting on the click, and can click again.
