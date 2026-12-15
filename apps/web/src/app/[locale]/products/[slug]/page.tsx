@@ -8,7 +8,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link, permanentRedirect } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
-import { currentClaims } from '@/lib/auth/server';
+import { currentClaims, signInHref } from '@/lib/auth/server';
 import {
   alternatesFor,
   breadcrumbJsonLd,
@@ -23,6 +23,7 @@ import {
 } from '@/lib/catalog/public';
 import { loadPublicProduct } from '@/lib/catalog/public-server';
 import { loadOffers } from '@/lib/offers/server';
+import { organizationsToOrderFor } from '@/lib/orders/server';
 import { currentRegion } from '@/lib/region/server';
 import { webUrl } from '@/lib/web-url';
 
@@ -76,6 +77,11 @@ export default async function ProductPage({ params }: PageProps) {
     getFormatter(),
     loadOffers(locale, product.id, region?.code),
   ]);
+  // A signed-in person orders for one of their organizations, chosen on each offer.
+  const orderingFor =
+    claims === undefined
+      ? undefined
+      : (await organizationsToOrderFor(locale)).map(({ id, name }) => ({ id, name }));
   const crumbs: BreadcrumbItem[] = [
     { name: t('breadcrumbs.home'), href: '/' },
     { name: t('categories.title'), href: publicCategoryPath() },
@@ -118,7 +124,12 @@ export default async function ProductPage({ params }: PageProps) {
               ))}
             </ul>
           )}
-          <OffersSection offers={offers} region={region} locale={locale} />
+          <OffersSection
+            offers={offers}
+            region={region}
+            locale={locale}
+            orderingFor={orderingFor}
+          />
           {texts.length > 0 && (
             <div className="mt-6 space-y-3 text-body" lang={product.language}>
               {texts.map((text, index) => (
@@ -186,7 +197,11 @@ export default async function ProductPage({ params }: PageProps) {
                 <Link href="/sign-up" className={buttonVariants()}>
                   {t('product.clinics.signUp')}
                 </Link>
-                <Link href="/sign-in" className={buttonVariants({ variant: 'outline' })}>
+                {/* Back to this product after signing in, where the offers can go in a cart. */}
+                <Link
+                  href={signInHref(publicProductPath(product.slug))}
+                  className={buttonVariants({ variant: 'outline' })}
+                >
                   {t('product.clinics.signIn')}
                 </Link>
               </CardContent>

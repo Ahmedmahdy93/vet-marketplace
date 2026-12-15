@@ -11,6 +11,7 @@
     "signIn": "Sign in",
     "signOut": "Sign out",
     "organizations": "Organizations",
+    "cart": "Cart",
     "admin": "Admin",
     "catalog": "Catalog",
     "search": "Search",
@@ -142,6 +143,8 @@
     "join": "Have an invite code? Join an organization",
     "nav": {
       "overview": "Overview",
+      "cart": "Cart",
+      "orders": "Orders",
       "addresses": "Addresses",
       "members": "Team"
     },
@@ -1781,6 +1784,176 @@
       "expires": "Valid until {date}",
       "revoke": "Revoke",
       "revokeConfirm": "Revoke this invite?"
+    }
+  },
+  "buyer": {
+    "addToCart": {
+      "organization": "Order for",
+      "quantity": "Quantity",
+      "submit": "Add to cart",
+      "added": "Added to the cart of {organization}.",
+      "viewCart": "View the cart",
+      "noOrganization": "To order, add your clinic or business first.",
+      "createOrganization": "Create an organization"
+    },
+    "cart": {
+      "title": "Cart",
+      "intro": "Your cart for this organization. Each seller's part becomes an order of its own.",
+      "noOrganization": "A cart belongs to an organization: a clinic, a shop or a farm. Create yours to start ordering.",
+      "createOrganization": "Create an organization",
+      "chooseOrganization": "Which organization are you ordering for?",
+      "reordered": "{count, plural, =0 {Nothing from that order could go back in the cart.} one {One line from that order is back in the cart at the current price.} other {{n} lines from that order are back in the cart at the current prices.}}",
+      "reorderSkipped": "{count, plural, one {One line was left out: it is no longer sold to this address.} other {{n} lines were left out: they are no longer sold to this address.}}",
+      "empty": "Your cart is empty.",
+      "browse": "Browse the catalog",
+      "address": "Delivery address",
+      "noAddress": "Add a delivery address to see the delivery fees and check out.",
+      "addAddress": "Add an address",
+      "deliverTo": "Deliver to",
+      "chooseAddress": "Choose an address",
+      "useAddress": "Deliver here",
+      "pricesChanged": "{count, plural, one {A price changed since you added the line. Check it, then accept it to continue.} other {{n} prices changed since you added the lines. Check them, then accept them to continue.}}",
+      "acceptPrices": "Accept the new prices",
+      "unknownSeller": "Seller",
+      "noDelivery": "This seller does not deliver to the chosen address.",
+      "delivery": {
+        "courier": "Courier: {fee}",
+        "self": "The seller delivers: {fee}"
+      },
+      "free": "free",
+      "minOrderValue": "Minimum order {amount}",
+      "unknownProduct": "A product no longer listed",
+      "unitPrice": "{price} per pack",
+      "tierPrice": "{count, plural, one {bulk price from {n} pack} other {bulk price from {n} packs}}",
+      "notSold": "No longer sold. Remove it to check out.",
+      "quantity": "Quantity",
+      "update": "Update",
+      "remove": "Remove",
+      "removeNamed": "Remove {product}",
+      "subtotal": "Items",
+      "deliveryFee": "Delivery",
+      "unknown": "Not known yet",
+      "sellerTotal": "Order total",
+      "checkout": "Checkout",
+      "itemsTotal": "Items",
+      "deliveryTotal": "Delivery",
+      "total": "Total",
+      "ordersNote": "{count, plural, one {This places one order.} other {This places {n} orders, one per seller. Each seller confirms, ships and is paid for its own order.}}"
+    },
+    "checkout": {
+      "instapayHint": "With InstaPay you transfer the amount to the InstaPay address of the seller after placing the order. It ships once the seller confirms the transfer.",
+      "submit": "{count, plural, one {Place the order} other {Place the orders}}",
+      "blocked": "Resolve the notes above to check out."
+    },
+    "paymentMethods": {
+      "cod": "Cash on delivery",
+      "instapay": "InstaPay transfer"
+    },
+    "orderStatuses": {
+      "placed": "Awaiting acceptance",
+      "accepted": "Accepted",
+      "rejected": "Rejected",
+      "shipped": "Shipped",
+      "delivered": "Delivered",
+      "delivery_failed": "Delivery failed",
+      "cancelled": "Cancelled",
+      "closed": "Completed"
+    },
+    "paymentStatuses": {
+      "pending": "Awaiting payment",
+      "confirmed": "Paid",
+      "failed": "Closed unpaid",
+      "refund_due": "Refund due",
+      "refunded": "Refunded"
+    },
+    "proofStatuses": {
+      "submitted": "Awaiting review",
+      "accepted": "Accepted",
+      "rejected": "Rejected"
+    },
+    "orders": {
+      "title": "Orders",
+      "intro": "Every order placed for this organization, newest first.",
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status",
+        "apply": "Filter",
+        "clear": "Clear"
+      },
+      "placed": {
+        "title": "Checkout {number} is placed",
+        "text": "{count, plural, one {Your order went to the seller, who confirms it next.} other {Your orders went to the sellers, who each confirm their own next.}}",
+        "instapay": "For an InstaPay order, open it to see where to transfer the amount, then send the proof of the transfer."
+      },
+      "empty": "No orders yet.",
+      "emptyFiltered": "No orders with this status.",
+      "number": "Order {number}",
+      "placedOn": "placed {date}",
+      "open": "Open",
+      "more": "Older orders"
+    },
+    "order": {
+      "back": "All orders",
+      "title": "Order {number}",
+      "placedOn": "Placed {date}",
+      "lines": "Items",
+      "quantityAt": "{count, plural, one {{n} pack at {price}} other {{n} packs at {price}}}",
+      "linesTotal": "Items",
+      "deliveryFee": "Delivery",
+      "rounding": "Rounding",
+      "totalDue": "Total due",
+      "payment": {
+        "title": "Payment",
+        "transfer": "Transfer <strong>{amount}</strong> by InstaPay to <ltr>{address}</ltr>, then send the proof of the transfer below. The seller ships once the transfer is confirmed.",
+        "cash": "Pay {amount} in cash when the order arrives.",
+        "refundDue": "A refund of {amount} is due to you.",
+        "refunded": "Refunded on {date}.",
+        "refundedWithReference": "Refunded on {date}, reference {reference}."
+      },
+      "proof": {
+        "list": "Proofs sent",
+        "referenceIs": "Reference:",
+        "fileAttached": "Receipt attached",
+        "rejected": "Rejected: {reason}",
+        "title": "Send the proof of the transfer",
+        "intro": "Send the reference of the transfer, a picture of the receipt, or both. The seller checks it and confirms the payment.",
+        "reference": "Transfer reference",
+        "referenceHint": "As the InstaPay app shows it: Latin letters, digits and symbols, up to 100 characters.",
+        "receipt": "Receipt",
+        "pickReceipt": "Choose a file",
+        "uploading": "Uploading…",
+        "removeReceipt": "Remove the receipt",
+        "receiptHint": "A PDF or a picture (JPEG, PNG or WebP), up to {size} MB.",
+        "wrongType": "Choose a PDF or a JPEG, PNG or WebP picture.",
+        "tooLarge": "The file is larger than {size} MB.",
+        "uploadFailed": "The file could not be uploaded. Try again.",
+        "submit": "Send the proof",
+        "sent": "Proof sent. The seller checks it and confirms the payment."
+      },
+      "delivery": "Delivery",
+      "shipTo": "Delivery address",
+      "contact": "Contact",
+      "shipment": "Shipment",
+      "shippedOn": "Shipped {date}",
+      "tracking": "Tracking number",
+      "history": "History",
+      "actors": {
+        "buyer": "by your team",
+        "seller": "by the seller",
+        "staff": "by the platform team",
+        "system": "automatically"
+      },
+      "reason": "Reason: {reason}",
+      "actions": "Actions",
+      "reorderHint": "Puts the same items back in the cart at the current prices, from the same seller while it still sells them.",
+      "reorder": "Order again",
+      "cancel": {
+        "title": "Cancel the order",
+        "confirm": "Cancel this order? This cannot be undone.",
+        "reason": "Reason (optional)",
+        "reasonHint": "The seller reads it.",
+        "submit": "Cancel the order"
+      }
     }
   }
 }
