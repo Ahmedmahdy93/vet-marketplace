@@ -103,6 +103,7 @@ describe('CSV headers', () => {
       'tax_category',
       'species',
       'ingredients',
+      'images',
       'name_ar',
       'description_ar',
       'slug_ar',
@@ -218,6 +219,7 @@ describe('product rows', () => {
       updatedAt: now,
       updatedBy: null,
       deletedAt: null,
+      mergedIntoId: null,
       translations: [
         { languageCode: 'en', name: 'Vitamin E', description: 'Good', slug: 'vitamin-e' },
       ],
@@ -236,6 +238,7 @@ describe('product rows', () => {
         packUnit: (code) => code,
         species: (code) => code,
         ingredient: (id) => (id === 'ing-1' ? 'Vitamin E' : 'Ivermectin'),
+        image: (key) => `https://files.test/${key}`,
       }),
     ).toEqual([
       product.id,
@@ -251,6 +254,7 @@ describe('product rows', () => {
       'standard',
       'cat; dog',
       'Vitamin E: 200 mg; Ivermectin',
+      '',
       '',
       '',
       '',

@@ -6,8 +6,13 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/create-app.js';
+import { ImageFetches } from '../../src/modules/catalog/application/image-fetches.js';
+import { IMAGE_FETCHER } from '../../src/modules/catalog/application/ports.js';
+import { HttpImageFetcher } from '../../src/modules/catalog/infrastructure/image-fetcher.js';
 import { OBJECT_STORAGE } from '../../src/shared/storage/object-storage.js';
 import { createTestDatabase, type TestDatabase } from '../database/support.js';
 
@@ -39,6 +44,7 @@ interface ProductBody {
   speciesCodes: string[];
   ingredients: { ingredientId: string; strength: string | null }[];
   translations: Record<string, { name: string; description: string | null; slug: string }>;
+  images: { id: string; url: string; position: number }[];
   version: number;
 }
 
@@ -50,7 +56,20 @@ interface ImportResult {
   unchanged: number;
   published: number;
   unpublished: number;
+  imagesQueued: number;
+  warnings: { pointer?: string; code: string; params?: Record<string, unknown>; detail: string }[];
 }
+
+interface FetchRow {
+  id: string;
+  status: string;
+  source_url: string;
+  storage_key: string | null;
+  failure: string | null;
+}
+
+/** The PNG signature: enough for a picture, since only the content type is checked. */
+const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 interface ProblemBody {
   code: string;
@@ -77,6 +96,7 @@ const PRODUCT_HEADER = [
   'tax_category',
   'species',
   'ingredients',
+  'images',
 ];
 
 describe('catalog: CSV import and export', () => {
@@ -85,6 +105,8 @@ describe('catalog: CSV import and export', () => {
   const server = (): App => app.getHttpServer() as App;
   const password = 'correct horse battery staple';
   const files = new Map<string, Uint8Array>();
+  let pictures: Server;
+  let picturesUrl: string;
   let buyer: SessionBody;
   let ops: SessionBody;
   let admin: SessionBody;
@@ -195,20 +217,43 @@ describe('catalog: CSV import and export', () => {
         head: (key: string) => {
           const file = files.get(key);
           return Promise.resolve(
-            file === undefined ? undefined : { contentType: 'text/csv', sizeBytes: file.length },
+            file === undefined
+              ? undefined
+              : {
+                  contentType: key.startsWith('product-images/') ? 'image/jpeg' : 'text/csv',
+                  sizeBytes: file.length,
+                },
           );
         },
         read: (key: string) => Promise.resolve(files.get(key)),
+        write: (key: string, bytes: Uint8Array) => {
+          files.set(key, bytes);
+          return Promise.resolve();
+        },
         delete: () => Promise.resolve(),
         signedDownloadUrl: (key: string) =>
           Promise.resolve({ url: `https://files.test/${key}`, expiresAt: new Date() }),
         createUploadPolicy: () => Promise.reject(new Error('not in this test')),
       })
+      .overrideProvider(IMAGE_FETCHER)
+      .useValue(new HttpImageFetcher({ allowPrivateAddresses: true }))
       .overrideGuard(ThrottlerGuard)
       .useValue({ canActivate: () => true })
       .compile();
     app = configureApp(moduleRef.createNestApplication({ logger: false }));
     await app.init();
+    // A site with pictures, as a supplier's would be.
+    pictures = createServer((incoming, outgoing) => {
+      if (incoming.url === '/ok.png') {
+        outgoing.writeHead(200, { 'content-type': 'image/png' });
+        outgoing.end(Buffer.from(PNG));
+      } else {
+        outgoing.writeHead(404, { 'content-type': 'text/plain' });
+        outgoing.end('not here');
+      }
+    });
+    await new Promise<void>((resolve) => pictures.listen(0, '127.0.0.1', resolve));
+    picturesUrl = `http://127.0.0.1:${String((pictures.address() as AddressInfo).port)}`;
     buyer = await signUp('buyer@csv-test.eg');
     ops = await signUp('ops@csv-test.eg', 'ops');
     admin = await signUp('admin@csv-test.eg', 'admin');
@@ -219,6 +264,11 @@ describe('catalog: CSV import and export', () => {
   });
 
   afterAll(async () => {
+    await new Promise<void>((resolve) => {
+      pictures.close(() => {
+        resolve();
+      });
+    });
     await app.close();
     await database.drop();
   });
@@ -239,6 +289,8 @@ describe('catalog: CSV import and export', () => {
       unchanged: 0,
       published: 0,
       unpublished: 0,
+      imagesQueued: 0,
+      warnings: [],
     });
     const list = await terms('brands');
     expect(list).toHaveLength(2);
@@ -347,6 +399,7 @@ describe('catalog: CSV import and export', () => {
       '',
       'dog; cat',
       'Vitamin E: 200 mg',
+      '',
       'فيتامين هـ للكلاب',
       'مكمل غذائي للكلاب والقطط.',
       'Vitamin E for dogs',
@@ -367,6 +420,7 @@ describe('catalog: CSV import and export', () => {
       'exempt',
       'Dogs',
       '',
+      '',
       'شامبو',
       '',
       'Shampoo',
@@ -386,6 +440,8 @@ describe('catalog: CSV import and export', () => {
       unchanged: 0,
       published: 1,
       unpublished: 0,
+      imagesQueued: 0,
+      warnings: [],
     });
     expect(await products()).toEqual([]);
 
@@ -672,5 +728,139 @@ describe('catalog: CSV import and export', () => {
       packQuantity: 2,
       packUnitCode: 'box',
     });
+  });
+
+  it('attaches pictures named by key or link, leaves those on other sites to the worker, and warns of a lookalike name', async () => {
+    const vitaminE = (await products()).find((product) => product.barcode === '6221000000013');
+    if (vitaminE === undefined) throw new Error('no Vitamin E');
+    const uploaded = `product-images/2026/12/${randomUUID()}.jpg`;
+    files.set(uploaded, PNG);
+    const never = `product-images/2026/12/${randomUUID()}.jpg`;
+
+    // Bad cells first: an address that is not one, and a key nothing was uploaded under.
+    const refused = await importRows(admin, 'products', [
+      ['id', 'images'],
+      [vitaminE.id, 'not an address'],
+      [vitaminE.id, never],
+    ]);
+    expect(refused.status).toBe(422);
+    expect(
+      (refused.body as ProblemBody).errors?.map((error) => [error.pointer, error.code]),
+    ).toEqual([
+      ['/rows/2/images', 'validation.invalid_format'],
+      ['/rows/3/images', 'catalog.image_upload_missing'],
+    ]);
+
+    const applied = await importRows(admin, 'products', [
+      ['id', 'images'],
+      [
+        vitaminE.id,
+        [
+          uploaded,
+          `https://files.test/${uploaded}`,
+          `${picturesUrl}/ok.png`,
+          `${picturesUrl}/missing.png`,
+        ].join('; '),
+      ],
+    ]);
+    expect(applied.status, JSON.stringify(applied.body)).toBe(200);
+    expect(applied.body).toMatchObject({ rows: 1, updated: 1, imagesQueued: 2, warnings: [] });
+    const withUpload = (await products()).find((product) => product.id === vitaminE.id);
+    expect(withUpload?.images.map((image) => image.url)).toEqual([
+      `https://files.test/${uploaded}`,
+    ]);
+    const queued = await master<FetchRow>(
+      'select id, status, source_url, storage_key, failure from catalog.image_fetches where product_id = $1 order by position',
+      [vitaminE.id],
+    );
+    expect(queued.map((row) => [row.status, row.source_url])).toEqual([
+      ['queued', `${picturesUrl}/ok.png`],
+      ['queued', `${picturesUrl}/missing.png`],
+    ]);
+
+    // The worker's turn: one picture comes, the other site answers 404.
+    const fetches = app.get(ImageFetches);
+    const ids = queued.map((row) => row.id);
+    expect(await fetches.process(ids)).toEqual({ done: 1, failed: 1, skipped: 0 });
+    const finished = await master<FetchRow>(
+      'select id, status, source_url, storage_key, failure from catalog.image_fetches where product_id = $1 order by position',
+      [vitaminE.id],
+    );
+    expect(finished.map((row) => [row.status, row.failure])).toEqual([
+      ['done', null],
+      ['failed', 'http_error'],
+    ]);
+    const fetched = finished[0]?.storage_key ?? '';
+    expect(fetched).toMatch(/^product-images\/\d{4}\/\d{2}\/[0-9a-f-]{36}\.png$/);
+    expect(files.get(fetched)).toEqual(PNG);
+    const withBoth = (await products()).find((product) => product.id === vitaminE.id);
+    expect(withBoth?.images.map((image) => image.url)).toEqual([
+      `https://files.test/${uploaded}`,
+      `https://files.test/${fetched}`,
+    ]);
+    expect(await fetches.process(ids)).toEqual({ done: 0, failed: 0, skipped: 2 });
+
+    const log = await request(server())
+      .get(`/v1/admin/catalog/image-fetches?productId=${vitaminE.id}`)
+      .set(bearer(ops));
+    expect(log.status).toBe(200);
+    expect(log.body).toMatchObject({
+      fetches: [
+        {
+          status: 'failed',
+          failure: 'http_error',
+          url: null,
+          sourceUrl: `${picturesUrl}/missing.png`,
+        },
+        { status: 'done', storageKey: fetched, url: `https://files.test/${fetched}` },
+      ],
+      nextCursor: null,
+    });
+    expect(
+      (await request(server()).get('/v1/admin/catalog/image-fetches').set(bearer(buyer))).status,
+    ).toBe(403);
+
+    // The export writes the links, and the file imports back as it is (the brand filter keeps the
+    // two "Acme" brands of the earlier scenario, which make a slug ambiguous, out of the file).
+    const exported = await exportFile(
+      ops,
+      'products',
+      `?languages=en&brandId=${vitaminE.brandId ?? ''}`,
+    );
+    const row = rowsOf(exported.text).find((record) => record.id === vitaminE.id);
+    expect(row?.images).toBe(`https://files.test/${uploaded}; https://files.test/${fetched}`);
+    const roundTrip = await importFile(admin, 'products', exported.text);
+    expect(roundTrip.status, JSON.stringify(roundTrip.body)).toBe(200);
+    expect(roundTrip.body).toMatchObject({ updated: 0, imagesQueued: 0 });
+
+    // A new product with a name close to an existing one goes through, with a warning that names it.
+    const lookalike = await request(server())
+      .post('/v1/admin/catalog/imports/products?lang=en')
+      .set(bearer(admin))
+      .send({
+        uploadKey: upload(
+          formatCsv([
+            ['category', 'name_en'],
+            ['Vitamins', 'Vitamin E for dog'],
+          ]),
+        ),
+        mode: 'validate',
+      });
+    expect(lookalike.status, JSON.stringify(lookalike.body)).toBe(200);
+    const result = lookalike.body as ImportResult;
+    expect(result).toMatchObject({ mode: 'validate', created: 1 });
+    expect(result.warnings).toEqual([
+      {
+        pointer: '/rows/2/name_en',
+        code: 'catalog.possible_duplicate',
+        params: {
+          productId: vitaminE.id,
+          name: 'Vitamin E for dogs',
+          score: expect.any(Number) as number,
+        },
+        detail: expect.stringContaining('Vitamin E for dogs') as string,
+      },
+    ]);
+    expect(result.warnings[0]?.params?.score).toBeGreaterThanOrEqual(0.6);
   });
 });

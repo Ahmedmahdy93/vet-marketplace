@@ -45,6 +45,7 @@ function toRecord(row: Selectable<Products>): ProductRecord {
     updatedAt: row.updatedAt,
     updatedBy: row.updatedBy,
     deletedAt: row.deletedAt,
+    mergedIntoId: row.mergedIntoId,
   };
 }
 
@@ -184,6 +185,57 @@ export class KyselyProductsRepository implements ProductsRepository {
       .where('deletedAt', 'is', null)
       .executeTakeFirst();
     return row === undefined ? undefined : toRecord(row);
+  }
+
+  async findMergedByBarcode(barcode: string): Promise<ProductRecord | undefined> {
+    const row = await this.db.query
+      .selectFrom('products')
+      .selectAll()
+      .where('barcode', '=', barcode)
+      .where('mergedIntoId', 'is not', null)
+      .orderBy('deletedAt', 'desc')
+      .executeTakeFirst();
+    return row === undefined ? undefined : toRecord(row);
+  }
+
+  async moveSlugs(fromProductId: string, toProductId: string): Promise<number> {
+    const result = await this.db.query
+      .updateTable('productSlugs')
+      .set({ productId: toProductId })
+      .where('productId', '=', fromProductId)
+      .executeTakeFirst();
+    return Number(result.numUpdatedRows);
+  }
+
+  async deleteTranslations(productId: string): Promise<void> {
+    await this.db.query
+      .deleteFrom('productTranslations')
+      .where('productId', '=', productId)
+      .execute();
+  }
+
+  async moveImages(
+    imageIds: readonly string[],
+    toProductId: string,
+    firstPosition: number,
+  ): Promise<void> {
+    for (const [offset, imageId] of imageIds.entries()) {
+      await this.db.query
+        .updateTable('productImages')
+        .set({ productId: toProductId, position: firstPosition + offset })
+        .where('id', '=', imageId)
+        .execute();
+    }
+  }
+
+  async attachedImageKeys(keys: readonly string[]): Promise<ReadonlySet<string>> {
+    if (keys.length === 0) return new Set();
+    const rows = await this.db.query
+      .selectFrom('productImages')
+      .select('storageKey')
+      .where('storageKey', 'in', [...keys])
+      .execute();
+    return new Set(rows.map((row) => row.storageKey));
   }
 
   async list(filter: ProductListFilter): Promise<ProductPage> {

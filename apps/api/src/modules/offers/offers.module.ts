@@ -20,6 +20,7 @@ import { OfferCatalog } from './application/offer-catalog.js';
 import { OfferEvents } from './application/offer-events.js';
 import { OfferExport } from './application/offer-export.js';
 import { OfferImport } from './application/offer-import.js';
+import { ProductMerges } from './application/product-merges.js';
 import {
   EVENT_PUBLISHER,
   type EventPublisher,
@@ -56,6 +57,7 @@ import {
   KyselyStockReceiptsRepository,
   KyselyStockRepository,
 } from './infrastructure/offers.repositories.js';
+import { OnProductMerged } from './infrastructure/on-product-merged.js';
 import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
 
 /**
@@ -64,7 +66,8 @@ import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
  * levels, the receipts of the platform's own stock, the offers CSV files, and read copies of
  * each seller's status, score and delivery zones. Publishes: OfferChanged (the whole offer and
  * the governorates where it passes), StockLow, AuditRecorded (receipts). Consumes:
- * sellers.SellerUpdated|SellerApproved|SellerSuspended|SellerReinstated|SellerClosed. Asks Sellers
+ * sellers.SellerUpdated|SellerApproved|SellerSuspended|SellerReinstated|SellerClosed (the seller
+ * copies) and catalog.ProductMerged (the duplicate's offers move to the product that stays). Asks Sellers
  * who may act for a seller (`SellerAccess`) and whether it is active (`SellerDirectory`), Catalog
  * whether a product is published and what it is called (`CatalogProducts`), Platform whether a
  * governorate exists and which languages to try (`Languages`).
@@ -224,7 +227,14 @@ import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
       ) => new OfferImport(sellerOffers, offers, products, files, uow),
       inject: [SellerOffers, OFFERS_REPOSITORY, PRODUCT_LOOKUP, IMPORT_FILES, UNIT_OF_WORK],
     },
+    {
+      provide: ProductMerges,
+      useFactory: (offers: OffersRepository, uow: UnitOfWork, events: OfferEvents) =>
+        new ProductMerges(offers, uow, events),
+      inject: [OFFERS_REPOSITORY, UNIT_OF_WORK, OfferEvents],
+    },
     OnSellerChanged,
+    OnProductMerged,
     OfferScope,
   ],
   exports: [OfferCatalog],

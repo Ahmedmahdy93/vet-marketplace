@@ -101,6 +101,7 @@ export class ProductViews {
       version: product.version,
       publishedAt: product.publishedAt?.toISOString() ?? null,
       deletedAt: product.deletedAt?.toISOString() ?? null,
+      mergedIntoId: product.mergedIntoId,
       createdAt: product.createdAt.toISOString(),
       updatedAt: product.updatedAt.toISOString(),
       updatedBy: product.updatedBy,

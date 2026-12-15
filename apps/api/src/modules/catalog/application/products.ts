@@ -10,15 +10,18 @@ import {
   type ProductDiff,
   productEventPayload,
   type ProductIngredient,
+  type ProductRecord,
   type ProductTranslation,
   publishGaps,
   type StorageClass,
 } from '../domain/product.js';
+import { assertMergeable, mergedProductDiff, planMerge, survivorDiff } from '../domain/merge.js';
 import { isValidSlug, slugify } from '../domain/slug.js';
 import type {
   EventPublisher,
   ImageStorage,
   LanguageDirectory,
+  NewProductImage,
   ProductListFilter,
   ProductPage,
   ProductRecordChanges,
@@ -30,10 +33,24 @@ import { reserveFreeSlug } from './slugs.js';
 
 export const PRODUCT_UPDATED_EVENT = 'catalog.ProductUpdated';
 export const PRODUCT_PUBLISHED_EVENT = 'catalog.ProductPublished';
+/** The duplicate's last event: deleted, with `mergedIntoId` naming the product that stays. */
+export const PRODUCT_MERGED_EVENT = 'catalog.ProductMerged';
 const AGGREGATE_TYPE = 'product';
 const ENTITY_TYPE = 'catalog.product';
+/** How many merges `follow` walks: a product merged into one merged into another, and so on. */
+const MAX_MERGE_HOPS = 10;
 
-type AuditAction = 'created' | 'updated' | 'published' | 'unpublished' | 'deleted';
+type AuditAction = 'created' | 'updated' | 'published' | 'unpublished' | 'deleted' | 'merged';
+
+/** An image whose object is known to exist: what `attachImage` takes once `head()` was called. */
+export type KnownImage = Omit<NewProductImage, 'createdBy'>;
+
+export interface MergeResult {
+  /** The product that stays, with what it took over. */
+  readonly product: Product;
+  /** The duplicate: deleted, pointing at the product. */
+  readonly merged: Product;
+}
 
 export interface ProductTranslationInput {
   readonly name: string;
@@ -182,6 +199,33 @@ export class CatalogProducts {
     const product = await this.products.find(id);
     if (product === undefined) throw new DomainError('common.not_found');
     return product;
+  }
+
+  /**
+   * The product an id or a barcode now stands for: the product itself while it is live, else the
+   * one it was merged into, followed to the end. Undefined when nothing is known under it, or
+   * the chain ends in a product that was deleted without a merge. `viaMerge` says the caller
+   * reached it through a merge, so a barcode of the old product must not replace the survivor's.
+   */
+  async follow(
+    reference: { readonly id: string } | { readonly barcode: string },
+  ): Promise<{ readonly product: Product; readonly viaMerge: boolean } | undefined> {
+    let record: ProductRecord | undefined;
+    if ('id' in reference) {
+      record = await this.products.find(reference.id);
+    } else {
+      record =
+        (await this.products.findByBarcode(reference.barcode)) ??
+        (await this.products.findMergedByBarcode(reference.barcode));
+    }
+    let hops = 0;
+    while (record?.mergedIntoId != null && hops < MAX_MERGE_HOPS) {
+      record = await this.products.find(record.mergedIntoId);
+      hops += 1;
+    }
+    if (record?.deletedAt !== null) return undefined;
+    const product = await this.products.find(record.id);
+    return product === undefined ? undefined : { product, viaMerge: hops > 0 };
   }
 
   /**
@@ -385,20 +429,113 @@ export class CatalogProducts {
     actorUserId: string,
     now: Date = new Date(),
   ): Promise<Product> {
-    const object = await this.images.head(uploadKey);
+    const object = await this.describeImage(uploadKey);
     if (object === undefined) throw new DomainError('catalog.image_upload_missing');
+    return this.attachImage(id, object, actorUserId, now);
+  }
+
+  /** What the bucket holds under an upload key, shaped for `attachImage`; undefined when nothing is there. Call it outside a transaction. */
+  async describeImage(uploadKey: string): Promise<KnownImage | undefined> {
+    const object = await this.images.head(uploadKey);
+    if (object === undefined) return undefined;
+    return {
+      storageKey: uploadKey,
+      contentType: object.contentType ?? 'application/octet-stream',
+      sizeBytes: object.sizeBytes,
+    };
+  }
+
+  /**
+   * Attaches an image whose object was already checked (`describeImage`, or one the worker
+   * wrote itself) as the product's last image: 409 `catalog.image_already_attached` when a product
+   * has it, 422 `catalog.too_many_images` past the cap. The product gets a new version.
+   */
+  async attachImage(
+    id: string,
+    image: KnownImage,
+    actorUserId: string,
+    now: Date = new Date(),
+  ): Promise<Product> {
     return this.uow.run(async () => {
       const current = await this.live(id);
       if (current.images.length >= MAX_PRODUCT_IMAGES) {
         throw new DomainError('catalog.too_many_images', { max: MAX_PRODUCT_IMAGES });
       }
-      await this.products.insertImage(id, {
-        storageKey: uploadKey,
-        contentType: object.contentType ?? 'application/octet-stream',
-        sizeBytes: object.sizeBytes,
-        createdBy: actorUserId,
-      });
+      await this.products.insertImage(id, { ...image, createdBy: actorUserId });
       return this.bump(current, actorUserId, now);
+    });
+  }
+
+  /**
+   * Merges `duplicateId` into `survivorId` (spec, "Admin and operations": merge duplicates). The
+   * survivor keeps everything it has and takes what it lacks (`planMerge`); every address the
+   * duplicate ever had now redirects to the survivor; the duplicate ends deleted with
+   * `mergedIntoId` set and publishes `catalog.ProductMerged`, which Offers and Search follow. Both
+   * versions are the ones the client read (409 `common.version_conflict`). 422
+   * `catalog.merge_same_product` for one product twice, 409 `catalog.merge_target_draft` when the
+   * duplicate is published and the survivor is not, since buyers would lose the page.
+   */
+  async merge(
+    survivorId: string,
+    duplicateId: string,
+    versions: { readonly survivor: number; readonly duplicate: number },
+    actorUserId: string,
+    now: Date = new Date(),
+  ): Promise<MergeResult> {
+    return this.uow.run(async () => {
+      const survivor = await this.live(survivorId);
+      const duplicate = await this.live(duplicateId);
+      assertMergeable(survivor, duplicate);
+      if (survivor.version !== versions.survivor || duplicate.version !== versions.duplicate) {
+        throw new DomainError('common.version_conflict');
+      }
+      const plan = planMerge(survivor, duplicate);
+      // The duplicate goes first: once it is deleted its barcode is free for the survivor to take.
+      await this.products.deleteTranslations(duplicate.id);
+      const removed = await this.products.update(
+        duplicate.id,
+        { deletedAt: now, mergedIntoId: survivor.id },
+        duplicate.version,
+        actorUserId,
+        now,
+      );
+      if (removed === undefined) throw new DomainError('common.version_conflict');
+      await this.products.moveSlugs(duplicate.id, survivor.id);
+      for (const translation of plan.translations) {
+        await this.products.upsertTranslation(survivor.id, translation);
+      }
+      if (plan.speciesCodes !== undefined) {
+        await this.products.setSpecies(survivor.id, plan.speciesCodes);
+      }
+      if (plan.ingredients !== undefined) {
+        await this.products.setIngredients(survivor.id, plan.ingredients);
+      }
+      if (plan.imageIds.length > 0) {
+        await this.products.moveImages(plan.imageIds, survivor.id, survivor.images.length);
+      }
+      const updated = await this.products.update(
+        survivor.id,
+        plan.fill,
+        survivor.version,
+        actorUserId,
+        now,
+      );
+      if (updated === undefined) throw new DomainError('common.version_conflict');
+      const merged = await this.get(duplicate.id);
+      const product = await this.get(survivor.id);
+      await this.publish(
+        merged,
+        PRODUCT_MERGED_EVENT,
+        'merged',
+        mergedProductDiff(duplicate, merged),
+      );
+      await this.publish(
+        product,
+        PRODUCT_UPDATED_EVENT,
+        'updated',
+        survivorDiff(survivor, product, duplicate.id),
+      );
+      return { product, merged };
     });
   }
 

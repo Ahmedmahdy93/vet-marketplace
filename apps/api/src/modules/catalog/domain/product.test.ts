@@ -33,6 +33,7 @@ const product: Product = {
   updatedAt: new Date('2026-12-08T10:00:00Z'),
   updatedBy: null,
   deletedAt: null,
+  mergedIntoId: null,
   translations: [
     arabic,
     { languageCode: 'en', name: 'Vitamin', description: null, slug: 'vitamin' },
@@ -107,6 +108,7 @@ describe('productEventPayload', () => {
       productId: product.id,
       status: 'draft',
       deleted: false,
+      mergedIntoId: null,
       categoryId: product.categoryId,
       brandId: null,
       manufacturerId: null,

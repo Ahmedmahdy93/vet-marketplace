@@ -7,56 +7,113 @@ import { ModuleOutbox } from '../../shared/events/module-outbox.js';
 import { STORAGE_CONFIG, type StorageConfig } from '../../shared/storage/config.js';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../shared/storage/object-storage.js';
 import { Languages, PlatformModule, TaxRates } from '../platform/index.js';
+import { SellerAccess, SellerDirectory, SellersModule } from '../sellers/index.js';
 import { AdminCsvController } from './api/admin-csv.controller.js';
+import { AdminDuplicatesController } from './api/admin-duplicates.controller.js';
 import { AdminProductsController } from './api/admin-products.controller.js';
 import { AdminTermsController } from './api/admin-terms.controller.js';
 import { CatalogController } from './api/catalog.controller.js';
+import {
+  AdminProductRequestsController,
+  SellerProductRequestsController,
+} from './api/product-requests.controller.js';
 import { ProductViews } from './api/product-views.js';
+import { SellerRequestScope } from './api/request-scope.js';
+import { ProductRequestViews } from './api/request-views.js';
+import { ProductDuplicates } from './application/duplicates.js';
 import { CatalogExport } from './application/export.js';
+import { ImageFetches } from './application/image-fetches.js';
 import { CatalogImport } from './application/import.js';
 import { LaunchTerms } from './application/launch-terms.js';
 import {
+  DUPLICATES_REPOSITORY,
+  type DuplicatesRepository,
   EVENT_PUBLISHER,
   type EventPublisher,
+  IMAGE_FETCH_QUEUE,
+  IMAGE_FETCHER,
+  IMAGE_FETCHES_REPOSITORY,
   IMAGE_STORAGE,
   IMAGE_URLS,
+  type ImageFetcher,
+  type ImageFetchesRepository,
+  type ImageFetchQueue,
   type ImageStorage,
   type ImageUrls,
   IMPORT_FILES,
   type ImportFiles,
   LANGUAGE_DIRECTORY,
   type LanguageDirectory,
+  PRODUCT_REQUESTS_REPOSITORY,
+  type ProductRequestsRepository,
   PRODUCTS_REPOSITORY,
   type ProductsRepository,
+  SELLER_ACCESS,
+  SELLER_NAMES,
   TAX_CATEGORY_DIRECTORY,
   type TaxCategoryDirectory,
   TERMS_REPOSITORY,
   type TermsRepository,
 } from './application/ports.js';
 import { CatalogImages } from './application/catalog-images.js';
+import { ProductRequests } from './application/product-requests.js';
 import { CatalogProducts } from './application/products.js';
 import { CatalogTerms } from './application/terms.js';
 import type { DB } from './infrastructure/database.types.js';
+import { KyselyDuplicatesRepository } from './infrastructure/duplicates.repository.js';
+import { ImageFetchJob } from './infrastructure/image-fetch-job.js';
+import { HttpImageFetcher } from './infrastructure/image-fetcher.js';
+import { KyselyImageFetchesRepository } from './infrastructure/image-fetches.repository.js';
 import { ProductImageStorage, ProductImageUrls } from './infrastructure/images.js';
+import { KyselyProductRequestsRepository } from './infrastructure/product-requests.repository.js';
 import { KyselyProductsRepository } from './infrastructure/products.repository.js';
 import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
 
 /**
  * Catalog module. Owns the `catalog` database schema; no other module may read its tables.
  * Owns: products, categories, brands, manufacturers, species, active ingredients, pack units,
- * tax categories, product requests, translations and slug history. Publishes: ProductPublished,
- * ProductUpdated, CatalogTermUpdated, AuditRecorded. Asks Platform which languages exist and
- * which a publish needs.
+ * translations and slug history, the duplicate finder's dismissals, product requests, and the
+ * pictures the worker fetches for imported products. Publishes: ProductPublished, ProductUpdated,
+ * ProductMerged, CatalogTermUpdated, ProductRequestSubmitted|Withdrawn|Decided, AuditRecorded.
+ * Asks Platform which languages exist and which a publish needs, Sellers who may act for a
+ * seller (`SellerAccess`) and what a seller is called (`SellerDirectory`).
  */
 @Module({
-  imports: [DatabaseModule.forModule('catalog'), EventsModule.forModule('catalog'), PlatformModule],
+  imports: [
+    DatabaseModule.forModule('catalog'),
+    EventsModule.forModule('catalog'),
+    PlatformModule,
+    SellersModule,
+  ],
   controllers: [
     AdminTermsController,
     AdminProductsController,
+    AdminDuplicatesController,
+    AdminProductRequestsController,
     AdminCsvController,
+    SellerProductRequestsController,
     CatalogController,
   ],
   providers: [
+    {
+      provide: DUPLICATES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyDuplicatesRepository(db),
+      inject: [ModuleDatabase],
+    },
+    {
+      provide: PRODUCT_REQUESTS_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyProductRequestsRepository(db),
+      inject: [ModuleDatabase],
+    },
+    {
+      provide: IMAGE_FETCHES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyImageFetchesRepository(db),
+      inject: [ModuleDatabase],
+    },
+    { provide: IMAGE_FETCHER, useFactory: () => new HttpImageFetcher() },
+    { provide: IMAGE_FETCH_QUEUE, useExisting: ImageFetchJob },
+    { provide: SELLER_ACCESS, useExisting: SellerAccess },
+    { provide: SELLER_NAMES, useExisting: SellerDirectory },
     {
       provide: PRODUCTS_REPOSITORY,
       useFactory: (db: ModuleDatabase<DB>) => new KyselyProductsRepository(db),
@@ -126,12 +183,62 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
       ],
     },
     {
+      provide: ProductDuplicates,
+      useFactory: (
+        duplicates: DuplicatesRepository,
+        products: ProductsRepository,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new ProductDuplicates(duplicates, products, uow, events),
+      inject: [DUPLICATES_REPOSITORY, PRODUCTS_REPOSITORY, UNIT_OF_WORK, EVENT_PUBLISHER],
+    },
+    {
+      provide: ProductRequests,
+      useFactory: (
+        requests: ProductRequestsRepository,
+        products: CatalogProducts,
+        productsRepository: ProductsRepository,
+        terms: TermsRepository,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new ProductRequests(requests, products, productsRepository, terms, uow, events),
+      inject: [
+        PRODUCT_REQUESTS_REPOSITORY,
+        CatalogProducts,
+        PRODUCTS_REPOSITORY,
+        TERMS_REPOSITORY,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+      ],
+    },
+    {
+      provide: ImageFetches,
+      useFactory: (
+        fetches: ImageFetchesRepository,
+        products: CatalogProducts,
+        productsRepository: ProductsRepository,
+        fetcher: ImageFetcher,
+        images: ImageStorage,
+      ) => new ImageFetches(fetches, products, productsRepository, fetcher, images),
+      inject: [
+        IMAGE_FETCHES_REPOSITORY,
+        CatalogProducts,
+        PRODUCTS_REPOSITORY,
+        IMAGE_FETCHER,
+        IMAGE_STORAGE,
+      ],
+    },
+    ImageFetchJob,
+    {
       provide: CatalogImport,
       useFactory: (
         products: CatalogProducts,
         terms: CatalogTerms,
         productsRepository: ProductsRepository,
         termsRepository: TermsRepository,
+        duplicates: DuplicatesRepository,
+        fetches: ImageFetchesRepository,
+        fetchQueue: ImageFetchQueue,
         languages: LanguageDirectory,
         files: ImportFiles,
         uow: UnitOfWork,
@@ -141,6 +248,9 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
           terms,
           productsRepository,
           termsRepository,
+          duplicates,
+          fetches,
+          fetchQueue,
           languages,
           files,
           uow,
@@ -150,6 +260,9 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
         CatalogTerms,
         PRODUCTS_REPOSITORY,
         TERMS_REPOSITORY,
+        DUPLICATES_REPOSITORY,
+        IMAGE_FETCHES_REPOSITORY,
+        IMAGE_FETCH_QUEUE,
         LANGUAGE_DIRECTORY,
         IMPORT_FILES,
         UNIT_OF_WORK,
@@ -161,9 +274,12 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
         products: ProductsRepository,
         terms: TermsRepository,
         languages: LanguageDirectory,
-      ) => new CatalogExport(products, terms, languages),
-      inject: [PRODUCTS_REPOSITORY, TERMS_REPOSITORY, LANGUAGE_DIRECTORY],
+        imageUrls: ImageUrls,
+      ) => new CatalogExport(products, terms, languages, imageUrls),
+      inject: [PRODUCTS_REPOSITORY, TERMS_REPOSITORY, LANGUAGE_DIRECTORY, IMAGE_URLS],
     },
+    ProductRequestViews,
+    SellerRequestScope,
     {
       provide: ProductViews,
       useFactory: (terms: CatalogTerms, languages: LanguageDirectory, imageUrls: ImageUrls) =>

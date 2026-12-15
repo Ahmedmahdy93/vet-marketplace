@@ -85,6 +85,8 @@ export interface ProductRecord {
   readonly updatedAt: Date;
   readonly updatedBy: string | null;
   readonly deletedAt: Date | null;
+  /** The product this one was merged into; set only on a deleted product. Its slugs now belong to that product. */
+  readonly mergedIntoId: string | null;
 }
 
 export interface Product extends ProductRecord {
@@ -201,6 +203,7 @@ export function productEventPayload(product: Product, deleted: boolean): Record<
     })),
     images: product.images.map((image) => image.storageKey),
     publishedAt: product.publishedAt?.toISOString() ?? null,
+    mergedIntoId: product.mergedIntoId,
     translations,
   };
 }

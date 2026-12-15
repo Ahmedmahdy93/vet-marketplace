@@ -22,3 +22,6 @@ columns:
   product_translations.name:
     erasure: none
     note: The name of a product in one language.
+  product_requests.product_name:
+    erasure: none
+    note: The name of a product a seller asks the catalog to add, as the seller wrote it.
