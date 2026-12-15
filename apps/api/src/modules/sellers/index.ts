@@ -10,6 +10,7 @@ export { SellerAccess } from './application/access.js';
 /** What other modules may know about a seller (name, status, score, delivery zones); bind a port with `useExisting: SellerDirectory`. */
 export {
   SellerDirectory,
+  type SellerBillingDetails,
   type SellerSummary,
   type SellerTeamMember,
 } from './application/directory.js';

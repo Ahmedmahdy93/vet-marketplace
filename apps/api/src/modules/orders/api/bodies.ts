@@ -1,0 +1,130 @@
+import { pickTranslation } from '@vet/i18n';
+import type { z } from 'zod';
+import type { OrderPage, OrderSummary, OrderView } from '../application/order-reads.js';
+import type { OrderLine, OrderTotals, StatusChange } from '../domain/order.js';
+import type {
+  OrderLineResponse,
+  OrderResponse,
+  OrderStatusChangeResponse,
+  OrderSummaryPageResponse,
+  OrderSummaryResponse,
+  OrderTotalsResponse,
+} from './schemas.js';
+
+/** Who reads: buyers never see the commission. */
+export type Audience = 'buyer' | 'seller';
+
+export function totalsBody(
+  totals: OrderTotals,
+  audience: Audience,
+): z.infer<typeof OrderTotalsResponse> {
+  return {
+    linesTotal: totals.linesTotal.toJSON(),
+    vatTotal: totals.vatTotal.toJSON(),
+    deliveryFee: totals.deliveryFee.toJSON(),
+    roundingAmount: totals.roundingAmount.toJSON(),
+    totalDue: totals.totalDue.toJSON(),
+    lineCount: totals.lineCount,
+    ...(audience === 'seller' ? { commissionTotal: totals.commissionTotal.toJSON() } : {}),
+  };
+}
+
+export function summaryBody(
+  summary: OrderSummary,
+  audience: Audience,
+): z.infer<typeof OrderSummaryResponse> {
+  const { order } = summary;
+  return {
+    id: order.id,
+    number: order.number,
+    status: order.status,
+    paymentMethod: order.paymentMethod,
+    organizationId: order.organizationId,
+    organizationName: order.organizationName,
+    sellerId: order.sellerId,
+    sellerName: order.sellerName,
+    sellerIsPlatform: order.sellerIsPlatform,
+    placedAt: order.placedAt.toISOString(),
+    version: order.version,
+    totals: totalsBody(summary.totals, audience),
+  };
+}
+
+export function pageBody(
+  page: OrderPage,
+  audience: Audience,
+): z.infer<typeof OrderSummaryPageResponse> {
+  return {
+    items: page.items.map((item) => summaryBody(item, audience)),
+    nextCursor: page.nextCursor,
+  };
+}
+
+export function lineBody(
+  line: OrderLine,
+  audience: Audience,
+  languageOrder: readonly string[],
+): z.infer<typeof OrderLineResponse> {
+  const name = pickTranslation(line.names, languageOrder) ?? line.names[0];
+  return {
+    id: line.id,
+    position: line.position,
+    offerId: line.offerId,
+    productId: line.productId,
+    productName: name?.name ?? '',
+    language: name?.languageCode ?? languageOrder[0] ?? 'ar',
+    itemCode: line.itemCode,
+    packQuantity: line.packQuantity,
+    packUnit: line.packUnit,
+    quantity: line.quantity,
+    listUnitPrice: line.listUnitPrice.toJSON(),
+    unitPrice: line.unitPrice.toJSON(),
+    tierMinQuantity: line.tierMinQuantity,
+    lineTotal: line.lineTotal.toJSON(),
+    taxCategory: line.taxCategory,
+    vatPercent: line.vatPercent?.toJSON() ?? null,
+    vatAmount: line.vatAmount?.toJSON() ?? null,
+    ...(audience === 'seller'
+      ? {
+          commissionPercent: line.commissionPercent.toJSON(),
+          commissionAmount: line.commissionAmount.toJSON(),
+          commissionSourceKind: line.commissionSource.kind,
+          commissionSourceId: line.commissionSource.id,
+        }
+      : {}),
+  };
+}
+
+export function statusChangeBody(change: StatusChange): z.infer<typeof OrderStatusChangeResponse> {
+  return {
+    id: change.id,
+    fromStatus: change.fromStatus,
+    toStatus: change.toStatus,
+    actorKind: change.actorKind,
+    reason: change.reason,
+    createdAt: change.createdAt.toISOString(),
+  };
+}
+
+export function orderBody(
+  view: OrderView,
+  audience: Audience,
+  languageOrder: readonly string[],
+): z.infer<typeof OrderResponse> {
+  const { order } = view;
+  return {
+    ...summaryBody(view, audience),
+    checkoutId: order.checkoutId,
+    shipTo: {
+      regionCode: order.shipTo.regionCode,
+      city: order.shipTo.city,
+      addressLine: order.shipTo.addressLine,
+      contactName: order.shipTo.contactName,
+      phone: order.shipTo.phone,
+    },
+    sellerTaxNumber: order.sellerTaxNumber,
+    buyerTaxNumber: order.buyerTaxNumber,
+    lines: view.lines.map((line) => lineBody(line, audience, languageOrder)),
+    statusChanges: view.statusChanges.map(statusChangeBody),
+  };
+}

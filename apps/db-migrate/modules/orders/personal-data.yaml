@@ -1,0 +1,32 @@
+# Personal data in the orders schema and what erasure does to each column (architecture doc,
+# "Data protection": "Order ship-to copies and tax numbers stay as long as tax law requires").
+# An order is the accounting record of a sale between two businesses: nothing on it changes when
+# a person's account is erased; the person's own row in Identity loses its name and contacts.
+columns:
+  orders.organization_name:
+    erasure: keep
+    note: The buyer's business name as it was on the order, for the invoice.
+  orders.seller_name:
+    erasure: keep
+    note: The store name the buyer saw, a business's.
+  orders.seller_tax_number:
+    erasure: keep
+    note: The seller's tax registration on the day of the sale, kept as long as tax law requires.
+  orders.buyer_tax_number:
+    erasure: keep
+    note: The buyer's tax registration on the day of the sale, kept as long as tax law requires.
+  orders.ship_to_city:
+    erasure: keep
+    note: Where the order was delivered; part of the sale's record.
+  orders.ship_to_address_line:
+    erasure: keep
+    note: As ship_to_city.
+  orders.ship_to_contact_name:
+    erasure: keep
+    note: Who received the delivery at the buyer's premises; part of the sale's record.
+  orders.ship_to_phone:
+    erasure: keep
+    note: The number the courier called for this delivery; part of the sale's record.
+  order_line_translations.product_name:
+    erasure: none
+    note: A product's name, not a person's.

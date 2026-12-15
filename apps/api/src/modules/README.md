@@ -192,6 +192,49 @@ settings default) with the row that set it, and `commissionOn` rounds a line's c
 piastre. Orders snapshots percent, source and amount on every line, so a later change touches no
 order and a statement can explain each line.
 
+## Orders and stock reservations
+
+Checkout (Phase 7 PR 3) runs one transaction per checkout. Inside it, for each seller, Orders
+freezes the order and Offers holds the stock; Checkout then records its own rows. Any failure
+rolls everything back, so an order never exists without its holds and the other way round.
+
+```ts
+await this.uow.run(async () => {
+  // Orders: the snapshot, the number and OrderPlaced. The unit of work joins this transaction.
+  const placed = await this.placement.place({
+    checkoutId,
+    organizationId,
+    addressId,
+    sellerId,
+    paymentMethod,
+    deliveryFee,
+    placedBy,
+    lines, // offerId, productId, quantity, listUnitPrice, unitPrice, tierMinQuantity, unitCost
+  });
+  // Offers: the holds, in offer id order; 409 offers.insufficient_stock names every short line.
+  await this.reservations.reserve({
+    orderId: placed.order.id,
+    items: placed.lines.map((line) => ({
+      orderLineId: line.id,
+      offerId: line.offerId,
+      quantity: line.quantity,
+    })),
+  });
+});
+```
+
+- `OrderPlacement.place()` copies everything a later reader needs onto the order (the buyer's and the
+  store's names and tax numbers, the address, each product's category, barcode, pack and names, the
+  VAT percent of the day, the commission percent, amount and source), so a later change in another
+  module touches no order. The order number is the checkout's number plus the order's position in it
+  (1042-1, 1042-2).
+- `StockReservations`: `reserve` takes the stock rows in offer id order with
+  `WHERE on_hand - reserved >= quantity`; `commit`, `release` and `markReturned` move the order's
+  rows from their expected status only. The consumers of the order events call them (PR 4); every
+  step is safe to repeat.
+- Reads: buyers at `/v1/organizations/{id}/orders`, the seller's team at `/v1/sellers/{id}/orders`.
+  Each side sees only its own orders (404 otherwise), and only the seller's side sees the commission.
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first

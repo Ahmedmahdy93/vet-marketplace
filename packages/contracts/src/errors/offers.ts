@@ -48,4 +48,8 @@ export const offers = {
   import_duplicate_column: def<{ column: string }>(422),
   /** More rows than one import takes. */
   import_too_large: def<{ max: number }>(422),
+  /** Checkout asked for more packs than the seller has available; `errors[]` names each short line. */
+  insufficient_stock: def<{ count: number }>(409),
+  /** One short line of a reservation: how many packs are available right now. */
+  only_available: def<{ available: number }>(409),
 } as const;

@@ -7,9 +7,12 @@
 export { OrganizationsModule } from './organizations.module.js';
 /** Buyer verification: `isVerified(organizationId)` for checkout rules; bind a port with `useExisting: BuyerVerification`. */
 export { BuyerVerification } from './application/verification.js';
-/** Name and members of an organization (ids and roles, never contact data); bind a port with `useExisting: OrganizationDirectory`. */
+/** Name, tax number, members (ids and roles) and the address an order ships to; bind a port with `useExisting: OrganizationDirectory`. */
 export {
   OrganizationDirectory,
+  type OrganizationAddress,
   type OrganizationMember,
   type OrganizationSummary,
 } from './application/directory.js';
+/** Who may act for an organization: `require(principal, organizationId, role?)` answers 404 for outsiders, 403 for the wrong role. Bind a port with `useExisting: OrganizationAccess`. */
+export { OrganizationAccess } from './application/access.js';

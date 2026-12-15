@@ -17,6 +17,19 @@ export interface SellerSummary {
   readonly deliveryZones: readonly DeliveryZone[];
 }
 
+/**
+ * What the documents of a sale copy from the seller (architecture doc, "Order line snapshot":
+ * "the order copies ... both tax numbers"): Orders freezes them when an order is placed, and the
+ * invoice view reads them from the order. Never shown to buyers before a sale.
+ */
+export interface SellerBillingDetails {
+  readonly legalName: string;
+  /** Nine digits. */
+  readonly taxNumber: string;
+  /** YYYY-MM-DD, or null while not VAT-registered. */
+  readonly vatRegisteredFrom: string | null;
+}
+
 /** A member of a seller's team, for the modules that message or list them: ids and roles only. */
 export interface SellerTeamMember {
   readonly userId: string;
@@ -51,6 +64,17 @@ export class SellerDirectory {
     const sellers = await this.sellers.findByIds(sellerIds);
     const zones = await this.zones.listForSellers(sellers.map((seller) => seller.id));
     return sellers.map((seller) => this.summary(seller, zones.get(seller.id) ?? []));
+  }
+
+  /** The registration an order and its invoice copy; undefined for an unknown seller. */
+  async billingDetails(sellerId: string): Promise<SellerBillingDetails | undefined> {
+    const seller = await this.sellers.findById(sellerId);
+    if (seller === undefined) return undefined;
+    return {
+      legalName: seller.legalName,
+      taxNumber: seller.taxNumber,
+      vatRegisteredFrom: seller.vatRegisteredFrom,
+    };
   }
 
   /** Whether the seller may sell right now: approved and not suspended or closed. */

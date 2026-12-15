@@ -114,6 +114,17 @@ export interface StockReceipts {
   unitCost: DecimalString;
 }
 
+export interface StockReservations {
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  offerId: string;
+  orderId: string;
+  orderLineId: string;
+  quantity: number;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface DB {
   offers: Offers;
   outboxEvents: OutboxEvents;
@@ -123,4 +134,5 @@ export interface DB {
   sellerZones: SellerZones;
   stockLevels: StockLevels;
   stockReceipts: StockReceipts;
+  stockReservations: StockReservations;
 }

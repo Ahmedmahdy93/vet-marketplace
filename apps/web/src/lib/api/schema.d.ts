@@ -2236,6 +2236,46 @@ export interface paths {
         patch: operations["members.changeRole"];
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization's orders
+         * @description Newest first, one order per seller of each checkout, with the totals. Filter by status; page with nextCursor.
+         */
+        get: operations["buyerOrders.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One order
+         * @description The order with its lines (product names in the response language, as they were when it was placed), the delivery address, the store's tax number and the status history. 404 for another organization's order.
+         */
+        get: operations["buyerOrders.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/verification": {
         parameters: {
             query?: never;
@@ -2652,6 +2692,46 @@ export interface paths {
          * @description The file is a CSV the browser uploaded with POST /v1/uploads (kind offer_import): UTF-8, a header line, one row per offer, the columns an export writes. A row with offer_id changes that offer; a row without names its product by product_id, barcode or product_name (the exact name in any language) and creates the offer, or changes the live offer the seller already has on that product. A cell left empty keeps what the offer has; a count in on_hand is written only while stock_seen still is the count on the shelf (the export fills both); status moves the offer with pause, resume or withdraw. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 offers.import_invalid lists each error in errors, with a pointer such as /rows/7/unit_price (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes.
          */
         post: operations["sellerOffers.importCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's orders
+         * @description Newest first, with the totals and the commission the platform keeps. Filter by status; page with nextCursor.
+         */
+        get: operations["sellerOrders.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One order
+         * @description The order with its lines (product names in the response language, the commission percent, amount and source on each), the delivery address, the buyer's tax number and the status history. 404 for another store's order.
+         */
+        get: operations["sellerOrders.get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3295,6 +3375,125 @@ export interface components {
             /** @description Rows that matched an offer and changed nothing. */
             unchanged: number;
             updated: number;
+        };
+        Order: {
+            buyerTaxNumber: string | null;
+            /** Format: uuid */
+            checkoutId: string;
+            /** Format: uuid */
+            id: string;
+            lines: components["schemas"]["OrderLine"][];
+            /** @description The checkout number and the order's position in it, such as 1042-1. */
+            number: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** @enum {string} */
+            paymentMethod: "cod" | "instapay";
+            /** Format: date-time */
+            placedAt: string;
+            /** Format: uuid */
+            sellerId: string;
+            sellerIsPlatform: boolean;
+            sellerName: string;
+            sellerTaxNumber: string | null;
+            shipTo: components["schemas"]["OrderShipTo"];
+            /** @enum {string} */
+            status: "placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed";
+            statusChanges: components["schemas"]["OrderStatusChange"][];
+            totals: components["schemas"]["OrderTotals"];
+            version: number;
+        };
+        OrderLine: {
+            commissionAmount?: components["schemas"]["Money"];
+            /** @description Present for the seller's team and staff. */
+            commissionPercent?: components["schemas"]["Percent"];
+            commissionSourceId?: string | null;
+            /** @enum {string} */
+            commissionSourceKind?: "promo" | "agreement" | "default";
+            /** Format: uuid */
+            id: string;
+            /** @description The barcode, when the product had one. */
+            itemCode: string | null;
+            /** @description The language productName is in. */
+            language: string;
+            lineTotal: components["schemas"]["Money"];
+            /** @description The offer's unit price when the order was placed. */
+            listUnitPrice: components["schemas"]["Money"];
+            /** Format: uuid */
+            offerId: string;
+            packQuantity: number | null;
+            packUnit: string | null;
+            position: number;
+            /** Format: uuid */
+            productId: string;
+            /** @description The name as it was when the order was placed, in the response language or the nearest one. */
+            productName: string;
+            quantity: number;
+            taxCategory: string;
+            tierMinQuantity: number | null;
+            /** @description The price charged per pack, after the tier. */
+            unitPrice: components["schemas"]["Money"];
+            /** @description Empty until VAT is itemized. */
+            vatAmount: components["schemas"]["Money"] | null;
+            vatPercent: components["schemas"]["Percent"] | null;
+        };
+        OrderShipTo: {
+            addressLine: string;
+            city: string;
+            contactName: string;
+            phone: string;
+            regionCode: string;
+        };
+        OrderStatusChange: {
+            /** @enum {string} */
+            actorKind: "buyer" | "seller" | "staff" | "system";
+            /** Format: date-time */
+            createdAt: string;
+            fromStatus: ("placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed") | null;
+            /** Format: uuid */
+            id: string;
+            reason: string | null;
+            /** @enum {string} */
+            toStatus: "placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed";
+        };
+        OrderSummary: {
+            /** Format: uuid */
+            id: string;
+            /** @description The checkout number and the order's position in it, such as 1042-1. */
+            number: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** @enum {string} */
+            paymentMethod: "cod" | "instapay";
+            /** Format: date-time */
+            placedAt: string;
+            /** Format: uuid */
+            sellerId: string;
+            sellerIsPlatform: boolean;
+            sellerName: string;
+            /** @enum {string} */
+            status: "placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed";
+            totals: components["schemas"]["OrderTotals"];
+            version: number;
+        };
+        OrderSummaryPage: {
+            items: components["schemas"]["OrderSummary"][];
+            nextCursor: string | null;
+        };
+        OrderTotals: {
+            /** @description What the platform keeps of the order. Present for the seller's team and staff. */
+            commissionTotal?: components["schemas"]["Money"];
+            deliveryFee: components["schemas"]["Money"];
+            lineCount: number;
+            linesTotal: components["schemas"]["Money"];
+            /** @description The signed difference that makes totalDue whole piastres. */
+            roundingAmount: components["schemas"]["Money"];
+            /** @description lines + delivery fee + rounding: what the buyer pays. */
+            totalDue: components["schemas"]["Money"];
+            /** @description The VAT itemized so far; zero until VAT is itemized. */
+            vatTotal: components["schemas"]["Money"];
         };
         Organization: {
             /** @enum {string} */
@@ -11814,6 +12013,113 @@ export interface operations {
             };
         };
     };
+    "buyerOrders.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                status?: "placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSummaryPage"];
+                };
+            };
+        };
+    };
+    "buyerOrders.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
     "verification.get": {
         parameters: {
             query?: {
@@ -13421,6 +13727,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferImportResult"];
+                };
+            };
+        };
+    };
+    "sellerOrders.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                status?: "placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSummaryPage"];
+                };
+            };
+        };
+    };
+    "sellerOrders.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
                 };
             };
         };
