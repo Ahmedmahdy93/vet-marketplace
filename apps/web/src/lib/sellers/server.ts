@@ -1,4 +1,5 @@
 import 'server-only';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { Locale } from '@/i18n/routing';
 import { orSignIn } from '@/lib/account/server';
@@ -132,8 +133,9 @@ export async function loadSellerOffers(
     locale,
     path,
     unwrap(
-      api.GET('/v1/admin/sellers/{sellerId}/offers', {
-        params: { path: { sellerId }, query: offerQuery(filter) },
+      // Operations staff read offers through `/v1/admin/offers`; a seller's own admin routes are admin-only.
+      api.GET('/v1/admin/offers', {
+        params: { query: { ...offerQuery(filter), sellerId } },
       }),
     ),
   );
@@ -167,11 +169,16 @@ export const loadOffer = cache(
       locale,
       path,
       orNotFound(
+        // Operations staff read one offer through `/v1/admin/offers/{offerId}`; the seller's own
+        // admin routes are admin-only. The page's address names the seller too, so they must agree.
         unwrap(
-          api.GET('/v1/admin/sellers/{sellerId}/offers/{offerId}', {
-            params: { path: { sellerId, offerId } },
+          api.GET('/v1/admin/offers/{offerId}', {
+            params: { path: { offerId } },
           }),
-        ),
+        ).then((offer) => {
+          if (offer.sellerId !== sellerId) notFound();
+          return offer;
+        }),
       ),
     );
   },

@@ -7,7 +7,7 @@ import { type Locale, routing } from '@/i18n/routing';
 import { ApiError, unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
 import type { ImportOutcome } from '@/lib/csv-import';
-import { failed, type FormStatus, text } from '@/lib/forms';
+import { failed, type FormStatus, text, textValues } from '@/lib/forms';
 import { versionFrom } from '@/lib/organizations/forms';
 import type { UploadRequest } from '@/lib/uploads/request';
 import { requestUpload } from '@/lib/uploads/server';
@@ -34,6 +34,13 @@ import {
   termValuesFrom,
   updateTermBody,
 } from './forms';
+import {
+  approvalBody,
+  type ApprovalValues,
+  approvalValuesFrom,
+  rejectBody,
+  type RejectionValues,
+} from './ops';
 
 const asLocale = (locale: string): Locale =>
   hasLocale(routing.locales, locale) ? locale : routing.defaultLocale;
@@ -330,4 +337,107 @@ export async function runImport(
     if (!(error instanceof ApiError)) throw error;
     return { ok: false, problem: error.problem };
   }
+}
+
+// Duplicates
+
+/** Marks two products as different, so the finder stops listing the pair. */
+export async function dismissDuplicates(
+  locale: string,
+  productId: string,
+  otherId: string,
+): Promise<FormStatus> {
+  const lang = asLocale(locale);
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.PUT('/v1/admin/catalog/duplicates/dismissals/{productId}/{otherId}', {
+        params: { path: { productId, otherId } },
+      }),
+    );
+  } catch (error) {
+    return failed(error, {});
+  }
+  refresh(lang);
+  return { status: 'success' };
+}
+
+/**
+ * Folds the duplicate into the survivor, which keeps everything it has and takes the rest, and
+ * lands on the survivor's page, where the result can be checked.
+ */
+export async function mergeProducts(
+  locale: string,
+  survivorId: string,
+  duplicateId: string,
+  version: number,
+  duplicateVersion: number,
+): Promise<FormStatus> {
+  const lang = asLocale(locale);
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.POST('/v1/admin/catalog/products/{id}/merge', {
+        ...productParams(survivorId),
+        body: { duplicateId, version, duplicateVersion },
+      }),
+    );
+  } catch (error) {
+    return failed(error, {});
+  }
+  refresh(lang);
+  return redirect({ href: productsPath(`/${survivorId}`), locale: lang });
+}
+
+// Product requests
+
+/** Approves a request: links the product chosen, or creates a draft from it, and lands on that product. */
+export async function approveProductRequest(
+  locale: string,
+  requestId: string,
+  languages: readonly string[],
+  _previous: FormStatus<ApprovalValues>,
+  formData: FormData,
+): Promise<FormStatus<ApprovalValues>> {
+  const lang = asLocale(locale);
+  const values = approvalValuesFrom(formData, languages);
+  let productId: string;
+  try {
+    const api = await serverApi({ lang });
+    const result = await unwrap(
+      api.POST('/v1/admin/catalog/product-requests/{id}/approve', {
+        params: { path: { id: requestId } },
+        body: approvalBody(values, languages, versionFrom(formData.get('version'))),
+      }),
+    );
+    productId = result.product.id;
+  } catch (error) {
+    return failed(error, values);
+  }
+  refresh(lang);
+  return redirect({ href: productsPath(`/${productId}`), locale: lang });
+}
+
+/** Declines a request with the reason the seller reads; the page shows the decision. */
+export async function rejectProductRequest(
+  locale: string,
+  requestId: string,
+  _previous: FormStatus<RejectionValues>,
+  formData: FormData,
+): Promise<FormStatus<RejectionValues>> {
+  const lang = asLocale(locale);
+  const values = textValues(formData, ['reason']);
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.POST('/v1/admin/catalog/product-requests/{id}/reject', {
+        params: { path: { id: requestId } },
+        body: rejectBody(values, versionFrom(formData.get('version'))),
+      }),
+    );
+  } catch (error) {
+    return failed(error, values);
+  }
+  refresh(lang);
+  return { status: 'success' };
 }

@@ -29,6 +29,14 @@ const ACTION_KEYS: Record<
   | 'stopWordsReplaced'
   | 'synonymsCreated'
   | 'synonymsDeleted'
+  | 'productMerged'
+  | 'duplicatesDismissed'
+  | 'duplicatesRestored'
+  | 'requestApproved'
+  | 'requestRejected'
+  | 'stockReceived'
+  | 'templateUpdated'
+  | 'testMessageSent'
 > = {
   'settings.updated': 'settingsUpdated',
   'feature_switch.toggled': 'featureToggled',
@@ -52,6 +60,14 @@ const ACTION_KEYS: Record<
   'stop_words.replaced': 'stopWordsReplaced',
   'synonyms.created': 'synonymsCreated',
   'synonyms.deleted': 'synonymsDeleted',
+  'product.merged': 'productMerged',
+  'duplicates.dismissed': 'duplicatesDismissed',
+  'duplicates.restored': 'duplicatesRestored',
+  'product_request.approved': 'requestApproved',
+  'product_request.rejected': 'requestRejected',
+  'stock.received': 'stockReceived',
+  'template.updated': 'templateUpdated',
+  'test_message.sent': 'testMessageSent',
 };
 
 type EntityKey =
@@ -67,7 +83,11 @@ type EntityKey =
   | 'packUnit'
   | 'seller'
   | 'stopWords'
-  | 'synonymGroup';
+  | 'synonymGroup'
+  | 'productRequest'
+  | 'offer'
+  | 'template'
+  | 'delivery';
 
 const ENTITY_KEYS: Record<string, EntityKey> = {
   'platform.settings': 'settings',
@@ -83,6 +103,10 @@ const ENTITY_KEYS: Record<string, EntityKey> = {
   'sellers.seller': 'seller',
   'search.stop_words': 'stopWords',
   'search.synonym_group': 'synonymGroup',
+  'catalog.product_request': 'productRequest',
+  'offers.offer': 'offer',
+  'notifications.template': 'template',
+  'notifications.delivery': 'delivery',
 };
 
 /** A catalog term's action: `<term>.created|updated|deleted`, worded with the term's kind. */
@@ -128,6 +152,17 @@ const FIELD_KEYS = [
   'members',
   'language',
   'words',
+  'mergedFrom',
+  'mergedIntoId',
+  'dismissedDuplicate',
+  'productId',
+  'onHand',
+  'averageCost',
+  'description',
+  'channels',
+  'userId',
+  'languageCode',
+  'requestedAt',
 ] as const;
 type FieldKey = (typeof FIELD_KEYS)[number];
 const isFieldKey = (field: string): field is FieldKey =>
@@ -143,6 +178,11 @@ type SellerStatus = (typeof SELLER_STATUSES)[number];
 const isSellerStatus = (value: unknown): value is SellerStatus =>
   typeof value === 'string' && (SELLER_STATUSES as readonly string[]).includes(value);
 
+const REQUEST_STATUSES = ['open', 'approved', 'rejected', 'withdrawn'] as const;
+type RequestStatus = (typeof REQUEST_STATUSES)[number];
+const isRequestStatus = (value: unknown): value is RequestStatus =>
+  typeof value === 'string' && (REQUEST_STATUSES as readonly string[]).includes(value);
+
 const valueOf = (record: AuditEntry['before'], field: string): unknown => record?.[field];
 
 /** One value of a change, in words where the field has them. */
@@ -150,6 +190,7 @@ function Value({ field, value }: { field: string; value: unknown }) {
   const t = useTranslations('admin.auditLog');
   const statuses = useTranslations('organizations.statuses');
   const sellerStatuses = useTranslations('admin.sellers.statuses');
+  const requestStatuses = useTranslations('seller.requests.statuses');
   const format = useFormatter();
   if (value === null || value === undefined) {
     return <span className="text-muted-foreground">{t('none')}</span>;
@@ -163,6 +204,10 @@ function Value({ field, value }: { field: string; value: unknown }) {
   }
   if (field === 'verificationStatus' && isStatus(value)) return <>{statuses(value)}</>;
   if (field === 'status' && isSellerStatus(value)) return <>{sellerStatuses(value)}</>;
+  if (field === 'status' && isRequestStatus(value)) return <>{requestStatuses(value)}</>;
+  if (field === 'averageCost' && typeof value === 'string') {
+    return <span dir="ltr">{t('amount', { value })}</span>;
+  }
   if (field === 'defaultCommissionPercent' && typeof value === 'string') {
     return <span dir="ltr">{t('percent', { value })}</span>;
   }

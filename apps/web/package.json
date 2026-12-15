@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",
+    "@vet/csv": "workspace:*",
     "@vet/design-tokens": "workspace:*",
     "@vet/money": "workspace:*",
     "class-variance-authority": "^0.7.1",

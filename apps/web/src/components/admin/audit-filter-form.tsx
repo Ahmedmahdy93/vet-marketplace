@@ -21,6 +21,10 @@ const ENTITY_KEYS = {
   'sellers.seller': 'seller',
   'search.stop_words': 'stopWords',
   'search.synonym_group': 'synonymGroup',
+  'catalog.product_request': 'productRequest',
+  'offers.offer': 'offer',
+  'notifications.template': 'template',
+  'notifications.delivery': 'delivery',
 } as const satisfies Record<(typeof AUDIT_ENTITY_TYPES)[number], string>;
 
 /** A GET form: the filters live in the URL, so a filtered view can be shared and paged. */

@@ -289,7 +289,9 @@
       "auditLog": "Audit log",
       "catalog": "Catalog",
       "sellers": "Sellers",
-      "search": "Search"
+      "search": "Search",
+      "stock": "Own stock",
+      "notifications": "Notifications"
     },
     "readOnly": "Only administrators can change these values. You can read them.",
     "unknownUser": "Unknown user",
@@ -414,7 +416,11 @@
         "packUnit": "Pack unit",
         "seller": "Seller",
         "stopWords": "Stop words",
-        "synonymGroup": "Synonym group"
+        "synonymGroup": "Synonym group",
+        "productRequest": "Product request",
+        "offer": "Offer",
+        "template": "Message template",
+        "delivery": "Message delivery"
       },
       "actions": {
         "settingsUpdated": "Settings changed",
@@ -439,7 +445,15 @@
         "sellerMemberRemoved": "Member removed from a seller's team",
         "stopWordsReplaced": "Stop words replaced",
         "synonymsCreated": "Synonym group added",
-        "synonymsDeleted": "Synonym group deleted"
+        "synonymsDeleted": "Synonym group deleted",
+        "productMerged": "Product merged into another",
+        "duplicatesDismissed": "Lookalike pair dismissed",
+        "duplicatesRestored": "Lookalike pair listed again",
+        "requestApproved": "Product request approved",
+        "requestRejected": "Product request declined",
+        "stockReceived": "Stock received",
+        "templateUpdated": "Message template changed",
+        "testMessageSent": "Test message sent"
       },
       "fields": {
         "enabled": "Enabled",
@@ -479,7 +493,18 @@
         "deliveryZones": "Delivery zones",
         "members": "Team",
         "language": "Language",
-        "words": "Words"
+        "words": "Words",
+        "mergedFrom": "Merged from",
+        "mergedIntoId": "Merged into",
+        "dismissedDuplicate": "Dismissed lookalike",
+        "productId": "Product",
+        "onHand": "On the shelf",
+        "averageCost": "Average cost",
+        "description": "Description",
+        "channels": "Channels",
+        "userId": "Person",
+        "languageCode": "Language",
+        "requestedAt": "Requested at"
       },
       "on": "On",
       "off": "Off",
@@ -487,14 +512,18 @@
       "to": "to",
       "percent": "{value}%",
       "request": "Request",
-      "older": "Older entries"
+      "older": "Older entries",
+      "amount": "EGP {value}"
     },
     "catalog": {
       "nav": {
         "label": "Catalog sections",
         "products": "Products",
         "terms": "Terms",
-        "imports": "Import"
+        "imports": "Import",
+        "duplicates": "Lookalikes",
+        "requests": "Requests",
+        "imageFetches": "Pictures"
       },
       "languages": {
         "required": "Needed to publish",
@@ -638,7 +667,8 @@
           "button": "Delete the product",
           "confirm": "Delete \"{name}\"?",
           "deleted": "This product was deleted on {date}. It can be read, not changed."
-        }
+        },
+        "lookalikes": "Find lookalikes"
       },
       "terms": {
         "title": "Terms",
@@ -725,7 +755,8 @@
           "title": "Import a file",
           "intro": "The file goes straight to storage; the import reads it from there.",
           "target": "What the file holds"
-        }
+        },
+        "imagesQueued": "{count, plural, one {{n} picture was left for the worker to fetch} other {{n} pictures were left for the worker to fetch}}; see the pictures log."
       }
     },
     "sellers": {
@@ -953,7 +984,10 @@
         "threshold": "Low-stock threshold",
         "seen": "The current count is {n}. If someone else counts at the same time, the new count shows and you count again.",
         "submit": "Save the count",
-        "saved": "Stock saved."
+        "saved": "Stock saved.",
+        "averageCost": "Average cost",
+        "noCost": "No receipt yet",
+        "receipts": "Record a delivery, or see the receipts"
       }
     },
     "search": {
@@ -989,6 +1023,341 @@
         "button": "Rebuild the index",
         "queued": "Runs in the background; search stays available meanwhile."
       }
+    },
+    "notifications": {
+      "nav": {
+        "label": "Notification sections",
+        "templates": "Templates",
+        "deliveries": "Delivery log",
+        "testMessage": "Test message"
+      },
+      "channels": {
+        "email": "Email",
+        "sms": "SMS",
+        "whatsapp": "WhatsApp"
+      },
+      "templates": {
+        "title": "Message templates",
+        "intro": "Every message the platform sends: when it goes out is decided by the code, the words and the channels are decided here.",
+        "names": {
+          "sellerApproved": "Seller approved",
+          "sellerSuspended": "Seller suspended",
+          "sellerReinstated": "Seller reinstated",
+          "sellerClosed": "Seller closed",
+          "buyerVerified": "Buyer verified",
+          "buyerVerificationRejected": "Buyer verification declined",
+          "stockLow": "Stock running low",
+          "testMessage": "Test message"
+        },
+        "enabled": "On",
+        "disabled": "Off",
+        "noChannels": "No channels",
+        "languages": "Text in {languages}",
+        "updatedOn": "Changed on {date}",
+        "open": "Open",
+        "form": {
+          "title": "Settings and words",
+          "intro": "Switch the message on or off, pick the channels, and write the text for every language side by side.",
+          "saved": "Template saved.",
+          "settings": "Settings",
+          "description": "Description",
+          "enabled": "Send this message",
+          "enabledHint": "Off, the event is recorded but nobody is messaged. Switching it on needs the text in every required language, a subject for email and an approved Meta template for WhatsApp.",
+          "channels": "Channels",
+          "params": "Values the message carries",
+          "paramsHint": "Write one in curly braces in the text and it is filled in when the message goes out; any other name is refused.",
+          "subject": "Subject",
+          "subjectHint": "For email only; required when email is a channel.",
+          "body": "Text",
+          "bodyHint": "The SMS and the email body. ICU message syntax: '{storeName}' for a value, plural forms where a count varies.",
+          "whatsapp": {
+            "title": "WhatsApp template",
+            "hint": "WhatsApp goes out only through a template Meta has approved. Leave the name empty when this language has none.",
+            "templateName": "Template name at Meta",
+            "languageCode": "Meta language code",
+            "languageCodeHint": "Such as ar_EG or en_US.",
+            "reviewStatus": "Review status",
+            "reviewStatuses": {
+              "pending": "Pending",
+              "approved": "Approved",
+              "rejected": "Rejected"
+            },
+            "parameters": "Placeholder values",
+            "parametersHint": "The values the Meta placeholders '{{1}}', '{{2}}'… take, in order, separated by commas."
+          },
+          "submit": "Save the template"
+        },
+        "preview": {
+          "title": "Preview",
+          "intro": "The saved template as a person would read it, with sample values or the ones you type.",
+          "noText": "Save a text first.",
+          "language": "Language",
+          "submit": "Show the message",
+          "subject": "Subject",
+          "whatsappTemplate": "WhatsApp template",
+          "whatsappValues": "Values"
+        }
+      },
+      "deliveries": {
+        "title": "Delivery log",
+        "intro": "Every message sent or attempted, newest first. Addresses are masked.",
+        "one": "Delivery",
+        "empty": "No deliveries match.",
+        "more": "More deliveries",
+        "open": "Open",
+        "to": "To {name}",
+        "notYet": "Not yet",
+        "retry": "Send again",
+        "statuses": {
+          "queued": "Queued",
+          "sending": "Sending",
+          "sent": "Sent",
+          "failed": "Failed",
+          "skipped": "Skipped"
+        },
+        "skipReasons": {
+          "no_address": "The person has no address for this channel.",
+          "whatsapp_not_approved": "The WhatsApp template is not approved yet.",
+          "no_translation": "The template has no text in the person's language."
+        },
+        "filters": {
+          "status": "Status",
+          "anyStatus": "Any status",
+          "channel": "Channel",
+          "anyChannel": "Any channel",
+          "template": "Template",
+          "anyTemplate": "Any template",
+          "userId": "Person (user id)",
+          "apply": "Apply",
+          "clear": "Clear"
+        },
+        "outcome": {
+          "title": "What happened",
+          "createdAt": "Planned",
+          "enqueuedAt": "Queued",
+          "sentAt": "Sent",
+          "failedAt": "Failed",
+          "attempts": "Attempts",
+          "providerMessageId": "Provider message id",
+          "error": "The provider said"
+        },
+        "message": {
+          "title": "The message",
+          "intro": "As sent, in {language}.",
+          "erased": "The person erased their account; the text was cleared with it.",
+          "openTemplate": "Open the template",
+          "sameUser": "Every message to this person"
+        }
+      },
+      "testMessage": {
+        "title": "Test message",
+        "intro": "Send the test template to one person in their language, usually yourself, to check every channel end to end.",
+        "form": {
+          "title": "Send a test",
+          "intro": "The person gets one message per channel ticked, or per channel of the test template when none is ticked."
+        },
+        "userId": "Person (user id)",
+        "userIdHint": "Your own id is filled in; paste another person's id to test their address.",
+        "channels": "Channels",
+        "channelsHint": "Leave all unticked to use the test template's channels.",
+        "submit": "Send the test",
+        "sent": "The test was queued. Each row below says what happened per channel; open one for the details."
+      }
+    },
+    "stock": {
+      "title": "Own stock",
+      "intro": "The platform's own shelf: what each offer of its store holds, deliveries that came in, and the weighted average cost.",
+      "unknownProduct": "Unknown product",
+      "unknownOffer": "Unknown offer",
+      "unknownUser": "Unknown user",
+      "noStore": {
+        "title": "No platform store yet",
+        "intro": "Own stock goes into offers of the platform's own store. Create it under Sellers, marked as the platform store, then list the products it stocks.",
+        "open": "Open sellers"
+      },
+      "levels": {
+        "title": "Stock levels",
+        "intro": "The offers of {name}.",
+        "openOffers": "Open the offers",
+        "empty": "The store lists nothing yet.",
+        "product": "Product",
+        "onHand": "On the shelf",
+        "available": "Available",
+        "averageCost": "Average cost",
+        "noCost": "No receipt yet"
+      },
+      "form": {
+        "title": "Record a delivery",
+        "intro": "Packs that came in raise the count and fold their cost into the average. A receipt cannot be changed afterwards; record a correction as another receipt.",
+        "offer": "Offer",
+        "offerHint": "The product the packs belong to, as listed by the platform store.",
+        "chooseOffer": "Choose an offer",
+        "offerOption": "{name} ({n} on the shelf)",
+        "quantity": "Packs received",
+        "unitCost": "Cost per pack",
+        "unitCostHint": "In pounds, with at most two decimals; 0 for free goods.",
+        "reference": "Reference",
+        "referenceHint": "The supplier's invoice or delivery note number.",
+        "receivedOn": "Received on",
+        "submit": "Record the receipt",
+        "saved": "Recorded. The offer now has {n} on the shelf at an average cost of {cost}.",
+        "savedNoCost": "Recorded. The offer now has {n} on the shelf."
+      },
+      "filters": {
+        "offer": "Offer",
+        "anyOffer": "Any offer",
+        "receivedFrom": "Received from",
+        "receivedTo": "Received until",
+        "apply": "Apply",
+        "clear": "Clear"
+      },
+      "log": {
+        "title": "Receipts",
+        "intro": "Every delivery recorded, newest first.",
+        "empty": "No receipts match.",
+        "more": "More receipts",
+        "line": "{n} × {name}",
+        "cost": "{cost} per pack",
+        "after": "then {n} on the shelf at {cost} on average",
+        "reference": "Reference",
+        "by": "Recorded by {name} on {date}"
+      }
+    },
+    "duplicates": {
+      "title": "Lookalike products",
+      "intro": "Pairs of live products that may be one product twice: names alike in one language, the same brand, pack or category. Merging keeps everything the survivor has and takes the rest from the other; dismissing says the two are different.",
+      "count": "{count, plural, =0 {No pairs} one {{n} pair} other {{n} pairs}}",
+      "empty": "No lookalikes at this score.",
+      "pages": "Pages",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {page} of {pages}",
+      "score": "{percent}% alike",
+      "reasons": {
+        "sameName": "same name",
+        "similarName": "similar name",
+        "sameBrand": "same brand",
+        "samePack": "same pack",
+        "sameCategory": "same category"
+      },
+      "noFacts": "No brand, pack or category",
+      "createdOn": "Created {date}",
+      "mergeInto": "Keep “{name}”",
+      "mergeConfirm": "Merge “{duplicate}” into “{survivor}”? The first ends deleted and points to the second; its offers move over. This cannot be undone.",
+      "dismiss": "Not duplicates",
+      "filters": {
+        "minScore": "Show pairs",
+        "atLeast": "at least {percent}% alike",
+        "productId": "Product id",
+        "apply": "Apply",
+        "clear": "Clear"
+      }
+    },
+    "requests": {
+      "title": "Product requests",
+      "intro": "Products sellers want to list that the catalog does not have. Link one the catalog has, create a draft from the request, or decline it with a reason the seller reads.",
+      "empty": "No requests match.",
+      "more": "More requests",
+      "open": "Open",
+      "unknownSeller": "Unknown seller",
+      "requestedOn": "Requested {date}",
+      "photos": "{count, plural, one {{n} photo} other {{n} photos}}",
+      "by": "By {name}",
+      "details": {
+        "title": "What the seller asked for",
+        "intro": "As typed, in the language of the pack.",
+        "brand": "Brand",
+        "barcode": "Barcode",
+        "pack": "Pack size",
+        "category": "Category",
+        "none": "Not given",
+        "details": "Details",
+        "photoAlt": "Photo {n}"
+      },
+      "decision": {
+        "title": "Decision",
+        "decidedBy": "Decided by {name} on {date}",
+        "approved": "Approved: the product is in the catalog.",
+        "rejected": "Declined; the seller reads the reason below.",
+        "withdrawn": "The seller withdrew the request.",
+        "openProduct": "Open {name}",
+        "theProduct": "the product"
+      },
+      "approve": {
+        "title": "Add to the catalog",
+        "intro": "Search the catalog first: if the product is already there, link it. Otherwise create a draft, which takes the request's photos and opens for you to complete and publish.",
+        "query": "Search the catalog",
+        "search": "Search",
+        "mode": "How",
+        "modes": {
+          "link": "Link a product the catalog has",
+          "linkHint": "The request is approved and points to that product; the seller can list it at once.",
+          "draft": "Create a draft from the request",
+          "draftHint": "A new product with the request's photos; publish it once it has a description and a pack size."
+        },
+        "product": "Product",
+        "productHint": "Published products matching the search above.",
+        "noProducts": "Nothing matched the search above. Try another part of the name, or create a draft.",
+        "chooseProduct": "Choose a product",
+        "name": "Name ({language})",
+        "submit": {
+          "link": "Approve and link",
+          "draft": "Approve and create the draft"
+        }
+      },
+      "reject": {
+        "title": "Decline the request",
+        "intro": "The seller reads the reason on their side.",
+        "reason": "Reason",
+        "reasonHint": "Why the product is not added, such as a regulated item or one already listed under another name.",
+        "confirm": "Decline this request? The seller is told, and the request cannot be reopened.",
+        "submit": "Decline"
+      },
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status",
+        "seller": "Seller",
+        "anySeller": "Any seller",
+        "apply": "Apply",
+        "clear": "Clear"
+      }
+    },
+    "imageFetches": {
+      "title": "Fetched pictures",
+      "intro": "Pictures an import named by address are fetched by the worker: public addresses only, images up to 10 MB. This log says which arrived and why others did not.",
+      "empty": "No pictures match.",
+      "more": "More pictures",
+      "unknownProduct": "Unknown product",
+      "position": "Picture {n} in the row",
+      "requestedBy": "Imported by {name} on {date}",
+      "finishedOn": "finished {date}",
+      "statuses": {
+        "queued": "Queued",
+        "done": "Fetched",
+        "failed": "Failed"
+      },
+      "failures": {
+        "productDeleted": "The product was deleted before the picture arrived.",
+        "noRequester": "The import had no staff member to attribute the picture to.",
+        "tooManyImages": "The product already has as many pictures as it can hold.",
+        "unsupportedUrl": "The address is not an http or https link.",
+        "unresolvableHost": "The address's host name could not be found.",
+        "privateAddress": "The address points at a private network, which is refused.",
+        "tooManyRedirects": "The address redirected too many times.",
+        "timeout": "The server did not answer in time.",
+        "network": "The server could not be reached.",
+        "httpError": "The server answered with an error.",
+        "unsupportedType": "The file is not a JPEG, PNG or WebP image.",
+        "tooLarge": "The file is larger than allowed.",
+        "empty": "The server answered with an empty file."
+      },
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status",
+        "productId": "Product id",
+        "apply": "Apply",
+        "clear": "Clear"
+      }
     }
   },
   "csvImport": {
@@ -1010,7 +1379,9 @@
         "apply": "Import the file"
       },
       "uploading": "Uploading…",
-      "importing": "Importing…"
+      "importing": "Importing…",
+      "reading": "Reading the file…",
+      "unreadable": "The file could not be read as CSV. Save it as CSV (UTF-8) and try again."
     },
     "result": {
       "validate": "The file is valid. Nothing was saved; run it again with Apply to import it.",
@@ -1022,7 +1393,8 @@
       "updated": "Updated",
       "unchanged": "Unchanged",
       "published": "Published",
-      "unpublished": "Unpublished"
+      "unpublished": "Unpublished",
+      "imagesQueued": "Pictures to fetch"
     },
     "errors": {
       "title": "The file was not imported",
@@ -1031,6 +1403,18 @@
       "column": "Column",
       "message": "Problem",
       "wholeFile": "File"
+    },
+    "warnings": {
+      "title": "Worth a look",
+      "intro": "{count, plural, one {{n} row went through but deserves a look.} other {{n} rows went through but deserve a look.}}"
+    },
+    "mapping": {
+      "title": "Match the columns",
+      "intro": "This file's header is not the template's. Say which of its columns feeds each template column; the file is rewritten in your browser before it is sent, nothing is renamed on your disk.",
+      "expected": "Template column",
+      "source": "Column in your file",
+      "leaveOut": "— leave out —",
+      "dropped": "{count, plural, one {One column of the file is not used: {columns}} other {{count} columns of the file are not used: {columns}}}"
     }
   },
   "catalog": {

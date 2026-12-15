@@ -1,3 +1,4 @@
+import { createTranslator, IntlErrorCode } from 'next-intl';
 import { describe, expect, it } from 'vitest';
 import ar from '../src/messages/ar.json';
 import en from '../src/messages/en.json';
@@ -39,5 +40,25 @@ describe('UI messages', () => {
 
   it('are never empty', () => {
     for (const [key, text] of [...arabic, ...english]) expect(text.trim(), key).not.toBe('');
+  });
+
+  // A text that does not parse (a brace meant literally must be quoted: '{name}') renders as its
+  // key in production and only logs on the server, so nothing else catches it.
+  it.each([
+    ['ar', ar, arabic],
+    ['en', en, english],
+  ] as const)('parse as ICU messages (%s)', (locale, messages, flat) => {
+    const invalid: string[] = [];
+    const t = createTranslator({
+      locale,
+      messages,
+      onError: (error) => {
+        if (error.code === IntlErrorCode.INVALID_MESSAGE) invalid.push(error.message);
+      },
+    });
+    // The typed translator knows the keys of the real messages, not an arbitrary string.
+    const translate = t as unknown as (key: string, values: Record<string, unknown>) => string;
+    for (const key of flat.keys()) translate(key, {});
+    expect(invalid).toEqual([]);
   });
 });

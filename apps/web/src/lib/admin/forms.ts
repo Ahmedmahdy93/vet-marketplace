@@ -86,6 +86,10 @@ export const AUDIT_ENTITY_TYPES = [
   'sellers.seller',
   'search.stop_words',
   'search.synonym_group',
+  'catalog.product_request',
+  'offers.offer',
+  'notifications.template',
+  'notifications.delivery',
 ] as const;
 
 export interface AuditFilter {
