@@ -233,6 +233,7 @@ export async function inviteSellerMember(
 export interface SellerJoinValues {
   code: string;
   /** In the success state only. */
+  sellerId: string;
   sellerName: string;
   role: string;
 }
@@ -245,7 +246,7 @@ export async function acceptSellerInvite(
 ): Promise<FormStatus<SellerJoinValues>> {
   const lang = asLocale(locale);
   const values = textValues(formData, ['code']);
-  let joined: { name: string; role: 'owner' | 'member' | null };
+  let joined: { id: string; name: string; role: 'owner' | 'member' | null };
   try {
     const api = await serverApi({ lang });
     joined = await unwrap(
@@ -254,9 +255,10 @@ export async function acceptSellerInvite(
   } catch (error) {
     return failed(error, values);
   }
+  revalidatePath(`/${lang}/seller`, 'layout');
   return {
     status: 'success',
-    values: { sellerName: joined.name, role: joined.role ?? 'member' },
+    values: { sellerId: joined.id, sellerName: joined.name, role: joined.role ?? 'member' },
   };
 }
 

@@ -14,7 +14,8 @@
     "admin": "Admin",
     "catalog": "Catalog",
     "search": "Search",
-    "brands": "Brands"
+    "brands": "Brands",
+    "seller": "Seller dashboard"
   },
   "home": {
     "eyebrow": "For veterinary clinics in Egypt",
@@ -271,7 +272,8 @@
   },
   "footer": {
     "rights": "© {year} {name}. All rights reserved.",
-    "egyptOnly": "Egypt only, with prices in Egyptian pounds."
+    "egyptOnly": "Egypt only, with prices in Egyptian pounds.",
+    "sell": "Sell on the marketplace"
   },
   "admin": {
     "title": "Administration",
@@ -815,7 +817,9 @@
         "isPlatformHint": "Sells the platform's own stock; there can be only one.",
         "create": "Create the seller",
         "save": "Save the profile",
-        "saved": "Saved. The change is in the audit log."
+        "saved": "Saved. The change is in the audit log.",
+        "apply": "Send the application",
+        "savedOwn": "Saved."
       },
       "commands": {
         "none": "No next step: the seller is closed.",
@@ -1167,7 +1171,108 @@
       "code": "Invite code",
       "submit": "Join",
       "joined": "You joined {name} as {role}.",
-      "next": "Your seller pages are on their way; until then staff manage the offers with you."
+      "next": "Your store's dashboard holds its profile, delivery zones and team.",
+      "open": "Open the dashboard"
+    }
+  },
+  "seller": {
+    "eyebrow": "Seller dashboard",
+    "roleLine": "Your role: {role}",
+    "closed": "The store is closed; nothing can be changed.",
+    "landing": {
+      "title": "Sell on the marketplace",
+      "intro": "List your products for veterinary clinics across Egypt. Apply with your business details; staff review every application, and meanwhile you can set up your delivery zones and invite your team.",
+      "apply": "Apply to sell",
+      "join": "Join a store's team with an invite code",
+      "stores": "Your stores",
+      "choose": "Choose the store to manage.",
+      "points": {
+        "reach": {
+          "title": "Reach clinics",
+          "text": "Buyers in the governorates you deliver to see your offers next to the product, ranked by stock and price."
+        },
+        "prices": {
+          "title": "Your prices, your terms",
+          "text": "Set a price, quantity tiers, a minimum order and the lead time for every product."
+        },
+        "team": {
+          "title": "Run it as a team",
+          "text": "Invite the people who manage your offers and stock; owners handle the store's details."
+        }
+      }
+    },
+    "nav": {
+      "label": "Store sections",
+      "overview": "Overview",
+      "profile": "Profile",
+      "zones": "Delivery zones",
+      "team": "Team"
+    },
+    "apply": {
+      "title": "Apply to sell",
+      "intro": "Tell us about your business as it is registered. Staff review the application and approve the store; until then its offers are not shown."
+    },
+    "status": {
+      "title": "Status",
+      "pending": "Your application is being reviewed. Meanwhile, choose the governorates you deliver to and invite your team; your offers go live once the store is approved.",
+      "active": "Your store is live: buyers in the governorates you deliver to see your offers.",
+      "suspended": "Your store is suspended: its offers are hidden until staff reinstate it.",
+      "closed": "This store is closed. Its details stay for your records, but nothing can be changed.",
+      "reason": "Reason given",
+      "history": "History",
+      "historyEmpty": "No status change yet."
+    },
+    "steps": {
+      "title": "Next steps",
+      "intro": "What the store still needs before buyers can order from it.",
+      "zones": "Choose the governorates you deliver to",
+      "zonesHint": "Without them, no buyer sees your offers.",
+      "team": "Invite your team",
+      "teamHint": "Optional: the people who manage your offers and stock.",
+      "done": "Done",
+      "open": "Open"
+    },
+    "details": {
+      "title": "Your store",
+      "role": "Your role",
+      "location": "Location",
+      "minOrder": "Minimum order",
+      "minOrderNone": "None",
+      "zones": "Delivery zones",
+      "zonesNone": "None yet",
+      "createdAt": "Applied on"
+    },
+    "profile": {
+      "title": "Profile",
+      "intro": "The store name buyers see, your registration for the agreement and the invoices, your address and the minimum order.",
+      "readOnly": "Only owners change the profile; you can read it."
+    },
+    "zones": {
+      "title": "Delivery zones",
+      "intro": "The governorates you deliver to, how you ship there and the fee the buyer pays. The whole list is saved together: a governorate left out is no longer served.",
+      "readOnly": "Only owners change the delivery zones; you can read them."
+    },
+    "team": {
+      "title": "Team",
+      "intro": "Owners manage the store, its details and its team; members manage offers and stock.",
+      "you": "you",
+      "unnamed": "Unnamed member",
+      "joined": "Joined {date}",
+      "makeOwner": "Make owner",
+      "makeMember": "Make member",
+      "remove": "Remove",
+      "removeConfirm": "Remove {name} from the team?",
+      "leave": "Leave the team",
+      "leaveConfirm": "Leave this store's team?"
+    },
+    "invites": {
+      "title": "Invite people",
+      "intro": "Create a code and pass it on (WhatsApp works). It can be used once within 7 days: the person signs in and enters it on the seller join page.",
+      "open": "Open invites",
+      "empty": "No open invites.",
+      "expires": "Valid until {date}",
+      "revoke": "Revoke",
+      "revokeConfirm": "Revoke this invite?"
     }
   }
 }

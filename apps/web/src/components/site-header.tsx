@@ -1,4 +1,4 @@
-import { Building2, LayoutGrid, LogOut, ShieldCheck, Tags, UserRound } from 'lucide-react';
+import { Building2, LayoutGrid, LogOut, ShieldCheck, Store, Tags, UserRound } from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { RegionPicker } from '@/components/region-picker';
 import { SearchBox } from '@/components/storefront/search-box';
@@ -8,10 +8,14 @@ import { isStaff } from '@/lib/admin/forms';
 import { signOut } from '@/lib/auth/actions';
 import { currentClaims } from '@/lib/auth/server';
 import { publicBrandPath, publicCategoryPath, searchPath } from '@/lib/catalog/public';
+import { SELLER_AREA_PATH } from '@/lib/seller/forms';
+import { onSellerTeam } from '@/lib/seller/server';
 import { LanguageSwitcher } from './language-switcher';
 
 export async function SiteHeader() {
   const [t, locale, claims] = await Promise.all([getTranslations(), getLocale(), currentClaims()]);
+  // The dashboard link shows only to people on a store's team; everyone else finds it in the footer.
+  const seller = claims !== undefined && (await onSellerTeam(locale));
   return (
     <header className="sticky top-0 z-(--z-sticky) border-b bg-background/90 backdrop-blur">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 md:px-6">
@@ -45,6 +49,16 @@ export async function SiteHeader() {
           {claims !== undefined ? (
             <>
               {/* Icons alone on phones, with their names for assistive technology. */}
+              {seller && (
+                <Link
+                  href={SELLER_AREA_PATH}
+                  aria-label={t('nav.seller')}
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                >
+                  <Store aria-hidden="true" />
+                  <span className="hidden sm:inline">{t('nav.seller')}</span>
+                </Link>
+              )}
               <Link
                 href="/organizations"
                 aria-label={t('nav.organizations')}

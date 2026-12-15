@@ -13,10 +13,12 @@ interface SellerInviteFormProps {
     state: FormStatus<SellerInviteValues>,
     formData: FormData,
   ) => Promise<FormStatus<SellerInviteValues>>;
+  /** Staff usually invite the first owner; an owner usually invites a member. */
+  defaultRole?: 'owner' | 'member' | undefined;
 }
 
 /** Creates an invite code for a seller's team and shows it once: the API keeps only its hash. */
-export function SellerInviteForm({ action }: SellerInviteFormProps) {
+export function SellerInviteForm({ action, defaultRole = 'owner' }: SellerInviteFormProps) {
   const t = useTranslations('admin.sellers.invites');
   const roles = useTranslations('organizations.roles');
   const format = useFormatter();
@@ -41,7 +43,7 @@ export function SellerInviteForm({ action }: SellerInviteFormProps) {
         <label htmlFor="seller-invite-role" className="text-label">
           {t('role')}
         </label>
-        <NativeSelect id="seller-invite-role" name="role" defaultValue="owner">
+        <NativeSelect id="seller-invite-role" name="role" defaultValue={defaultRole}>
           <option value="owner">{roles('owner')}</option>
           <option value="member">{roles('member')}</option>
         </NativeSelect>
