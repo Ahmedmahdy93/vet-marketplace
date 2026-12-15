@@ -70,6 +70,43 @@ export function withAmounts(
   return formatted;
 }
 
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MONTH = /^\d{4}-\d{2}$/;
+
+/**
+ * The values with each named day (`yyyy-mm-dd`) or month (`yyyy-mm`), Cairo calendar dates as
+ * events carry them, written out in the message's language with Western digits: "February 11,
+ * 2027" and "January 2027" in English, "11 فبراير 2027" and "يناير 2027" in Arabic. A value of
+ * another shape is left as it is.
+ */
+export function withDates(
+  values: MessageValues,
+  dates: readonly string[],
+  languageCode: string,
+): MessageValues {
+  if (dates.length === 0) return values;
+  const formatted: Record<string, string | number> = { ...values };
+  for (const name of dates) {
+    const value = values[name];
+    if (typeof value !== 'string') continue;
+    if (DAY.test(value)) {
+      formatted[name] = new Intl.DateTimeFormat(localeOf(languageCode), {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${value}T00:00:00Z`));
+    } else if (MONTH.test(value)) {
+      formatted[name] = new Intl.DateTimeFormat(localeOf(languageCode), {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }).format(new Date(`${value}-01T00:00:00Z`));
+    }
+  }
+  return formatted;
+}
+
 /** Formats one text in the language, Arabic plural forms included. */
 export function renderText(source: string, languageCode: string, values: MessageValues): string {
   const result = new IntlMessageFormat(source, localeOf(languageCode)).format(values);

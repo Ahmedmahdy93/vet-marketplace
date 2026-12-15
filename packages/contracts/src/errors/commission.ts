@@ -1,6 +1,6 @@
 import { def } from './definition.js';
 
-/** Errors of the Commission module: agreements and promo periods now, statements later. */
+/** Errors of the Commission module: agreements, promo periods and the monthly statements. */
 export const commission = {
   /** A period starts now or later; past commission is never rewritten. */
   start_in_past: def(422),
@@ -12,4 +12,6 @@ export const commission = {
   period_overlaps: def(409),
   /** Not a live product category. */
   unknown_category: def(422),
+  /** Statements are issued for a Cairo month that has ended, never the running one. */
+  month_not_over: def<{ month: string }>(422),
 } as const;

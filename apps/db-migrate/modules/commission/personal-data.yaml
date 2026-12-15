@@ -1,0 +1,8 @@
+# Personal data in the commission schema and what erasure does to each column (architecture doc,
+# "Data protection"). Commission terms and statements are between the platform and a seller, a
+# business; people appear only as user ids (the admin who set a percent), which erasure leaves as
+# they are.
+columns:
+  settlement_statements.seller_name:
+    erasure: none
+    note: The store name when the statement was issued, a business's.

@@ -64,6 +64,11 @@ export interface MessageKind {
    * person's text shows them as prices in its own language (`withAmounts` in `render.ts`).
    */
   readonly amounts?: readonly string[];
+  /**
+   * The values that are Cairo calendar days (`yyyy-mm-dd`) or months (`yyyy-mm`): each person's
+   * text shows them written out in its own language (`withDates` in `render.ts`).
+   */
+  readonly dates?: readonly string[];
   readonly sample: Readonly<Record<string, string | number>>;
 }
 
@@ -185,6 +190,32 @@ export const MESSAGE_KINDS = {
       refundReference: 'IPN-7731',
     },
   },
+
+  // To the seller's team, about its monthly statement.
+  settlement_issued: {
+    params: [
+      'storeName',
+      'month',
+      'lineCount',
+      'commissionTotal',
+      'vatAmount',
+      'totalDue',
+      'dueDate',
+      'hasAmountDue',
+    ],
+    amounts: ['commissionTotal', 'vatAmount', 'totalDue'],
+    dates: ['month', 'dueDate'],
+    sample: {
+      ...STORE,
+      month: '2027-01',
+      lineCount: 12,
+      commissionTotal: '642.75',
+      vatAmount: '89.99',
+      totalDue: '732.74',
+      dueDate: '2027-02-11',
+      hasAmountDue: 'yes',
+    },
+  },
 } as const satisfies Record<string, MessageKind>;
 
 export type TemplateKey = keyof typeof MESSAGE_KINDS;
@@ -201,6 +232,11 @@ export function messageKind(key: TemplateKey): MessageKind {
 /** The kind's amounts of money; none for most kinds. */
 export function amountsOf(kind: MessageKind): readonly string[] {
   return kind.amounts ?? [];
+}
+
+/** The kind's days and months; none for most kinds. */
+export function datesOf(kind: MessageKind): readonly string[] {
+  return kind.dates ?? [];
 }
 
 function unknownParameter(pointer: string, name: string): DomainErrorItem {

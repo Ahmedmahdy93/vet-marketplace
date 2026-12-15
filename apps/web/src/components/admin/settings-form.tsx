@@ -95,6 +95,20 @@ export function SettingsForm({ action, settings }: SettingsFormProps) {
         step={1}
         required
       />
+      <TextField
+        name="settlementDueDays"
+        label={t('fields.settlementDueDays')}
+        description={t('hints.settlementDueDays')}
+        error={fields.settlementDueDays}
+        defaultValue={values.settlementDueDays}
+        type="number"
+        inputMode="numeric"
+        dir="ltr"
+        min={1}
+        max={60}
+        step={1}
+        required
+      />
       <SubmitButton>{t('submit')}</SubmitButton>
     </form>
   );

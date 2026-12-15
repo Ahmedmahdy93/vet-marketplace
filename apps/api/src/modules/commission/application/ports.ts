@@ -1,7 +1,14 @@
 import type { Percent } from '@vet/money';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { PublishInput } from '../../../shared/events/module-outbox.js';
+import type { TaxCategory } from '../../platform/index.js';
 import type { Agreement, PromoPeriod } from '../domain/period.js';
+import type {
+  Statement,
+  StatementDraft,
+  StatementLine,
+  StatementStatus,
+} from '../domain/statement.js';
 
 export interface NewAgreement {
   readonly sellerId: string;
@@ -52,7 +59,13 @@ export interface SettingsSource {
   current(): Promise<{
     readonly defaultCommissionPercent: Percent;
     readonly promoMonths: number;
+    readonly settlementDueDays: number;
   }>;
+}
+
+/** Platform's dated VAT rates, bound to `TaxRates`: the percent of a tax category on a Cairo day. */
+export interface VatRateSource {
+  percentOn(category: TaxCategory, day: string): Promise<Percent | undefined>;
 }
 
 /** Catalog's categories, for the chain a product's category sits in. */
@@ -66,9 +79,54 @@ export interface SellerAccessPort {
   require(principal: Principal, sellerId: string, role?: 'owner'): Promise<unknown>;
 }
 
-/** Sellers' directory: whether a seller exists. */
+/** Sellers' directory: whether a seller exists, its store name and whether it is the platform's own store. */
 export interface SellerLookup {
-  find(sellerId: string): Promise<{ readonly id: string } | undefined>;
+  find(sellerId: string): Promise<
+    | {
+        readonly id: string;
+        readonly name: string;
+        readonly isPlatform: boolean;
+      }
+    | undefined
+  >;
+}
+
+/** A closed order's line as `orders.OrderClosed` carries it. */
+export type NewStatementLine = Omit<StatementLine, 'statementId'>;
+
+export interface StatementFilter {
+  readonly sellerId?: string | undefined;
+  /** `yyyy-mm`. */
+  readonly month?: string | undefined;
+  readonly status?: StatementStatus | undefined;
+  /** The last id of the previous page. */
+  readonly cursor?: string | undefined;
+  readonly limit: number;
+}
+
+/** Statements and their lines: lines are inserted once and join one statement once; statements are inserted once. */
+export interface StatementsRepository {
+  /** Inserts the lines a statement has not seen yet; a line already recorded stays as it is. Answers how many were new. */
+  recordLines(lines: readonly NewStatementLine[]): Promise<number>;
+  /** The sellers with lines on no statement that closed before `month` ended in Cairo. */
+  sellersToBill(month: string): Promise<readonly string[]>;
+  /** The seller's lines on no statement that closed before `month` ended in Cairo, locked for the statement; oldest closing first. */
+  unbilledLines(sellerId: string, month: string): Promise<readonly StatementLine[]>;
+  findForMonth(sellerId: string, month: string): Promise<Statement | undefined>;
+  /** Inserts the statement; undefined when the seller has one for that month already. */
+  insert(draft: StatementDraft): Promise<Statement | undefined>;
+  /** Puts the lines on the statement; answers how many moved. */
+  attachLines(statementId: string, orderLineIds: readonly string[]): Promise<number>;
+  find(statementId: string): Promise<Statement | undefined>;
+  /** The statement's lines, oldest closing first. */
+  linesOf(statementId: string): Promise<readonly StatementLine[]>;
+  /** Newest first, `limit + 1` rows at most so the caller knows whether a next page exists. */
+  list(filter: StatementFilter): Promise<readonly Statement[]>;
+}
+
+/** The worker's queue of statements to issue, one job per seller and month at a time. */
+export interface StatementQueue {
+  enqueue(job: { readonly sellerId: string; readonly month: string }): Promise<void>;
 }
 
 export interface EventPublisher {
@@ -83,3 +141,6 @@ export const CATEGORY_TREE = Symbol('CategoryTree');
 export const SELLER_ACCESS = Symbol('SellerAccess');
 export const SELLER_LOOKUP = Symbol('SellerLookup');
 export const EVENT_PUBLISHER = Symbol('EventPublisher');
+export const VAT_RATE_SOURCE = Symbol('VatRateSource');
+export const STATEMENTS_REPOSITORY = Symbol('StatementsRepository');
+export const STATEMENT_QUEUE = Symbol('StatementQueue');

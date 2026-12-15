@@ -50,6 +50,7 @@ export const TEMPLATE_KEYS = [
   'payment_confirmed',
   'payment_proof_rejected',
   'payment_refunded',
+  'settlement_issued',
 ] as const satisfies readonly TemplateKey[];
 export const isTemplateKey = (value: unknown): value is TemplateKey =>
   typeof value === 'string' && (TEMPLATE_KEYS as readonly string[]).includes(value);
@@ -79,6 +80,7 @@ export const TEMPLATE_KEY_WORDS = {
   payment_confirmed: 'paymentConfirmed',
   payment_proof_rejected: 'paymentProofRejected',
   payment_refunded: 'paymentRefunded',
+  settlement_issued: 'settlementIssued',
 } as const satisfies Record<TemplateKey, string>;
 
 export const DELIVERY_STATUSES = [

@@ -12,6 +12,7 @@ export const SETTING_KEYS = [
   'claimWindowDays',
   'settlementGraceDays',
   'orderAcceptHours',
+  'settlementDueDays',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
@@ -33,6 +34,8 @@ export interface SettingsValues {
   readonly settlementGraceDays: number;
   /** Hours a seller has to accept or reject a new order before the orders desk flags it. */
   readonly orderAcceptHours: number;
+  /** Days after a monthly statement is issued by which the seller pays it: its due date. */
+  readonly settlementDueDays: number;
 }
 
 export interface PlatformSettings extends SettingsValues {
@@ -50,6 +53,7 @@ export interface SettingsChange {
   readonly claimWindowDays?: number | undefined;
   readonly settlementGraceDays?: number | undefined;
   readonly orderAcceptHours?: number | undefined;
+  readonly settlementDueDays?: number | undefined;
 }
 
 /** The settings `change` would alter, in the settings' order; empty when it changes nothing. */
@@ -80,6 +84,11 @@ function differs(current: SettingsValues, change: SettingsChange, key: SettingKe
         change.orderAcceptHours !== undefined &&
         change.orderAcceptHours !== current.orderAcceptHours
       );
+    case 'settlementDueDays':
+      return (
+        change.settlementDueDays !== undefined &&
+        change.settlementDueDays !== current.settlementDueDays
+      );
   }
 }
 
@@ -94,6 +103,7 @@ export function applySettingsChange(
     claimWindowDays: change.claimWindowDays ?? values.claimWindowDays,
     settlementGraceDays: change.settlementGraceDays ?? values.settlementGraceDays,
     orderAcceptHours: change.orderAcceptHours ?? values.orderAcceptHours,
+    settlementDueDays: change.settlementDueDays ?? values.settlementDueDays,
   };
 }
 

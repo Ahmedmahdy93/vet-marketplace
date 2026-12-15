@@ -11,10 +11,11 @@ import {
   planDeliveries,
   type WhatsAppBody,
 } from '../domain/delivery.js';
-import { type MessageValues, withAmounts } from '../domain/render.js';
+import { type MessageValues, withAmounts, withDates } from '../domain/render.js';
 import {
   amountsOf,
   type Channel,
+  datesOf,
   messageKind,
   type Template,
   type TemplateTranslation,
@@ -130,7 +131,9 @@ export class Deliveries {
       this.sharedValues(trigger, order),
       this.productNames(trigger),
     ]);
-    const amounts = amountsOf(messageKind(trigger.templateKey));
+    const kind = messageKind(trigger.templateKey);
+    const amounts = amountsOf(kind);
+    const dates = datesOf(kind);
     const rows: NewDelivery[] = [];
     for (const userId of recipients) {
       const contact = contacts.get(userId);
@@ -147,9 +150,9 @@ export class Deliveries {
           translation,
           languageCode,
           contact,
-          values: withAmounts(
-            withProductName(values, productNames, languages),
-            amounts,
+          values: withDates(
+            withAmounts(withProductName(values, productNames, languages), amounts, languageCode),
+            dates,
             languageCode,
           ),
           newId: this.newId,

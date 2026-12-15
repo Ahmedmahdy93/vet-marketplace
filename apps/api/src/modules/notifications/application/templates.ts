@@ -7,9 +7,11 @@ import {
   type MessageValues,
   whatsappValues,
   withAmounts,
+  withDates,
 } from '../domain/render.js';
 import {
   amountsOf,
+  datesOf,
   flattenTemplate,
   isTemplateKey,
   type MessageKind,
@@ -102,7 +104,11 @@ export class NotificationTemplates {
     const kind: MessageKind = isTemplateKey(template.key)
       ? messageKind(template.key)
       : { params: [], sample: {} };
-    const merged = withAmounts({ ...kind.sample, ...values }, amountsOf(kind), languageCode);
+    const merged = withDates(
+      withAmounts({ ...kind.sample, ...values }, amountsOf(kind), languageCode),
+      datesOf(kind),
+      languageCode,
+    );
     const rendered = renderTranslation(translation, languageCode, merged);
     return {
       languageCode,

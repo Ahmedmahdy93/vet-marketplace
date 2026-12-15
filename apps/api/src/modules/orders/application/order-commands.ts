@@ -3,6 +3,7 @@ import { auditEvent } from '../../../shared/events/audit.js';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import {
   canMove,
+  type ClosingDetails,
   reasonFor,
   type Shipment,
   shipsAfterPayment,
@@ -43,7 +44,8 @@ const NO_SHIPMENT: ShipmentDetails = { courierName: null, trackingNumber: null }
  * its payment confirmed (409 `orders.payment_not_confirmed`). The status and version move together, the history
  * gets its row, a shipment is recorded when the order ships, and the step's event and its audit
  * record are published with the new version as their sequence. Offers moves the stock on the
- * shipped, rejected, cancelled and delivery-failed events.
+ * shipped, rejected, cancelled and delivery-failed events; the closing's event carries the
+ * delivery time and the lines' commission, which Commission bills on the month's statement.
  */
 export class OrderCommands {
   constructor(
@@ -106,12 +108,13 @@ export class OrderCommands {
       }
       const totals = (await this.orders.totalsOf([order.id])).get(order.id);
       if (totals === undefined) throw new Error(`Order ${order.id} has no totals row`);
+      const closing = command.to === 'closed' ? await this.closingDetails(order.id) : null;
       await this.events.publish({
         type: STATUS_EVENTS[command.to],
         aggregateType: 'order',
         aggregateId: order.id,
         sequenceNumber: updated.version,
-        payload: statusChangedPayload(updated, change, totals, shipment),
+        payload: statusChangedPayload(updated, change, totals, shipment, closing),
       });
       await this.events.publish(
         auditEvent({
@@ -123,6 +126,18 @@ export class OrderCommands {
       );
       return updated;
     });
+  }
+
+  /** The delivery time and the lines a closing tells Commission about. */
+  private async closingDetails(orderId: string): Promise<ClosingDetails> {
+    const delivered = (await this.orders.statusChangesOf(orderId)).findLast(
+      (change) => change.toStatus === 'delivered',
+    );
+    if (delivered === undefined) throw new Error(`Order ${orderId} closes without a delivery`);
+    return {
+      deliveredAt: delivered.createdAt,
+      lines: (await this.orders.linesOf([orderId])).get(orderId) ?? [],
+    };
   }
 }
 

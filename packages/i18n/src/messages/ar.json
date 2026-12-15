@@ -317,6 +317,8 @@
   "errors.commission.period_overlaps.detail": "تغطي فترة عمولة أخرى لهذا البائع ذلك الوقت.",
   "errors.commission.unknown_category.title": "فئة غير معروفة",
   "errors.commission.unknown_category.detail": "اختر فئة منتجات نشطة، أو اتركها فارغة لكل الفئات.",
+  "errors.commission.month_not_over.title": "الشهر لم ينتهِ",
+  "errors.commission.month_not_over.detail": "تصدر كشوف حساب شهر {month} بعد انتهاء الشهر بتوقيت القاهرة.",
   "errors.payments.invalid_status_transition.title": "لا يمكن {to, select, confirmed {تأكيد} refunded {تسجيل استرداد} other {تغيير}} هذا الدفع",
   "errors.payments.invalid_status_transition.detail": "الدفع الآن {status, select, pending {في انتظار المبلغ} confirmed {مؤكَّد} failed {مغلق دون دفع} refund_due {في انتظار الاسترداد} refunded {مُسترَد} other {في حالة أخرى}}، لذلك لا يمكن تنفيذ هذه الخطوة الآن. أعد تحميل الدفع لترى ما يمكن فعله.",
   "errors.payments.cod_confirmed_by_delivery.title": "يُؤكَّد الدفع عند الاستلام بالتسليم",

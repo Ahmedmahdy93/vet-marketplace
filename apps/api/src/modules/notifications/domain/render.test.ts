@@ -7,6 +7,7 @@ import {
   renderTranslation,
   whatsappValues,
   withAmounts,
+  withDates,
 } from './render.js';
 
 describe('ICU rendering', () => {
@@ -76,5 +77,28 @@ describe('withAmounts', () => {
   it('leaves alone what is not a named amount or not a decimal string', () => {
     expect(withAmounts(values, [], 'ar')).toBe(values);
     expect(withAmounts(values, ['note', 'lineCount', 'missing'], 'ar')).toEqual(values);
+  });
+});
+
+describe('withDates', () => {
+  const values = { dueDate: '2027-02-11', month: '2027-01', lineCount: 3, note: '2027' };
+
+  it('writes the named days and months out in the language, with Western digits', () => {
+    expect(withDates(values, ['dueDate', 'month'], 'en')).toEqual({
+      ...values,
+      dueDate: 'February 11, 2027',
+      month: 'January 2027',
+    });
+    const arabic = withDates(values, ['dueDate', 'month'], 'ar');
+    expect(arabic.dueDate).toContain('فبراير');
+    expect(arabic.dueDate).toContain('2027');
+    expect(arabic.dueDate).toMatch(/^11 /);
+    expect(arabic.month).toContain('يناير');
+    expect(arabic.month).toContain('2027');
+  });
+
+  it('leaves alone what is not a named day or month', () => {
+    expect(withDates(values, [], 'ar')).toBe(values);
+    expect(withDates(values, ['note', 'lineCount', 'missing'], 'en')).toEqual(values);
   });
 });
