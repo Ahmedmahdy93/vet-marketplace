@@ -185,6 +185,16 @@ export class KyselyOffersRepository implements OffersRepository {
     return row === undefined ? undefined : toOffer(row);
   }
 
+  async findMany(ids: readonly string[]): Promise<ReadonlyMap<string, Offer>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.db.query
+      .selectFrom('offers')
+      .select([...OFFER_COLUMNS, EXPIRY_FROM, EXPIRY_TO])
+      .where('id', 'in', [...new Set(ids)])
+      .execute();
+    return new Map(rows.map((row) => [row.id, toOffer(row)]));
+  }
+
   async findLive(sellerId: string, productId: string): Promise<Offer | undefined> {
     const row = await this.db.query
       .selectFrom('offers')

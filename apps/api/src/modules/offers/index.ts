@@ -9,11 +9,15 @@ export { OffersModule } from './offers.module.js';
 export {
   OfferCatalog,
   type BestOffer,
+  type OfferCheck,
+  type OfferCheckRequest,
   type OfferFacts,
   type OfferFactsPage,
+  type OfferProblem,
   type PublicOffer,
 } from './application/offer-catalog.js';
-export type { Offer, OfferStatus, PriceTier, StockLevel } from './domain/offer.js';
+export type { Offer, OfferStatus, PriceTier, QuantityPrice, StockLevel } from './domain/offer.js';
+export type { SellerCopy, SellerZone } from './domain/seller-copy.js';
 /** Stock held for orders: `reserve` inside checkout's transaction, then `commit`, `release` or `markReturned` from the order's events; bind a port with `useExisting: StockReservations`. */
 export { StockReservations, type ReserveStockInput } from './application/stock-reservations.js';
 export type {

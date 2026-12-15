@@ -3,6 +3,7 @@ import { BUSINESS_MODULES } from './modules/index.js';
 import { WorkContextModule } from './shared/context/index.js';
 import { DatabaseModule } from './shared/database/index.js';
 import { EventsModule } from './shared/events/index.js';
+import { IdempotencyModule } from './shared/idempotency/index.js';
 import { JobsModule } from './shared/jobs/index.js';
 import { LoggingModule } from './shared/logging/index.js';
 import { MessagingModule } from './shared/messaging/index.js';
@@ -22,6 +23,7 @@ import { StorageModule } from './shared/storage/index.js';
     DatabaseModule.forRoot({ connection: 'worker' }),
     JobsModule.forRoot(),
     EventsModule.forRoot({ process: 'worker' }),
+    IdempotencyModule.forRoot(),
     StorageModule.forRoot(),
     MessagingModule.forRoot(),
     ...BUSINESS_MODULES,

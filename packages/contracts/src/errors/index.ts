@@ -1,5 +1,6 @@
 import type { Catalog, CodesOf, ErrorDefinition, ErrorParams, ParamsOf } from './definition.js';
 import { catalog } from './catalog.js';
+import { checkout } from './checkout.js';
 import { common } from './common.js';
 import { commission } from './commission.js';
 import { identity } from './identity.js';
@@ -18,6 +19,7 @@ import { uploads } from './uploads.js';
  */
 export const catalogs = {
   catalog,
+  checkout,
   common,
   commission,
   identity,

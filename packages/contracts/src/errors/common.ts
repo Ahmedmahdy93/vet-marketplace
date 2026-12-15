@@ -5,6 +5,8 @@ export const common = {
   /** Unreadable request: bad JSON, wrong encoding. */
   malformed_request: def(400),
   idempotency_key_missing: def(400),
+  /** The Idempotency-Key header is not 8 to 255 visible ASCII characters. */
+  idempotency_key_invalid: def(400),
   /** No valid token. Sent with `WWW-Authenticate: Bearer`. */
   unauthenticated: def(401),
   /** The caller sees the resource, but their role or account state forbids the action. */
@@ -13,7 +15,8 @@ export const common = {
   not_found: def(404),
   /** The record changed since it was read. */
   version_conflict: def(409),
-  idempotency_key_in_use: def(409),
+  /** Another request with the same key is still running. Sent with `Retry-After`. */
+  idempotency_key_in_use: def<{ retryAfterSeconds: number }>(409),
   payload_too_large: def<{ maxBytes: number }>(413),
   unsupported_media_type: def(415),
   /** Invalid fields; every problem is listed in `errors`. */

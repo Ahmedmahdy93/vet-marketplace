@@ -56,6 +56,8 @@ export interface PlaceOrderInput {
 }
 
 export interface PlacedOrder {
+  /** The checkout's number, which every order number of the checkout starts with (1042 for 1042-1). */
+  readonly checkoutNumber: bigint;
   readonly order: Order;
   readonly lines: readonly OrderLine[];
   readonly totals: OrderTotals;
@@ -209,7 +211,7 @@ export class OrderPlacement {
         sequenceNumber: order.version,
         payload: orderPlacedPayload(order, savedLines, totals),
       });
-      return { order, lines: savedLines, totals };
+      return { checkoutNumber, order, lines: savedLines, totals };
     });
   }
 

@@ -194,7 +194,7 @@ order and a statement can explain each line.
 
 ## Orders and stock reservations
 
-Checkout (Phase 7 PR 3) runs one transaction per checkout. Inside it, for each seller, Orders
+Checkout runs one transaction per checkout. Inside it, for each seller, Orders
 freezes the order and Offers holds the stock; Checkout then records its own rows. Any failure
 rolls everything back, so an order never exists without its holds and the other way round.
 
@@ -234,6 +234,46 @@ await this.uow.run(async () => {
   step is safe to repeat.
 - Reads: buyers at `/v1/organizations/{id}/orders`, the seller's team at `/v1/sellers/{id}/orders`.
   Each side sees only its own orders (404 otherwise), and only the seller's side sees the commission.
+
+## Carts, checkout and idempotency keys
+
+A cart is one person's in one organization (`checkout.carts`, one open row per user and organization,
+locked `FOR UPDATE` by every change and by checkout). Its reads and checkout share `CartPricing`:
+Offers' `OfferCatalog.check()` re-checks every line for the delivery governorate (the price for the
+quantity after tiers, `canSell()`, delivery, minimum quantity, stock: never a hold), Catalog says
+whether each product is still sold, and the pure `buildCart()` in `checkout/domain/cart.ts` groups
+the lines by seller, adds up the totals and lists the issues. A cart answers its issues in the shape
+of the errors of 409 `checkout.cart_out_of_date` (`code`, `detail`, `params`, and `lineId` or
+`sellerId`), so a client handles a cart and a refused checkout with the same code. A `DomainErrorItem`
+carries such ids in `records`; `problemErrorOf()` in `shared/http/problem-errors.ts` renders one.
+
+A keyed operation runs inside its module's `ModuleIdempotency` (`IdempotencyModule.forModule('<schema>')`,
+a `<schema>.idempotency_keys` table with the shape of `shared/idempotency/idempotency-tables.ts`):
+
+```ts
+@Post()
+@HttpCode(201)
+@ApiIdempotencyKey()
+async checkout(
+  @Body({ schema: CheckoutRequest }) body: z.infer<typeof CheckoutRequest>,
+  @IdempotencyKey() key: string, // 400 common.idempotency_key_missing or _invalid
+  @Res({ passthrough: true }) res: Response,
+) {
+  const result = await this.idempotency.run(
+    { caller: userId, operation: 'checkout', key, request: { organizationId, body } },
+    async () => ({ status: 201, body: checkoutBody(await this.checkouts.complete(actor, body)) }),
+  );
+  return idempotentReply(res, result); // Idempotent-Replayed: true on a replay
+}
+```
+
+`run` opens the unit of work, takes `pg_try_advisory_xact_lock` on the schema, caller, operation and
+key (409 `common.idempotency_key_in_use` with `Retry-After: 1` while another request holds it),
+replays a saved response for the same request hash (422 `common.idempotency_key_reused` for another
+request) and otherwise saves the response in the same transaction as the work, so a failed attempt
+saves nothing. The body must be the same in every language, since a retry may come in another one.
+The worker's `IdempotencyCleanup` deletes keys older than 24 hours in every schema that has the
+table, at 04:40 Cairo time.
 
 ## Files
 

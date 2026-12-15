@@ -8,11 +8,9 @@ import {
 } from '@nestjs/common';
 import {
   DomainError,
-  type DomainErrorItem,
   type ErrorCode,
   type ErrorParams,
   errorDefinition,
-  isValidationIssueCode,
   PROBLEM_TYPE_BASE,
   type ProblemDetails,
   type ProblemError,
@@ -22,6 +20,7 @@ import { errorText, type Language, validationIssueText } from '@vet/i18n';
 import type { Request, Response } from 'express';
 import { DatabaseUnavailableError } from '../database/unit-of-work.js';
 import { ERROR_REPORTER, type ErrorReporter } from '../sentry/error-reporter.js';
+import { problemErrorOf } from './problem-errors.js';
 import { contextOf } from './request-context.js';
 import { RequestValidationError, type SchemaIssue } from './request-validation.pipe.js';
 
@@ -96,8 +95,9 @@ export class ProblemDetailsFilter implements ExceptionFilter {
     }
 
     if (status === 401) res.setHeader('WWW-Authenticate', 'Bearer');
+    // 429 and 503, and a 409 for an idempotency key whose first request is still running.
     const retryAfter = classified.params.retryAfterSeconds;
-    if ((status === 429 || status === 503) && typeof retryAfter === 'number') {
+    if (typeof retryAfter === 'number') {
       res.setHeader('Retry-After', String(retryAfter));
     }
     res
@@ -121,7 +121,7 @@ function classify(exception: unknown, res: Response, language: Language): Classi
     const level = errorDefinition(exception.code).status >= 500 ? 'error' : 'warn';
     const classified: Classified = { code: exception.code, params: exception.params, level };
     if (exception.errors.length > 0) {
-      classified.errors = exception.errors.map((item) => domainErrorItem(item, language));
+      classified.errors = exception.errors.map((item) => problemErrorOf(item, language));
     }
     return classified;
   }
@@ -241,18 +241,6 @@ function problemError(
   };
   if (Object.keys(params).length > 0) item.params = params;
   return item;
-}
-
-/** A domain error's field or record, with its text in the request's language. */
-function domainErrorItem(item: DomainErrorItem, language: Language): ProblemError {
-  const params = item.params ?? {};
-  const detail = isValidationIssueCode(item.code)
-    ? validationIssueText(language, item.code, params)
-    : errorText(language, item.code, params).detail;
-  const error: ProblemError = { code: item.code, detail };
-  if (item.pointer !== undefined) error.pointer = item.pointer;
-  if (Object.keys(params).length > 0) error.params = params;
-  return error;
 }
 
 function valueAt(input: unknown, path: readonly PropertyKey[]): unknown {

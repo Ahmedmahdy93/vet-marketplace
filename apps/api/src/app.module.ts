@@ -6,6 +6,7 @@ import { AuthGuard, AuthModule } from './shared/auth/index.js';
 import { WorkContextModule } from './shared/context/index.js';
 import { DatabaseModule } from './shared/database/index.js';
 import { EventsModule } from './shared/events/index.js';
+import { IdempotencyModule } from './shared/idempotency/index.js';
 import { HealthController } from './shared/health/health.controller.js';
 import { JobsModule } from './shared/jobs/index.js';
 import { LoggingModule } from './shared/logging/index.js';
@@ -24,6 +25,7 @@ import { RequestValidationPipe } from './shared/http/request-validation.pipe.js'
     DatabaseModule.forRoot({ connection: 'api' }),
     JobsModule.forRoot(),
     EventsModule.forRoot({ process: 'api' }),
+    IdempotencyModule.forRoot(),
     StorageModule.forRoot(),
     MessagingModule.forRoot(),
     // Default rate limit for every route: 100 requests a minute per client.

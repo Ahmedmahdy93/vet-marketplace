@@ -44,6 +44,8 @@ export interface OffersRepository {
   /** 409 `offers.offer_already_exists` when the seller has a live offer on the product. */
   insert(offer: NewOffer): Promise<Offer>;
   find(id: string): Promise<Offer | undefined>;
+  /** The offers with these ids, withdrawn too, by id; unknown ids are left out. */
+  findMany(ids: readonly string[]): Promise<ReadonlyMap<string, Offer>>;
   /** The seller's offer on the product that is not withdrawn, if any. */
   findLive(sellerId: string, productId: string): Promise<Offer | undefined>;
   /** Newest first, `limit + 1` rows at most so the caller knows whether a next page exists. */
