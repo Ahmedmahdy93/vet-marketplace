@@ -101,6 +101,19 @@ export interface StockLevels {
   updatedAt: Generated<Timestamp>;
 }
 
+export interface StockReceipts {
+  averageCostAfter: DecimalString;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  offerId: string;
+  onHandAfter: number;
+  quantity: number;
+  receivedOn: Generated<Timestamp>;
+  recordedBy: string;
+  reference: string | null;
+  unitCost: DecimalString;
+}
+
 export interface DB {
   offers: Offers;
   outboxEvents: OutboxEvents;
@@ -109,4 +122,5 @@ export interface DB {
   sellers: Sellers;
   sellerZones: SellerZones;
   stockLevels: StockLevels;
+  stockReceipts: StockReceipts;
 }

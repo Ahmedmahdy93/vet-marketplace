@@ -9,6 +9,7 @@ export const UPLOAD_KIND_NAMES = [
   'claim_photo',
   'product_image',
   'catalog_import',
+  'offer_import',
 ] as const;
 export type UploadKind = (typeof UPLOAD_KIND_NAMES)[number];
 
@@ -35,6 +36,8 @@ export const UPLOAD_KINDS: Readonly<Record<UploadKind, UploadRules>> = {
   product_image: { prefix: 'product-images', contentTypes: IMAGES, maxBytes: 5 * MEBIBYTE },
   /** A CSV file for the catalog's import, which the API reads back from the bucket. */
   catalog_import: { prefix: 'catalog-imports', contentTypes: CSV, maxBytes: 20 * MEBIBYTE },
+  /** A CSV file of a seller's offers for the Offers module's import, read back the same way. */
+  offer_import: { prefix: 'offer-imports', contentTypes: CSV, maxBytes: 20 * MEBIBYTE },
 };
 
 const EXTENSIONS: Readonly<Record<string, string>> = {

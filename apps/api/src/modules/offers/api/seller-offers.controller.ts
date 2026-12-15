@@ -2,6 +2,9 @@ import { Controller } from '@nestjs/common';
 import { ApiBearerAuth } from '@nestjs/swagger';
 import { Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
+import { CurrentContext } from '../../../shared/context/work-context.js';
+import { OfferExport } from '../application/offer-export.js';
+import { OfferImport } from '../application/offer-import.js';
 import { SellerOffers } from '../application/seller-offers.js';
 import { OfferScope } from './offer-scope.js';
 import { SellerOfferRoutes } from './seller-offer-routes.js';
@@ -12,9 +15,12 @@ import { SellerOfferRoutes } from './seller-offer-routes.js';
 export class SellerOffersController extends SellerOfferRoutes {
   constructor(
     offers: SellerOffers,
+    exports: OfferExport,
+    imports: OfferImport,
+    context: CurrentContext,
     private readonly scope: OfferScope,
   ) {
-    super(offers);
+    super({ offers, exports, imports, context });
   }
 
   protected enter(principal: Principal, sellerId: string): Promise<void> {
@@ -32,9 +38,12 @@ export class SellerOffersController extends SellerOfferRoutes {
 export class AdminSellerOffersController extends SellerOfferRoutes {
   constructor(
     offers: SellerOffers,
+    exports: OfferExport,
+    imports: OfferImport,
+    context: CurrentContext,
     private readonly scope: OfferScope,
   ) {
-    super(offers);
+    super({ offers, exports, imports, context });
   }
 
   protected enter(_principal: Principal, sellerId: string): Promise<void> {

@@ -1,15 +1,22 @@
-import { Body, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { Body, Get, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation, ApiProduces } from '@nestjs/swagger';
+import type { Response } from 'express';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
+import type { CurrentContext } from '../../../shared/context/work-context.js';
+import type { OfferExport } from '../application/offer-export.js';
+import type { OfferImport } from '../application/offer-import.js';
 import type { SellerOffers } from '../application/seller-offers.js';
 import type { OfferCommand } from '../domain/offer.js';
 import { sellerOfferBody } from './bodies.js';
 import {
   CreateOfferRequest,
   OfferCommandRequest,
+  OfferExportQuery,
   OfferIdParam,
+  OfferImportRequest,
+  OfferImportResultResponse,
   SellerIdParam,
   SellerOfferListQuery,
   SellerOfferPageResponse,
@@ -18,17 +25,84 @@ import {
   UpdateOfferRequest,
 } from './schemas.js';
 
+const CSV = 'text/csv';
+
+/** What the seller-side and staff-side offer routes share beside the use case. */
+export interface OfferRouteServices {
+  readonly offers: SellerOffers;
+  readonly exports: OfferExport;
+  readonly imports: OfferImport;
+  readonly context: CurrentContext;
+}
+
 /**
  * The routes that manage one seller's offers, shared by the seller side
  * (`/v1/sellers/{sellerId}/offers`, the team) and the staff side
  * (`/v1/admin/sellers/{sellerId}/offers`, admins, for the platform's own store and for a seller
- * staff help). Each subclass says how the caller enters the seller.
+ * staff help). Each subclass says how the caller enters the seller. The file routes come before
+ * `:offerId` so `export` and `import` are never read as an id.
  */
 export abstract class SellerOfferRoutes {
-  protected constructor(protected readonly offers: SellerOffers) {}
+  protected readonly offers: SellerOffers;
+  private readonly exports: OfferExport;
+  private readonly imports: OfferImport;
+  private readonly context: CurrentContext;
+
+  protected constructor(services: OfferRouteServices) {
+    this.offers = services.offers;
+    this.exports = services.exports;
+    this.imports = services.imports;
+    this.context = services.context;
+  }
 
   /** 404 unless the caller may act for the seller; puts the seller on the request's record. */
   protected abstract enter(principal: Principal, sellerId: string): Promise<void>;
+
+  @Get('export')
+  @ApiProduces(CSV)
+  @ApiOperation({
+    summary: "Export the seller's offers as a CSV file",
+    description:
+      'Every offer that is not withdrawn (or those in one status), in the columns the import takes, with a UTF-8 byte order mark so Excel reads Arabic: the offer and product ids, the barcode and the product name in the response language, status, prices and tiers ("10: 110.50; 50: 100.00"), minimum quantity, lead time, expiry window, note, the count on hand written as both on_hand and stock_seen, and the low-stock threshold. Count the shelf into on_hand, leave stock_seen as exported, and import the file back. template gives the header line alone.',
+  })
+  @ApiOkResponse({ description: 'The file.', content: { [CSV]: { schema: { type: 'string' } } } })
+  async exportCsv(
+    @Param('sellerId', { schema: SellerIdParam }) sellerId: string,
+    @Query({ schema: OfferExportQuery }) query: z.infer<typeof OfferExportQuery>,
+    @CurrentUser() principal: Principal,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<string> {
+    await this.enter(principal, sellerId);
+    const csv = await this.exports.exportSeller(sellerId, {
+      language: this.context.get()?.language ?? 'ar',
+      status: query.status,
+      template: query.template,
+    });
+    const day = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Type', `${CSV}; charset=utf-8`);
+    res.setHeader('Content-Disposition', `attachment; filename="offers-${day}.csv"`);
+    return csv;
+  }
+
+  @Post('import')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Import offers from a CSV file',
+    description:
+      'The file is a CSV the browser uploaded with POST /v1/uploads (kind offer_import): UTF-8, a header line, one row per offer, the columns an export writes. A row with offer_id changes that offer; a row without names its product by product_id, barcode or product_name (the exact name in any language) and creates the offer, or changes the live offer the seller already has on that product. A cell left empty keeps what the offer has; a count in on_hand is written only while stock_seen still is the count on the shelf (the export fills both); status moves the offer with pause, resume or withdraw. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 offers.import_invalid lists each error in errors, with a pointer such as /rows/7/unit_price (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes.',
+  })
+  @ApiOkResponse({
+    description: 'What the import did, or would do.',
+    standardSchema: OfferImportResultResponse,
+  })
+  async importCsv(
+    @Param('sellerId', { schema: SellerIdParam }) sellerId: string,
+    @Body({ schema: OfferImportRequest }) body: z.infer<typeof OfferImportRequest>,
+    @CurrentUser() principal: Principal,
+  ): Promise<z.infer<typeof OfferImportResultResponse>> {
+    await this.enter(principal, sellerId);
+    return this.imports.importOffers(sellerId, body.uploadKey, body.mode);
+  }
 
   @Get()
   @ApiOperation({

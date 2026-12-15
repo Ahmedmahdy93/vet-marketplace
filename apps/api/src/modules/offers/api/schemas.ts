@@ -1,6 +1,8 @@
 import { MoneyAmount } from '@vet/contracts';
 import { LANGUAGES } from '@vet/i18n';
 import { z } from 'zod';
+import { IMPORT_MODES } from '../../../shared/csv/cells.js';
+import { uploadKeyPattern } from '../../../shared/storage/upload-kinds.js';
 import { MAX_BEST_OFFER_PRODUCTS } from '../application/offer-catalog.js';
 import {
   MAX_LEAD_TIME_DAYS,
@@ -9,6 +11,7 @@ import {
   OFFER_STATUSES,
 } from '../domain/offer.js';
 import { SELLER_COPY_STATUSES, ZONE_MODES } from '../domain/seller-copy.js';
+import { MAX_RECEIPT_REFERENCE_LENGTH } from '../domain/stock-receipt.js';
 
 export const SellerIdParam = z.uuid();
 export const OfferIdParam = z.uuid();
@@ -186,6 +189,100 @@ export const SellerOfferPageResponse = z.object({
   offers: z.array(SellerOfferResponse),
   nextCursor: z.string().nullable().meta({ description: 'Pass as cursor for the next page.' }),
 });
+
+const isoDay = z.iso.date();
+
+export const ReceiveStockRequest = z.strictObject({
+  offerId: z.uuid().meta({ description: "An offer of the platform's own store." }),
+  quantity: quantity.meta({ description: 'Packs received.' }),
+  unitCost: MoneyAmount.meta({
+    description:
+      'What each pack cost, in pounds with at most two decimals; zero for free goods (422 offers.invalid_cost otherwise).',
+  }),
+  reference: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_RECEIPT_REFERENCE_LENGTH)
+    .nullable()
+    .default(null)
+    .meta({ description: "The supplier's invoice or delivery note number." }),
+  receivedOn: isoDay
+    .nullable()
+    .default(null)
+    .meta({ description: 'The day the packs came, YYYY-MM-DD; today when left out.' }),
+});
+
+export const StockReceiptListQuery = z.strictObject({
+  offerId: z.uuid().optional(),
+  sellerId: z.uuid().optional(),
+  productId: z.uuid().optional(),
+  receivedFrom: isoDay.optional().meta({ description: 'Received on this day or later.' }),
+  receivedTo: isoDay.optional().meta({ description: 'Received on this day or earlier.' }),
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const StockReceiptResponse = z
+  .object({
+    id: z.uuid(),
+    offerId: z.uuid(),
+    quantity: z.number().int().meta({ description: 'Packs received.' }),
+    unitCost: MoneyAmount,
+    reference: z.string().nullable(),
+    receivedOn: z.string().meta({ description: 'YYYY-MM-DD.' }),
+    onHandAfter: z.number().int().meta({ description: 'Packs on hand right after the receipt.' }),
+    averageCostAfter: MoneyAmount.meta({ description: 'The weighted average cost right after.' }),
+    recordedBy: z.uuid().meta({ description: 'The staff member; names at GET /v1/admin/users.' }),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({
+    id: 'StockReceipt',
+    description: "One delivery of the platform's own stock into an offer; never changed.",
+  });
+
+export const StockReceivedResponse = z.object({
+  receipt: StockReceiptResponse,
+  offer: SellerOfferResponse.meta({ description: 'The offer with its stock as it is now.' }),
+});
+
+export const StockReceiptPageResponse = z.object({
+  receipts: z.array(StockReceiptResponse),
+  nextCursor: z.string().nullable().meta({ description: 'Pass as cursor for the next page.' }),
+});
+
+export const OfferExportQuery = z.strictObject({
+  status: z.enum(OFFER_STATUSES).optional().meta({
+    description: 'Only offers in this status; every offer that is not withdrawn when left out.',
+  }),
+  template: z
+    .stringbool()
+    .optional()
+    .meta({ description: 'The header line only: an empty file to fill in.' }),
+});
+
+export const OfferImportRequest = z.strictObject({
+  uploadKey: z.string().regex(uploadKeyPattern('offer_import')).meta({
+    description: 'The key POST /v1/uploads gave for an offer_import, once the file is uploaded.',
+  }),
+  mode: z.enum(IMPORT_MODES).default('apply').meta({
+    description:
+      'validate runs every row and changes nothing; apply writes them all, or nothing when any row fails.',
+  }),
+});
+
+export const OfferImportResultResponse = z
+  .object({
+    mode: z.enum(IMPORT_MODES),
+    rows: z.int().meta({ description: 'Rows in the file, blank ones left out.' }),
+    created: z.int(),
+    updated: z.int(),
+    unchanged: z.int().meta({ description: 'Rows that matched an offer and changed nothing.' }),
+  })
+  .meta({
+    id: 'OfferImportResult',
+    description: 'What the import did, or with mode validate, what it would do.',
+  });
 
 export const OfferSellerResponse = z.object({
   id: z.uuid(),

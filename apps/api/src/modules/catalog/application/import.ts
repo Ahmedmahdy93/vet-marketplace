@@ -1,11 +1,17 @@
 import { DomainError, type DomainErrorItem, type ErrorParams } from '@vet/contracts';
-import { CsvSyntaxError, parseCsv } from '@vet/csv';
+import {
+  cellsOf,
+  type CsvTable,
+  CsvTableError,
+  IMPORT_MODES,
+  type ImportMode,
+  readTable,
+} from '../../../shared/csv/cells.js';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import { UPLOAD_KINDS } from '../../../shared/storage/upload-kinds.js';
 import {
   type CellError,
   type HeaderCheck,
-  normalizeColumn,
   type RowTranslation,
   rowPointer,
   translatedColumnName,
@@ -48,8 +54,7 @@ import type {
 } from './products.js';
 import type { CatalogTerms, NewTermInput, TermChanges } from './terms.js';
 
-export const IMPORT_MODES = ['apply', 'validate'] as const;
-export type ImportMode = (typeof IMPORT_MODES)[number];
+export { IMPORT_MODES, type ImportMode };
 
 /** One import takes at most this many rows; the file is capped by the upload kind. */
 export const MAX_IMPORT_ROWS = 5000;
@@ -141,11 +146,6 @@ class Rollback extends Error {
   }
 }
 
-interface Table {
-  readonly columns: readonly string[];
-  readonly records: readonly (readonly string[])[];
-}
-
 interface ProductTermIndexes {
   readonly category: TermIndex;
   readonly brand: TermIndex;
@@ -203,7 +203,7 @@ export class CatalogImport {
     mode: ImportMode,
     actorUserId: string,
   ): Promise<ImportResult> {
-    const table = this.table(await this.readFile(uploadKey));
+    const table = await this.readTable(uploadKey);
     const { active } = await this.languages.snapshot();
     const check = checkProductHeader(table.columns, active);
     const invalid = headerError(check);
@@ -233,7 +233,7 @@ export class CatalogImport {
     mode: ImportMode,
     actorUserId: string,
   ): Promise<ImportResult> {
-    const table = this.table(await this.readFile(uploadKey));
+    const table = await this.readTable(uploadKey);
     const { active } = await this.languages.snapshot();
     const check = checkTermHeader(kind, table.columns, active);
     const invalid = headerError(check);
@@ -261,30 +261,22 @@ export class CatalogImport {
     });
   }
 
-  private async readFile(uploadKey: string): Promise<string> {
+  private async readTable(uploadKey: string): Promise<CsvTable> {
     const bytes = await this.files.read(uploadKey, UPLOAD_KINDS.catalog_import.maxBytes);
     if (bytes === undefined) throw new DomainError('catalog.import_upload_missing');
     try {
-      return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
-    } catch {
-      throw new DomainError('catalog.import_unreadable');
-    }
-  }
-
-  private table(text: string): Table {
-    let records: string[][];
-    try {
-      records = parseCsv(text);
+      return readTable(bytes, MAX_IMPORT_ROWS);
     } catch (error) {
-      if (error instanceof CsvSyntaxError) throw new DomainError('catalog.import_unreadable');
-      throw error;
+      if (!(error instanceof CsvTableError)) throw error;
+      switch (error.reason) {
+        case 'unreadable':
+          throw new DomainError('catalog.import_unreadable');
+        case 'empty':
+          throw new DomainError('catalog.import_empty');
+        case 'too_large':
+          throw new DomainError('catalog.import_too_large', { max: MAX_IMPORT_ROWS });
+      }
     }
-    const [header, ...rest] = records;
-    if (header === undefined) throw new DomainError('catalog.import_empty');
-    if (rest.length > MAX_IMPORT_ROWS) {
-      throw new DomainError('catalog.import_too_large', { max: MAX_IMPORT_ROWS });
-    }
-    return { columns: header.map(normalizeColumn), records: rest };
   }
 
   /** One transaction for the whole file, rolled back after a validation run or on any error. */
@@ -515,14 +507,6 @@ export class CatalogImport {
     }
     return undefined;
   }
-}
-
-function cellsOf(columns: readonly string[], record: readonly string[]): Record<string, string> {
-  const cells: Record<string, string> = {};
-  columns.forEach((column, index) => {
-    cells[column] = record[index] ?? '';
-  });
-  return cells;
 }
 
 /**
