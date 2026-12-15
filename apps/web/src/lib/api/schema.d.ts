@@ -914,6 +914,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sellers/{sellerId}/commission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A seller's commission terms
+         * @description Every agreement and promo period the seller ever had, latest first, and the percent in effect now for a product with no category agreement. Rows are history: an ended one keeps its end, a withdrawn one ends where it starts.
+         */
+        get: operations["adminCommission.view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/commission/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a commission percent
+         * @description For one category (and the categories under it) or for all categories, from now or a later time. The agreement in effect then ends there, agreements planned after it are withdrawn, and the new one is open-ended. Orders already placed keep their percent. 422 commission.start_in_past for a start behind now, 422 commission.unknown_category for a category that is not live. The seller's percent is audited.
+         */
+        post: operations["adminCommission.setAgreement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/commission/agreements/{periodId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End an agreement
+         * @description Ends it now, or withdraws it when it has not begun; the category's parent, the all-categories agreement or the platform default applies from then on. 409 commission.period_closed once it is over.
+         */
+        post: operations["adminCommission.endAgreement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/commission/promo-periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a promo period
+         * @description A percent (0% unless given) that replaces every agreement of the seller between two times. The promo in effect at its start ends there and promos planned inside it are withdrawn. 422 commission.end_before_start unless the end lies after the start.
+         */
+        post: operations["adminCommission.addPromoPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/commission/promo-periods/{periodId}/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End a promo period
+         * @description Ends it now, or withdraws it when it has not begun; the seller's agreements apply from then on. 409 commission.period_closed once it is over.
+         */
+        post: operations["adminCommission.endPromoPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sellers/{sellerId}/delivery-zones": {
         parameters: {
             query?: never;
@@ -2265,6 +2365,26 @@ export interface paths {
         patch: operations["sellers.update"];
         trace?: never;
     };
+    "/v1/sellers/{sellerId}/commission": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your store's commission terms
+         * @description The agreements and promo periods of a store you are on the team of, latest first, and the percent in effect now for a product with no category agreement. Staff set them; ask them about a change.
+         */
+        get: operations["sellerCommission.view"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sellers/{sellerId}/delivery-zones": {
         parameters: {
             query?: never;
@@ -2857,6 +2977,68 @@ export interface components {
             slugs: {
                 [key: string]: string;
             };
+        };
+        CommissionAgreement: {
+            /** @description The category it covers, with the categories under it; null for all categories. */
+            categoryId: string | null;
+            commissionPercent: components["schemas"]["Percent"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The admin who added it; null when approving the seller added it. */
+            createdBy: string | null;
+            /** @description The admin who ended it before its time. */
+            endedBy: string | null;
+            /** @description null while open-ended. Equal to startsAt when the agreement was withdrawn before it applied. */
+            endsAt: string | null;
+            /** Format: uuid */
+            id: string;
+            reason: string | null;
+            /** Format: uuid */
+            sellerId: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        CommissionPromoPeriod: {
+            commissionPercent: components["schemas"]["Percent"];
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The admin who added it; null when approving the seller added it. */
+            createdBy: string | null;
+            /** @description The admin who ended it before its time. */
+            endedBy: string | null;
+            /**
+             * Format: date-time
+             * @description Equal to startsAt when the promo was withdrawn before it applied.
+             */
+            endsAt: string;
+            /** Format: uuid */
+            id: string;
+            reason: string | null;
+            /** Format: uuid */
+            sellerId: string;
+            /** Format: date-time */
+            startsAt: string;
+        };
+        CommissionRate: {
+            commissionPercent: components["schemas"]["Percent"];
+            source: components["schemas"]["CommissionSource"];
+        };
+        CommissionSource: {
+            /** @description The period that set the percent; null for the default. */
+            id: string | null;
+            /**
+             * @description promo: a promo period; agreement: an agreement for the category, a category above it or all categories; default: the platform default, when the seller has no agreement in effect.
+             * @enum {string}
+             */
+            kind: "promo" | "agreement" | "default";
+        };
+        CommissionTerms: {
+            /** @description Latest start first. */
+            agreements: components["schemas"]["CommissionAgreement"][];
+            /** @description The percent now for a product with no category agreement. */
+            inEffect: components["schemas"]["CommissionRate"];
+            /** @description Latest start first. */
+            promoPeriods: components["schemas"]["CommissionPromoPeriod"][];
         };
         Consents: {
             consents: {
@@ -7127,6 +7309,300 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminCommission.view": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The terms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionTerms"];
+                };
+            };
+        };
+    };
+    "adminCommission.setAgreement": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description A live product category; null or left out for all categories.
+                     * @default null
+                     */
+                    categoryId?: string | null;
+                    commissionPercent: components["schemas"]["Percent"];
+                    /** @default null */
+                    reason?: string | null;
+                    /**
+                     * Format: date-time
+                     * @description When the period starts: now when left out, otherwise now or a later time.
+                     */
+                    startsAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The agreement. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionAgreement"];
+                };
+            };
+        };
+    };
+    "adminCommission.endAgreement": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                periodId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The agreement, ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionAgreement"];
+                };
+            };
+        };
+    };
+    "adminCommission.addPromoPeriod": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @default 0.00 */
+                    commissionPercent?: components["schemas"]["Percent"];
+                    /**
+                     * Format: date-time
+                     * @description When the promo ends; after it starts.
+                     */
+                    endsAt: string;
+                    /** @default null */
+                    reason?: string | null;
+                    /**
+                     * Format: date-time
+                     * @description When the period starts: now when left out, otherwise now or a later time.
+                     */
+                    startsAt?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The promo period. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionPromoPeriod"];
+                };
+            };
+        };
+    };
+    "adminCommission.endPromoPeriod": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                periodId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The promo period, ended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionPromoPeriod"];
                 };
             };
         };
@@ -11857,6 +12333,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "sellerCommission.view": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The terms. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommissionTerms"];
                 };
             };
         };

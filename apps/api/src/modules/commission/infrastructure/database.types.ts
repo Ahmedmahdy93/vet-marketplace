@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,20 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Agreements {
+  categoryId: string | null;
+  commissionPercent: DecimalString;
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  endsAt: Timestamp | null;
+  id: Generated<string>;
+  reason: string | null;
+  sellerId: string;
+  startsAt: Timestamp;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -48,7 +63,22 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface PromoPeriods {
+  commissionPercent: DecimalString;
+  createdAt: Generated<Timestamp>;
+  createdBy: string | null;
+  endsAt: Timestamp;
+  id: Generated<string>;
+  reason: string | null;
+  sellerId: string;
+  startsAt: Timestamp;
+  updatedBy: string | null;
+  version: Generated<Int8>;
+}
+
 export interface DB {
+  agreements: Agreements;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  promoPeriods: PromoPeriods;
 }

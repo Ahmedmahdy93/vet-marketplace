@@ -172,6 +172,26 @@ never overlap. Admins add a rate from a date with `POST /v1/admin/tax-rates`, wh
 current period and writes an audit entry; Checkout will copy `TaxRates.percentOn(category, day)`
 onto every order line, so a later change never touches an old order.
 
+## Commission terms
+
+The percent the platform keeps of a sale lives in the Commission module as history (architecture
+doc, "Commission history"): `commission.agreements` (per seller, for one category and the
+categories under it, or for all categories) and `commission.promo_periods` (a percent that
+replaces every agreement between two times) are append-only rows with a start and an end. The
+database keeps them honest: two exclusion constraints stop one key's periods from overlapping, and
+the `guard_period_history` trigger lets only the end move, never once the period is over and never
+to a time behind the transaction's `now()`. `commission/application/commission-terms.ts` shows the
+shape: setting a percent from a time ends the row in effect there, withdraws the rows planned after
+it (ended where they start) and inserts the new row in one transaction, each step an audit entry
+numbered by the row's `version`; the clock is the database's own `now()` to the millisecond, so the
+application and the trigger agree. Approving a seller opens its first terms from Platform's settings
+through the `sellers.SellerApproved` consumer. Another module binds a port to `CommissionRates` from
+`commission/index.ts`: `rateFor(sellerId, categoryId, at)` answers the first percent in effect
+(promo, the category's agreement, the nearest category above it, all categories, otherwise the
+settings default) with the row that set it, and `commissionOn` rounds a line's commission to the
+piastre. Orders snapshots percent, source and amount on every line, so a later change touches no
+order and a statement can explain each line.
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first
@@ -297,7 +317,7 @@ and _which values_ it carries, staff decide _the words_.
 | `payments`      | Payment methods (COD, InstaPay now; gateways later), payment proofs and their review, confirmation                                                                           | PaymentConfirmed, PaymentProofRejected                                                                                                                      |
 | `quotes`        | Requests for quote, seller quotes on their own offers, expiry, conversion to order                                                                                           | QuoteRequested, QuoteAccepted                                                                                                                               |
 | `claims`        | Defect and expiry claims, photos, resolution                                                                                                                                 | ClaimOpened, ClaimResolved                                                                                                                                  |
-| `commission`    | Commission agreements and promo periods (append-only), commission calculation, monthly statements, adjustments, seller payments                                              | SettlementIssued, SettlementPaymentRecorded, SettlementOverdue                                                                                              |
+| `commission`    | Commission agreements and promo periods (append-only), commission calculation, monthly statements, adjustments, seller payments                                              | AuditRecorded, SettlementIssued, SettlementPaymentRecorded, SettlementOverdue                                                                               |
 | `notifications` | SMS, WhatsApp, email, later push; templates with one translation row per language; deliveries                                                                                | AuditRecorded                                                                                                                                               |
 | `platform`      | Feature switches, typed settings, regions (Egypt's governorates), languages, VAT rates per tax category, audit log                                                           | FeatureToggled, AuditRecorded                                                                                                                               |
 | `analytics`     | Event inbox and archive; reporting facts; daily view and search counts; first-touch attribution                                                                              | none                                                                                                                                                        |
