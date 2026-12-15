@@ -5,3 +5,9 @@ columns:
   deliveries.recipient_address:
     erasure: clear
     note: The email address or phone number a message went to; cleared with the body on identity.UserErased.
+  template_translations.whatsapp_template_name:
+    erasure: none
+    note: The name of the approved Meta template a WhatsApp message goes through, as registered with Meta; it names a template, not a person.
+  template_whatsapp_parameters.name:
+    erasure: none
+    note: The name of the message value (storeName, reason, ...) that fills one positional parameter of a WhatsApp template; the value itself is rendered per delivery and never stored here.
