@@ -11,11 +11,14 @@ import {
   OrganizationDirectory,
   OrganizationsModule,
 } from '../organizations/index.js';
-import { Languages, PlatformModule, TaxRates } from '../platform/index.js';
+import { Languages, PlatformModule, Settings, TaxRates } from '../platform/index.js';
 import { SellerAccess, SellerDirectory, SellersModule } from '../sellers/index.js';
+import { AdminOrdersController } from './api/admin-orders.controller.js';
 import { BuyerOrdersController } from './api/buyer-orders.controller.js';
 import { OrderScope } from './api/order-scope.js';
 import { SellerOrdersController } from './api/seller-orders.controller.js';
+import { OrderCommands } from './application/order-commands.js';
+import { OrderDeadlines } from './application/order-deadlines.js';
 import { OrderPlacement } from './application/order-placement.js';
 import { OrderReads } from './application/order-reads.js';
 import {
@@ -34,23 +37,26 @@ import {
   SELLER_ACCESS,
   SELLER_SOURCE,
   type SellerSource,
+  SETTINGS_SOURCE,
+  type SettingsSource,
   TAX_RATE_SOURCE,
   type TaxRateSource,
 } from './application/ports.js';
 import type { DB } from './infrastructure/database.types.js';
+import { OrderJobs } from './infrastructure/order-jobs.js';
 import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js';
 
 /**
  * Orders module. Owns the `orders` database schema; no other module may read its tables.
- * Owns: orders (one per seller of a checkout), their lines with the price, tier, VAT, commission
- * and product names frozen at checkout, the status history; later the shipments. Publishes:
- * OrderPlaced; later OrderAccepted, OrderRejected, OrderShipped, OrderDelivered,
- * OrderDeliveryFailed, OrderCancelled, OrderClosed. Asks Catalog for the products a line copies
- * (`CatalogProducts`), Platform for the VAT percent of the day and the language order
- * (`TaxRates`, `Languages`), Commission for the percent in effect (`CommissionRates`), Sellers
- * for the store's name and tax number and who may act for it (`SellerDirectory`,
- * `SellerAccess`), Organizations for the buyer's name, tax number and address and who may act
- * for it (`OrganizationDirectory`, `OrganizationAccess`).
+ * Owns: orders (one per seller of a checkout), their lines with the price, tier, VAT, commission,
+ * lead time and product names frozen at checkout, the status history, the shipments and the late
+ * flags. Publishes: OrderPlaced, OrderAccepted, OrderRejected, OrderShipped, OrderDelivered,
+ * OrderDeliveryFailed, OrderCancelled, OrderClosed, OrderOverdue and AuditRecorded. Asks Catalog
+ * for the products a line copies (`CatalogProducts`), Platform for the VAT percent of the day,
+ * the language order and the order settings (`TaxRates`, `Languages`, `Settings`), Commission for
+ * the percent in effect (`CommissionRates`), Sellers for the store's name and tax number and who
+ * may act for it (`SellerDirectory`, `SellerAccess`), Organizations for the buyer's name, tax
+ * number and address and who may act for it (`OrganizationDirectory`, `OrganizationAccess`).
  */
 @Module({
   imports: [
@@ -62,7 +68,7 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     SellersModule,
     OrganizationsModule,
   ],
-  controllers: [BuyerOrdersController, SellerOrdersController],
+  controllers: [BuyerOrdersController, SellerOrdersController, AdminOrdersController],
   providers: [
     {
       provide: ORDERS_REPOSITORY,
@@ -77,6 +83,7 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     { provide: ORGANIZATION_ACCESS, useExisting: OrganizationAccess },
     { provide: SELLER_ACCESS, useExisting: SellerAccess },
     { provide: LANGUAGE_ORDER, useExisting: Languages },
+    { provide: SETTINGS_SOURCE, useExisting: Settings },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
     {
       provide: OrderPlacement,
@@ -116,6 +123,24 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
       useFactory: (orders: OrdersRepository) => new OrderReads(orders),
       inject: [ORDERS_REPOSITORY],
     },
+    {
+      provide: OrderCommands,
+      useFactory: (orders: OrdersRepository, uow: UnitOfWork, events: EventPublisher) =>
+        new OrderCommands(orders, uow, events),
+      inject: [ORDERS_REPOSITORY, UNIT_OF_WORK, EVENT_PUBLISHER],
+    },
+    {
+      provide: OrderDeadlines,
+      useFactory: (
+        orders: OrdersRepository,
+        settings: SettingsSource,
+        commands: OrderCommands,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new OrderDeadlines(orders, settings, commands, uow, events),
+      inject: [ORDERS_REPOSITORY, SETTINGS_SOURCE, OrderCommands, UNIT_OF_WORK, EVENT_PUBLISHER],
+    },
+    OrderJobs,
     OrderScope,
   ],
   exports: [OrderPlacement, OrderReads],

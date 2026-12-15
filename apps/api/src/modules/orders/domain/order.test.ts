@@ -62,6 +62,7 @@ function line(overrides: Partial<OrderLine> = {}): OrderLine {
     commissionAmount: Money.of('82.50'),
     commissionSource: { kind: 'agreement', id: '019b1f00-0000-7000-8000-000000000051' },
     unitCost: null,
+    leadTimeDays: 2,
     lineTotal: Money.of('1100'),
     names: [
       { languageCode: 'ar', name: 'أموكسيسيلين' },

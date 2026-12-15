@@ -30,3 +30,6 @@ columns:
   order_line_translations.product_name:
     erasure: none
     note: A product's name, not a person's.
+  shipments.courier_name:
+    erasure: none
+    note: The courier company that carried the order, not a person.

@@ -99,6 +99,7 @@ export interface Settings {
   claimWindowDays: number;
   defaultCommissionPercent: DecimalString;
   id: number;
+  orderAcceptHours: Generated<number>;
   promoMonths: number;
   settlementGraceDays: number;
   updatedAt: Generated<Timestamp>;

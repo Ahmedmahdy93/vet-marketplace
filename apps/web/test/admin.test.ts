@@ -29,6 +29,7 @@ describe('settings body', () => {
           promoMonths: '3',
           claimWindowDays: '14',
           settlementGraceDays: '0',
+          orderAcceptHours: ' 48 ',
         },
         4,
       ),
@@ -38,23 +39,31 @@ describe('settings body', () => {
       promoMonths: 3,
       claimWindowDays: 14,
       settlementGraceDays: 0,
+      orderAcceptHours: 48,
     });
   });
 
   it('turns a value that is not a whole number into NaN, which reaches the API as null', () => {
     const body = updateSettingsBody(
-      { promoMonths: 'three', claimWindowDays: '1.5', settlementGraceDays: '' },
+      {
+        promoMonths: 'three',
+        claimWindowDays: '1.5',
+        settlementGraceDays: '',
+        orderAcceptHours: '-2',
+      },
       1,
     );
     expect(body.promoMonths).toBeNaN();
     expect(body.claimWindowDays).toBeNaN();
     expect(body.settlementGraceDays).toBeNaN();
+    expect(body.orderAcceptHours).toBeNaN();
     expect(JSON.parse(JSON.stringify(body))).toEqual({
       version: 1,
       defaultCommissionPercent: '',
       promoMonths: null,
       claimWindowDays: null,
       settlementGraceDays: null,
+      orderAcceptHours: null,
     });
   });
 });

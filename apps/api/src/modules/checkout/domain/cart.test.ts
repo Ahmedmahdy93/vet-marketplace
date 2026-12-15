@@ -34,6 +34,7 @@ function facts(id: string, price: string | undefined, extra: Partial<LineFacts> 
     minOrderQuantity: 1,
     available: 100,
     unitCost: null,
+    leadTimeDays: price === undefined ? null : 1,
     productOnSale: true,
     problems: [],
     ...extra,

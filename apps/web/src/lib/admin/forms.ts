@@ -16,6 +16,7 @@ export const SETTING_FIELDS = [
   'promoMonths',
   'claimWindowDays',
   'settlementGraceDays',
+  'orderAcceptHours',
 ] as const;
 
 export type SettingField = (typeof SETTING_FIELDS)[number];
@@ -45,6 +46,7 @@ export function updateSettingsBody(values: Partial<SettingsValues>, version: num
     promoMonths: wholeNumber(values.promoMonths),
     claimWindowDays: wholeNumber(values.claimWindowDays),
     settlementGraceDays: wholeNumber(values.settlementGraceDays),
+    orderAcceptHours: wholeNumber(values.orderAcceptHours),
   };
 }
 

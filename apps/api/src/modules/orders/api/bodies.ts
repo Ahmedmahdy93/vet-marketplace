@@ -1,18 +1,26 @@
 import { pickTranslation } from '@vet/i18n';
 import type { z } from 'zod';
 import type { OrderPage, OrderSummary, OrderView } from '../application/order-reads.js';
+import { nextStatuses, type OverdueFlag, type Shipment } from '../domain/lifecycle.js';
 import type { OrderLine, OrderTotals, StatusChange } from '../domain/order.js';
 import type {
   OrderLineResponse,
+  OrderOverdueResponse,
   OrderResponse,
+  OrderShipmentResponse,
   OrderStatusChangeResponse,
   OrderSummaryPageResponse,
   OrderSummaryResponse,
   OrderTotalsResponse,
 } from './schemas.js';
 
-/** Who reads: buyers never see the commission. */
-export type Audience = 'buyer' | 'seller';
+/**
+ * Who reads: buyers never see the commission or the late flags; the seller's team sees both;
+ * staff also see who took each step.
+ */
+export type Audience = 'buyer' | 'seller' | 'staff';
+
+const seesCommission = (audience: Audience): boolean => audience !== 'buyer';
 
 export function totalsBody(
   totals: OrderTotals,
@@ -25,7 +33,23 @@ export function totalsBody(
     roundingAmount: totals.roundingAmount.toJSON(),
     totalDue: totals.totalDue.toJSON(),
     lineCount: totals.lineCount,
-    ...(audience === 'seller' ? { commissionTotal: totals.commissionTotal.toJSON() } : {}),
+    ...(seesCommission(audience) ? { commissionTotal: totals.commissionTotal.toJSON() } : {}),
+  };
+}
+
+export function overdueBody(flag: OverdueFlag): z.infer<typeof OrderOverdueResponse> {
+  return {
+    kind: flag.kind,
+    dueAt: flag.dueAt.toISOString(),
+    raisedAt: flag.raisedAt.toISOString(),
+  };
+}
+
+export function shipmentBody(shipment: Shipment): z.infer<typeof OrderShipmentResponse> {
+  return {
+    courierName: shipment.courierName,
+    trackingNumber: shipment.trackingNumber,
+    shippedAt: shipment.createdAt.toISOString(),
   };
 }
 
@@ -47,6 +71,9 @@ export function summaryBody(
     placedAt: order.placedAt.toISOString(),
     version: order.version,
     totals: totalsBody(summary.totals, audience),
+    ...(audience === 'buyer'
+      ? {}
+      : { overdue: summary.overdue === null ? null : overdueBody(summary.overdue) }),
   };
 }
 
@@ -84,7 +111,7 @@ export function lineBody(
     taxCategory: line.taxCategory,
     vatPercent: line.vatPercent?.toJSON() ?? null,
     vatAmount: line.vatAmount?.toJSON() ?? null,
-    ...(audience === 'seller'
+    ...(seesCommission(audience)
       ? {
           commissionPercent: line.commissionPercent.toJSON(),
           commissionAmount: line.commissionAmount.toJSON(),
@@ -95,12 +122,16 @@ export function lineBody(
   };
 }
 
-export function statusChangeBody(change: StatusChange): z.infer<typeof OrderStatusChangeResponse> {
+export function statusChangeBody(
+  change: StatusChange,
+  audience: Audience,
+): z.infer<typeof OrderStatusChangeResponse> {
   return {
     id: change.id,
     fromStatus: change.fromStatus,
     toStatus: change.toStatus,
     actorKind: change.actorKind,
+    ...(audience === 'staff' ? { changedBy: change.changedBy } : {}),
     reason: change.reason,
     createdAt: change.createdAt.toISOString(),
   };
@@ -125,6 +156,8 @@ export function orderBody(
     sellerTaxNumber: order.sellerTaxNumber,
     buyerTaxNumber: order.buyerTaxNumber,
     lines: view.lines.map((line) => lineBody(line, audience, languageOrder)),
-    statusChanges: view.statusChanges.map(statusChangeBody),
+    statusChanges: view.statusChanges.map((change) => statusChangeBody(change, audience)),
+    shipment: view.shipment === null ? null : shipmentBody(view.shipment),
+    nextStatuses: nextStatuses(order.status, audience),
   };
 }

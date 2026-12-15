@@ -182,7 +182,7 @@ export class Checkouts {
         deliveryFee: group.seller.delivery.fee,
         placedBy: actor.userId,
         lines: group.lines.map((line) => {
-          if (line.facts.listUnitPrice === undefined) {
+          if (line.facts.listUnitPrice === undefined || line.facts.leadTimeDays === null) {
             throw new Error(`Line ${line.item.id} passed the checks without its offer`);
           }
           return {
@@ -193,6 +193,7 @@ export class Checkouts {
             unitPrice: line.unitPrice,
             tierMinQuantity: line.facts.tierMinQuantity,
             unitCost: line.facts.unitCost,
+            leadTimeDays: line.facts.leadTimeDays,
           };
         }),
       },

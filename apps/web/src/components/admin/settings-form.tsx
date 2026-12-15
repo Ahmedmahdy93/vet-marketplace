@@ -81,6 +81,20 @@ export function SettingsForm({ action, settings }: SettingsFormProps) {
         step={1}
         required
       />
+      <TextField
+        name="orderAcceptHours"
+        label={t('fields.orderAcceptHours')}
+        description={t('hints.orderAcceptHours')}
+        error={fields.orderAcceptHours}
+        defaultValue={values.orderAcceptHours}
+        type="number"
+        inputMode="numeric"
+        dir="ltr"
+        min={1}
+        max={168}
+        step={1}
+        required
+      />
       <SubmitButton>{t('submit')}</SubmitButton>
     </form>
   );

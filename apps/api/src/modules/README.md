@@ -209,7 +209,7 @@ await this.uow.run(async () => {
     paymentMethod,
     deliveryFee,
     placedBy,
-    lines, // offerId, productId, quantity, listUnitPrice, unitPrice, tierMinQuantity, unitCost
+    lines, // offerId, productId, quantity, listUnitPrice, unitPrice, tierMinQuantity, leadTimeDays, unitCost
   });
   // Offers: the holds, in offer id order; 409 offers.insufficient_stock names every short line.
   await this.reservations.reserve({
@@ -230,10 +230,47 @@ await this.uow.run(async () => {
   (1042-1, 1042-2).
 - `StockReservations`: `reserve` takes the stock rows in offer id order with
   `WHERE on_hand - reserved >= quantity`; `commit`, `release` and `markReturned` move the order's
-  rows from their expected status only. The consumers of the order events call them (PR 4); every
-  step is safe to repeat.
-- Reads: buyers at `/v1/organizations/{id}/orders`, the seller's team at `/v1/sellers/{id}/orders`.
-  Each side sees only its own orders (404 otherwise), and only the seller's side sees the commission.
+  rows from their expected status only. Offers' consumer of the order events
+  (`offers/infrastructure/on-order-changed.ts`) calls them: shipped commits, rejected and cancelled
+  release, a failed delivery commits then marks returned (so it puts the packs back even when it
+  arrives before the shipping's event). Every step is safe to repeat.
+- Reads: buyers at `/v1/organizations/{id}/orders`, the seller's team at `/v1/sellers/{id}/orders`,
+  staff at `/v1/admin/orders` (the orders desk). Each side sees only its own orders (404 otherwise);
+  buyers never see the commission or the late flags, and only staff see who took each step.
+
+### The order's life
+
+`domain/lifecycle.ts` lists every step and who may take it; `OrderCommands.change(command, side)` is
+the one way an order moves.
+
+| From        | To                              | Who                                         | Reason                                                               |
+| ----------- | ------------------------------- | ------------------------------------------- | -------------------------------------------------------------------- |
+| `placed`    | `accepted` / `rejected`         | the seller's team, staff                    | a rejection says why                                                 |
+| `placed`    | `cancelled`                     | the buyer, staff                            | optional for the buyer                                               |
+| `accepted`  | `shipped`                       | the seller's team, staff                    | none; courier name and tracking number optional (`orders.shipments`) |
+| `accepted`  | `cancelled`                     | the buyer, the seller's team, staff         | the seller says why                                                  |
+| `shipped`   | `delivered` / `delivery_failed` | the seller's team, staff                    | a failed delivery says why                                           |
+| `delivered` | `closed`                        | the system, once the claim window has ended | none                                                                 |
+
+- Every call carries the `version` the caller read (409 `common.version_conflict` when stale); a
+  step the side may not take answers 409 `orders.invalid_status_transition` with the status and
+  the step; staff always give a reason (422 `orders.reason_required` otherwise). The step updates
+  `status` and `version` together, writes the `status_changes` row and publishes the step's event
+  (`orders.OrderAccepted` … `OrderClosed`, sequence = the new version; ids, number, amounts,
+  reason, courier details, never the address or the buyer's people) plus `orders.AuditRecorded`
+  (`order.<status>`).
+- Routes: the seller's team posts `accept`, `reject`, `ship`, `deliver`, `fail-delivery` and
+  `cancel` under `/v1/sellers/{id}/orders/{orderId}/`; the buyer posts `cancel` under
+  `/v1/organizations/{id}/orders/{orderId}/`; ops post `{ status, reason }` to
+  `/v1/admin/orders/{orderId}/status`. Every order body lists `nextStatuses`, the steps the reader
+  may take now.
+- Two worker jobs watch the clock (`infrastructure/order-jobs.ts`, `application/order-deadlines.ts`):
+  `orders.overdue` every 15 minutes flags an order still `placed` after the `orderAcceptHours`
+  setting (`not_accepted`) or still `accepted` after its longest line's lead time, at least a day
+  (`not_shipped`), one `orders.overdue_flags` row and one `orders.OrderOverdue` event per order and
+  kind; `orders.close` every hour closes the orders delivered more than `claimWindowDays` ago, as
+  the system. A flag counts only while the order is in the status it was raised for; seller and
+  staff lists filter with `?overdue=not_accepted|not_shipped|any`.
 
 ## Carts, checkout and idempotency keys
 

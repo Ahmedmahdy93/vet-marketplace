@@ -38,6 +38,11 @@ export class OrderScope {
     this.logger.assign({ sellerId });
   }
 
+  /** Staff read and change any order: no ownership check, only the order on every log line. */
+  asStaff(orderId: string): void {
+    this.logger.assign({ orderId });
+  }
+
   /** The languages to try for a product name, the request's first. */
   languageOrder(): Promise<readonly string[]> {
     return this.languages.order(this.context.get()?.language ?? 'ar');

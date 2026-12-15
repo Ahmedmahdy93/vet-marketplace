@@ -292,6 +292,7 @@ describe('orders: the snapshot an order freezes, its number, and who reads it', 
           unitPrice: quantity >= 10 ? Money.of('110') : Money.of('120'),
           tierMinQuantity: quantity >= 10 ? 10 : null,
           unitCost: null,
+          leadTimeDays: 2,
         },
       ],
     });
@@ -464,6 +465,7 @@ describe('orders: the snapshot an order freezes, its number, and who reads it', 
       vatAmount: null,
       commissionSource: { kind: 'agreement', id: nileAgreementId },
       unitCost: null,
+      leadTimeDays: 2,
     });
     expect(line.listUnitPrice.toJSON()).toBe('120.00');
     expect(line.unitPrice.toJSON()).toBe('110.00');
@@ -559,6 +561,7 @@ describe('orders: the snapshot an order freezes, its number, and who reads it', 
           unitPrice: Money.of('50'),
           tierMinQuantity: null,
           unitCost: Money.of('30'),
+          leadTimeDays: 2,
         },
       ],
     });
@@ -603,6 +606,7 @@ describe('orders: the snapshot an order freezes, its number, and who reads it', 
       unitPrice: Money.of('120'),
       tierMinQuantity: null,
       unitCost: null,
+      leadTimeDays: 2,
     };
     await expect(placement.place({ ...base, lines: [] })).rejects.toMatchObject({
       code: 'orders.empty_order',

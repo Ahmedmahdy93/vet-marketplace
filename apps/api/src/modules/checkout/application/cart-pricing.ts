@@ -109,6 +109,7 @@ function factsOf(
     minOrderQuantity: check?.offer?.minOrderQuantity ?? null,
     available: check?.available ?? 0,
     unitCost: check?.unitCost ?? null,
+    leadTimeDays: check?.offer?.leadTimeDays ?? null,
     productOnSale,
     problems: check?.problems ?? [{ code: 'offers.offer_unavailable' }],
   };

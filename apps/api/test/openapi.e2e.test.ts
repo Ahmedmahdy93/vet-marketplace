@@ -202,6 +202,8 @@ describe('OpenAPI from the route schemas', () => {
       'OfferImportResult',
       'Order',
       'OrderLine',
+      'OrderOverdue',
+      'OrderShipment',
       'OrderShipTo',
       'OrderStatusChange',
       'OrderSummary',

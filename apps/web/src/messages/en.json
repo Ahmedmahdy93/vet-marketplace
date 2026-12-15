@@ -302,17 +302,20 @@
         "defaultCommissionPercent": "Default commission",
         "promoMonths": "Commission-free months for new sellers",
         "claimWindowDays": "Claim window",
-        "settlementGraceDays": "Settlement grace period"
+        "settlementGraceDays": "Settlement grace period",
+        "orderAcceptHours": "Time to accept an order"
       },
       "hints": {
         "defaultCommissionPercent": "The rate a new seller agreement starts from: 0 to 100, with up to two decimals.",
         "promoMonths": "0 ends the launch promotion.",
         "claimWindowDays": "Days after delivery in which a buyer can report a defective or expired item.",
-        "settlementGraceDays": "Days after a settlement's due date before it counts as overdue."
+        "settlementGraceDays": "Days after a settlement's due date before it counts as overdue.",
+        "orderAcceptHours": "Hours a seller has to accept or reject a new order before the orders desk marks it late: 1 to 168."
       },
       "percent": "{value}%",
       "months": "{count, plural, =0 {No months} one {{n} month} other {{n} months}}",
       "days": "{count, plural, =0 {No days} one {{n} day} other {{n} days}}",
+      "hours": "{count, plural, =0 {No hours} one {{n} hour} other {{n} hours}}",
       "lastChanged": "Last change",
       "neverChanged": "Launch values, never changed.",
       "changedBy": "{name} on {date}",
@@ -462,6 +465,7 @@
         "promoMonths": "Commission-free months",
         "claimWindowDays": "Claim window (days)",
         "settlementGraceDays": "Settlement grace (days)",
+        "orderAcceptHours": "Time to accept (hours)",
         "status": "Status",
         "barcode": "Barcode",
         "categoryId": "Category",
