@@ -28,6 +28,28 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface Deliveries {
+  attempts: Generated<number>;
+  body: string | null;
+  channel: string;
+  createdAt: Generated<Timestamp>;
+  enqueuedAt: Timestamp | null;
+  error: string | null;
+  eventId: string;
+  eventType: string;
+  failedAt: Timestamp | null;
+  id: Generated<string>;
+  languageCode: string;
+  providerMessageId: string | null;
+  recipientAddress: string | null;
+  sentAt: Timestamp | null;
+  skipReason: string | null;
+  status: Generated<string>;
+  subject: string | null;
+  templateKey: string;
+  userId: string;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -48,7 +70,45 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface TemplateChannels {
+  channel: string;
+  templateKey: string;
+}
+
+export interface Templates {
+  createdAt: Generated<Timestamp>;
+  description: string;
+  enabled: Generated<boolean>;
+  id: Generated<string>;
+  key: string;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<Int8>;
+}
+
+export interface TemplateTranslations {
+  body: string;
+  languageCode: string;
+  subject: string | null;
+  templateKey: string;
+  updatedAt: Generated<Timestamp>;
+  whatsappLanguageCode: string | null;
+  whatsappReviewStatus: string | null;
+  whatsappTemplateName: string | null;
+}
+
+export interface TemplateWhatsappParameters {
+  languageCode: string;
+  name: string;
+  position: number;
+  templateKey: string;
+}
+
 export interface DB {
+  deliveries: Deliveries;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  templateChannels: TemplateChannels;
+  templates: Templates;
+  templateTranslations: TemplateTranslations;
+  templateWhatsappParameters: TemplateWhatsappParameters;
 }

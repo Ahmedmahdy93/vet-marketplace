@@ -1,0 +1,7 @@
+# Personal data in the notifications schema and what erasure does to each column (architecture
+# doc, "Data protection": erasure clears notification recipients). CI runs bin/personal-data-check.js
+# after the migrations: it fails when a column whose name suggests personal data is missing here.
+columns:
+  deliveries.recipient_address:
+    erasure: clear
+    note: The email address or phone number a message went to; cleared with the body on identity.UserErased.

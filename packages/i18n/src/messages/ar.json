@@ -153,6 +153,12 @@
   "errors.search.synonyms_need_two_words.detail": "مجموعة المرادفات تحتاج كلمتين مختلفتين على الأقل.",
   "errors.search.too_many_words.title": "كلمات أكثر من اللازم",
   "errors.search.too_many_words.detail": "القائمة تقبل {max, plural, zero {لا كلمات} one {كلمة واحدة} two {كلمتين} few {# كلمات} many {# كلمة} other {# كلمة}} على الأكثر.",
+  "errors.notifications.template_incomplete.title": "القالب غير مكتمل",
+  "errors.notifications.template_incomplete.detail": "تحتاج كل لغة مطلوبة إلى نص صالح، وإلى عنوان للبريد الإلكتروني إذا كانت قناة البريد مفعّلة، وإلى قالب واتساب معتمد إذا كانت قناة واتساب مفعّلة. كل نقص مذكور أدناه.",
+  "errors.notifications.no_address_for_channel.title": "لا يوجد عنوان لهذه القناة",
+  "errors.notifications.no_address_for_channel.detail": "لا يملك هذا الشخص ما يمكن إرسال رسالة إليه عبر {channel}.",
+  "errors.notifications.delivery_not_failed.title": "لا يمكن إعادة الإرسال إلا لرسالة فشلت",
+  "errors.notifications.delivery_not_failed.detail": "حالة هذه الرسالة {status} وليست فاشلة.",
   "errors.catalog.unknown_language.title": "لغة غير معروفة",
   "errors.catalog.unknown_language.detail": "لا توجد لغة بالرمز {language} في المنصة.",
   "errors.catalog.translation_required.title": "الاسم مطلوب",
@@ -222,5 +228,6 @@
   "validation.invalid_format": "الصيغة غير صحيحة ({format}).",
   "validation.invalid_value": "القيمة غير مسموح بها.",
   "validation.unrecognized_key": "الحقل «{key}» غير معروف.",
+  "validation.unknown_parameter": "لا يمكن لهذه الرسالة استخدام \"{name}\": ليست من قيمها.",
   "validation.invalid": "القيمة غير صالحة."
 }

@@ -345,6 +345,144 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/notifications/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What was sent
+         * @description Newest first; filter by person, status, channel or template. Addresses are masked. For older rows send the previous answer’s nextCursor as before.
+         */
+        get: operations["adminNotifications.listDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/deliveries/{deliveryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One delivery */
+        get: operations["adminNotifications.getDelivery"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/deliveries/{deliveryId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a failed delivery again
+         * @description Queues it again; 409 notifications.delivery_not_failed unless it failed.
+         */
+        post: operations["adminNotifications.retry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The message templates
+         * @description Every message the platform sends, with its words in each language, its channels and whether it is on. The code decides when a message goes; staff decide the words.
+         */
+        get: operations["adminNotifications.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/templates/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One template */
+        get: operations["adminNotifications.get"];
+        /**
+         * Change a template
+         * @description Replaces the channels and every translation. A text must format as an ICU message and use only the values the message carries; an enabled template needs a body in every required language, a subject when email is a channel, and an approved WhatsApp template when WhatsApp is (422 notifications.template_incomplete lists each gap). Carries the version read; 409 when stale. Every change is an audit entry.
+         */
+        put: operations["adminNotifications.update"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/templates/{key}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview a template
+         * @description The saved words of one language as a person would read them, with the message's sample values unless values are given.
+         */
+        post: operations["adminNotifications.preview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/notifications/test-messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a test message to a person
+         * @description Queues the test template to the person in their language on each channel (their own channels unless some are named; 422 notifications.no_address_for_channel for a named channel they have no address for). The worker sends it; GET /v1/admin/notifications/deliveries shows what happened.
+         */
+        post: operations["adminNotifications.sendTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/offers": {
         parameters: {
             query?: never;
@@ -2398,6 +2536,38 @@ export interface components {
                 recordedAt: string;
             }[];
         };
+        Delivery: {
+            attempts: number;
+            /** @description The text sent. WhatsApp: the template name, language and values, as JSON. */
+            body: string | null;
+            /**
+             * @description How a message goes out: sms, whatsapp or email.
+             * @enum {string}
+             */
+            channel: "sms" | "whatsapp" | "email";
+            /** Format: date-time */
+            createdAt: string;
+            enqueuedAt: string | null;
+            error: string | null;
+            /** Format: uuid */
+            eventId: string;
+            eventType: string;
+            failedAt: string | null;
+            /** Format: uuid */
+            id: string;
+            languageCode: string;
+            providerMessageId: string | null;
+            /** @description The address, masked; null once the person is erased. */
+            recipient: string | null;
+            sentAt: string | null;
+            skipReason: ("no_address" | "whatsapp_not_approved" | "no_translation") | null;
+            /** @enum {string} */
+            status: "queued" | "sending" | "sent" | "failed" | "skipped";
+            subject: string | null;
+            templateKey: string;
+            /** Format: uuid */
+            userId: string;
+        };
         DeliveryZone: {
             fee: components["schemas"]["Money"];
             /** @enum {string} */
@@ -2476,6 +2646,16 @@ export interface components {
             /** Format: uuid */
             userId: string;
         };
+        MessagePreview: {
+            body: string;
+            languageCode: string;
+            subject: string | null;
+            whatsapp: {
+                languageCode: string;
+                parameters: string[];
+                templateName: string;
+            } | null;
+        };
         /**
          * @description Egyptian pounds as a decimal string with up to 5 decimals, never a JSON number.
          * @example 150.75
@@ -2483,6 +2663,34 @@ export interface components {
          * @example -20
          */
         Money: string;
+        NotificationTemplate: {
+            channels: ("sms" | "whatsapp" | "email")[];
+            description: string;
+            enabled: boolean;
+            /** @enum {string} */
+            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+            /** @description The values the message carries, which its texts may use as {name}. */
+            params: string[];
+            /** @description Keyed by language code. */
+            translations: {
+                [key: string]: components["schemas"]["NotificationTemplateTranslation"];
+            };
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        NotificationTemplateTranslation: {
+            body: string;
+            subject: string | null;
+            whatsapp: components["schemas"]["WhatsAppTemplate"] | null;
+        };
+        NotificationTemplateTranslationInput: {
+            /** @description An ICU message: the text of the SMS and the email. */
+            body: string;
+            /** @description The email subject; required for the email channel of an enabled template. */
+            subject?: string | null;
+            whatsapp?: components["schemas"]["WhatsAppTemplateInput"] | null;
+        };
         /** @description An offer as buyers see it: only offers of active sellers that deliver to the requested governorate, ranked in stock first, then lowest price, then seller rating. */
         Offer: {
             /** @description How the seller delivers to the requested governorate; null when none was requested. */
@@ -3012,6 +3220,9 @@ export interface components {
             taxCategory: "standard" | "exempt" | "reduced";
             vatPercent: components["schemas"]["Percent"];
         };
+        TestMessageResult: {
+            deliveries: components["schemas"]["Delivery"][];
+        };
         UploadPolicy: {
             /** Format: date-time */
             expiresAt: string;
@@ -3060,6 +3271,27 @@ export interface components {
             /** @enum {string} */
             kind: "commercial_register" | "tax_card" | "practice_licence" | "other";
             sizeBytes: number;
+        };
+        WhatsAppTemplate: {
+            /** @description Meta's language code, such as ar_EG or en_US. */
+            languageCode: string;
+            /** @description The message's values the template's placeholders take, in order. */
+            parameters: string[];
+            /** @enum {string} */
+            reviewStatus: "pending" | "approved" | "rejected";
+            /** @description The template's name at Meta. */
+            templateName: string;
+        };
+        /** @description The Meta template that carries this translation on WhatsApp. */
+        WhatsAppTemplateInput: {
+            /** @description Meta's language code, such as ar_EG or en_US. */
+            languageCode: string;
+            /** @description The message's values the template's placeholders take, in order. */
+            parameters: string[];
+            /** @enum {string} */
+            reviewStatus: "pending" | "approved" | "rejected";
+            /** @description The template's name at Meta. */
+            templateName: string;
         };
     };
     responses: never;
@@ -4448,6 +4680,455 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FeatureSwitch"];
+                };
+            };
+        };
+    };
+    "adminNotifications.listDeliveries": {
+        parameters: {
+            query?: {
+                /** @description The previous page's nextCursor. */
+                before?: string;
+                /** @description How a message goes out: sms, whatsapp or email. */
+                channel?: "sms" | "whatsapp" | "email";
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                status?: "queued" | "sending" | "sent" | "failed" | "skipped";
+                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+                userId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One page of deliveries. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        deliveries: components["schemas"]["Delivery"][];
+                        /** @description Send as `before` for older deliveries; null on the last page. */
+                        nextCursor: string | null;
+                    };
+                };
+            };
+        };
+    };
+    "adminNotifications.getDelivery": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                deliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The delivery. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Delivery"];
+                };
+            };
+        };
+    };
+    "adminNotifications.retry": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                deliveryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The delivery, queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Delivery"];
+                };
+            };
+        };
+    };
+    "adminNotifications.list": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The templates, by key. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        templates: components["schemas"]["NotificationTemplate"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminNotifications.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplate"];
+                };
+            };
+        };
+    };
+    "adminNotifications.update": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    channels: ("sms" | "whatsapp" | "email")[];
+                    description?: string;
+                    enabled: boolean;
+                    /** @description Every translation the template keeps, keyed by language code: one left out is removed. */
+                    translations: {
+                        [key: string]: components["schemas"]["NotificationTemplateTranslationInput"];
+                    };
+                    /** @description The version read; 409 when stale. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The template as saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationTemplate"];
+                };
+            };
+        };
+    };
+    "adminNotifications.preview": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    language: string;
+                    /** @description Values for the text; the message kind's samples fill the rest. */
+                    values?: {
+                        [key: string]: string | number;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The rendered text. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagePreview"];
+                };
+            };
+        };
+    };
+    "adminNotifications.sendTest": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The channels to try; the test template's own when left out. */
+                    channels?: ("sms" | "whatsapp" | "email")[];
+                    /** Format: uuid */
+                    userId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The deliveries queued or skipped. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestMessageResult"];
                 };
             };
         };

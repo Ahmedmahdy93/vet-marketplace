@@ -1,6 +1,6 @@
 import type { Money } from '@vet/money';
-import type { DeliveryZone, Seller, SellerStatus } from '../domain/seller.js';
-import type { DeliveryZonesRepository, SellersRepository } from './ports.js';
+import type { DeliveryZone, MemberRole, Seller, SellerStatus } from '../domain/seller.js';
+import type { DeliveryZonesRepository, MembersRepository, SellersRepository } from './ports.js';
 
 /** What other modules may know about a seller: what read copies and checks need, never the registration or the address. */
 export interface SellerSummary {
@@ -17,16 +17,29 @@ export interface SellerSummary {
   readonly deliveryZones: readonly DeliveryZone[];
 }
 
+/** A member of a seller's team, for the modules that message or list them: ids and roles only. */
+export interface SellerTeamMember {
+  readonly userId: string;
+  readonly role: MemberRole;
+}
+
 /**
  * The interface other modules bind a port to (`useExisting: SellerDirectory`): Offers checks a
- * seller when an offer is created, Orders and Analytics copy the store name. Everything else
- * about a seller comes through the seller events.
+ * seller when an offer is created, Orders and Analytics copy the store name, Notifications asks
+ * who is on the team. Everything else about a seller comes through the seller events.
  */
 export class SellerDirectory {
   constructor(
     private readonly sellers: SellersRepository,
     private readonly zones: DeliveryZonesRepository,
+    private readonly members: MembersRepository,
   ) {}
+
+  /** The team's user ids and roles, by when they joined; empty for an unknown seller. */
+  async teamOf(sellerId: string): Promise<readonly SellerTeamMember[]> {
+    const members = await this.members.list(sellerId);
+    return members.map((member) => ({ userId: member.userId, role: member.role }));
+  }
 
   async find(sellerId: string): Promise<SellerSummary | undefined> {
     const seller = await this.sellers.findById(sellerId);

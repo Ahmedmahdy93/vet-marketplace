@@ -221,6 +221,37 @@ addresses. Erasure itself is `identity/application/account.ts` (`erase`); every 
 personal data is listed in the module's `apps/db-migrate/modules/<module>/personal-data.yaml`
 with what erasure does to it, and CI fails when one is missing (`bin/personal-data-check.js`).
 
+## Messages
+
+The Notifications module sends every message the platform writes to a person: SMS, WhatsApp and
+email now, push later. The split is the same as for events: the code decides _when_ a message goes
+and _which values_ it carries, staff decide _the words_.
+
+- A kind of message is a line in `modules/notifications/domain/template.ts` (`MESSAGE_KINDS`: the
+  values its text may use and sample values for the preview), a seed row in the module's changeset
+  (`notifications.templates` + `template_channels` + one `template_translations` row per language)
+  and a trigger in `domain/triggers.ts`, which maps an event type to the template and the audience
+  (a seller's team through `SellerDirectory.teamOf`, an organization's owners through
+  `OrganizationDirectory.membersOf`). Nothing else in the code names a template.
+- Texts are ICU messages (`intl-messageformat`), so counts use `plural` with Arabic's six forms.
+  Staff edit them at `PUT /v1/admin/notifications/templates/{key}`; a text that does not compile or
+  names a value the kind does not carry is refused, and an enabled template must be complete.
+- The consumer (`infrastructure/on-notifiable-event.ts`) runs in the worker inside the event's
+  transaction and only inserts `notifications.deliveries` rows (one per person and channel, unique
+  per event, so a redelivery adds nothing). Contact details are read from Identity's
+  `ContactDirectory` at that moment, never copied anywhere else, and erased with the person.
+- Providers are never called inside a transaction: the relay (`DeliveryRelay`) hands queued rows to
+  one BullMQ queue per channel and the channel jobs (`DeliverySender`) send through the senders in
+  `apps/api/src/shared/messaging` (`MESSAGE_SENDERS`, chosen by `EMAIL_PROVIDER`, `SMS_PROVIDER` and
+  `WHATSAPP_PROVIDER`). A real provider sits behind a cockatiel breaker and timeout; when the breaker
+  opens the channel's queue pauses for thirty seconds without using the jobs' attempts.
+- WhatsApp sends only templates Meta has approved: a translation's WhatsApp template (name, Meta
+  language code, review status, the values its placeholders take in order) is set by staff, and a
+  pending one makes the channel skip with a reason staff can see.
+- Another module never sends a message itself: it publishes its event, and a trigger here sends.
+  Identity's own sign-in codes and password reset codes use the same senders directly, because they
+  are part of signing in rather than notifications.
+
 ## Modules
 
 | Module          | Owns                                                                                                                                                       | Publishes events                                                                                                                                         |
@@ -237,6 +268,6 @@ with what erasure does to it, and CI fails when one is missing (`bin/personal-da
 | `quotes`        | Requests for quote, seller quotes on their own offers, expiry, conversion to order                                                                         | QuoteRequested, QuoteAccepted                                                                                                                            |
 | `claims`        | Defect and expiry claims, photos, resolution                                                                                                               | ClaimOpened, ClaimResolved                                                                                                                               |
 | `commission`    | Commission agreements and promo periods (append-only), commission calculation, monthly statements, adjustments, seller payments                            | SettlementIssued, SettlementPaymentRecorded, SettlementOverdue                                                                                           |
-| `notifications` | SMS, WhatsApp, email, later push; templates with one translation row per language; deliveries                                                              | none                                                                                                                                                     |
+| `notifications` | SMS, WhatsApp, email, later push; templates with one translation row per language; deliveries                                                              | AuditRecorded                                                                                                                                            |
 | `platform`      | Feature switches, typed settings, regions (Egypt's governorates), languages, VAT rates per tax category, audit log                                         | FeatureToggled, AuditRecorded                                                                                                                            |
 | `analytics`     | Event inbox and archive; reporting facts; daily view and search counts; first-touch attribution                                                            | none                                                                                                                                                     |

@@ -9,6 +9,7 @@ import {
   aws_route53 as route53,
   aws_route53_targets as targets,
   aws_secretsmanager as secretsmanager,
+  aws_ses as ses,
   CfnOutput,
   Duration,
   RemovalPolicy,
@@ -74,6 +75,9 @@ export class AppStack extends Stack {
     let apiUrlForWeb: string;
     /** Where product images are served from, once CloudFront serves the bucket's public prefix. */
     let publicFilesUrl: string | undefined;
+    // Email goes out through SES from the environment's own name once it has one.
+    let emailIdentity: ses.EmailIdentity | undefined;
+    let emailFrom: string | undefined;
     /** The web app's visitor address is this many proxies back: the load balancer, then CloudFront. */
     let webProxyHops = 1;
     if (config.domain === undefined) {
@@ -111,6 +115,32 @@ export class AppStack extends Stack {
         recordName: originHostName,
         target: route53.RecordTarget.fromAlias(new targets.LoadBalancerTarget(loadBalancer)),
       });
+      // Messages come from no-reply@<web host name>: SES verifies the name through DKIM records
+      // in the zone, and bounces go to a MAIL FROM subdomain of it (MX and SPF records). The
+      // name is per environment, so staging and production never claim the same identity.
+      emailIdentity = new ses.EmailIdentity(this, 'EmailIdentity', {
+        identity: ses.Identity.domain(webHostName),
+        dkimIdentity: ses.DkimIdentity.easyDkim(ses.EasyDkimSigningKeyLength.RSA_2048_BIT),
+        mailFromDomain: `mail.${webHostName}`,
+      });
+      emailIdentity.dkimRecords.forEach((record, index) => {
+        new route53.CnameRecord(this, `EmailDkim${String(index + 1)}`, {
+          zone,
+          recordName: record.name,
+          domainName: record.value,
+        });
+      });
+      new route53.MxRecord(this, 'EmailMailFromMx', {
+        zone,
+        recordName: `mail.${webHostName}`,
+        values: [{ priority: 10, hostName: `feedback-smtp.${this.region}.amazonses.com` }],
+      });
+      new route53.TxtRecord(this, 'EmailMailFromSpf', {
+        zone,
+        recordName: `mail.${webHostName}`,
+        values: ['v=spf1 include:amazonses.com ~all'],
+      });
+      emailFrom = `no-reply@${webHostName}`;
       this.apiUrl = `https://${apiHostName}`;
       this.webUrl = `https://${webHostName}`;
       apiUrlForWeb = `https://${originHostName}`;
@@ -138,7 +168,12 @@ export class AppStack extends Stack {
       AWS_REGION: this.region,
       S3_BUCKET_UPLOADS: data.uploadsBucket.bucketName,
       JOBS_PREFIX: 'vet',
+      // Messages: email through SES once the environment has a name, SMS and WhatsApp once a
+      // provider is contracted (then the token goes into Secrets Manager like the Sentry DSN).
       SMS_PROVIDER: 'none',
+      WHATSAPP_PROVIDER: 'none',
+      EMAIL_PROVIDER: emailFrom === undefined ? 'none' : 'ses',
+      ...(emailFrom !== undefined && { EMAIL_FROM: emailFrom }),
       TRUST_PROXY_HOPS: String(API_PROXY_HOPS),
       ...(publicFilesUrl !== undefined && { PUBLIC_FILES_URL: publicFilesUrl }),
       // The web app's client ids are the audiences the API accepts; mobile apps add theirs later.
@@ -185,6 +220,7 @@ export class AppStack extends Stack {
       logging: logging('api'),
     });
     data.uploadsBucket.grantReadWrite(apiTask.taskRole);
+    emailIdentity?.grantSendEmail(apiTask.taskRole);
 
     const workerTask = taskDefinition('WorkerTask', 'worker', config.worker);
     workerTask.addContainer('worker', {
@@ -197,6 +233,7 @@ export class AppStack extends Stack {
       logging: logging('worker'),
     });
     data.uploadsBucket.grantReadWrite(workerTask.taskRole);
+    emailIdentity?.grantSendEmail(workerTask.taskRole);
 
     const webTask = taskDefinition('WebTask', 'web', config.web);
     webTask.addContainer('web', {

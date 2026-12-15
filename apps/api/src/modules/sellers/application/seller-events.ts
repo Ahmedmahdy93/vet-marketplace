@@ -21,11 +21,15 @@ export class SellerEvents {
     private readonly zones: DeliveryZonesRepository,
   ) {}
 
-  /** Publishes `type` with the seller's state; reads the delivery zones unless given. Returns the zones. */
+  /**
+   * Publishes `type` with the seller's state; reads the delivery zones unless given. `extra`
+   * rides beside the state (a suspension's reason, which the seller's team is told). Returns the zones.
+   */
   async state(
     type: string,
     seller: Seller,
     zones?: readonly DeliveryZone[],
+    extra: Record<string, unknown> = {},
   ): Promise<readonly DeliveryZone[]> {
     const current = zones ?? (await this.zones.list(seller.id));
     await this.events.publish({
@@ -33,7 +37,7 @@ export class SellerEvents {
       aggregateType: 'seller',
       aggregateId: seller.id,
       sequenceNumber: seller.version,
-      payload: sellerEventPayload(seller, current),
+      payload: { ...sellerEventPayload(seller, current), ...extra },
     });
     return current;
   }

@@ -8,7 +8,11 @@ export { SellersModule } from './sellers.module.js';
 /** Who may act for a seller: `require(principal, sellerId, role?)` answers 404 for outsiders, 403 for the wrong role. Bind a port with `useExisting: SellerAccess`. */
 export { SellerAccess } from './application/access.js';
 /** What other modules may know about a seller (name, status, score, delivery zones); bind a port with `useExisting: SellerDirectory`. */
-export { SellerDirectory, type SellerSummary } from './application/directory.js';
+export {
+  SellerDirectory,
+  type SellerSummary,
+  type SellerTeamMember,
+} from './application/directory.js';
 export type {
   DeliveryMode,
   DeliveryZone,

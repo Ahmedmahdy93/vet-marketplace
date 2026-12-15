@@ -9,6 +9,7 @@ import { EventsModule } from './shared/events/index.js';
 import { HealthController } from './shared/health/health.controller.js';
 import { JobsModule } from './shared/jobs/index.js';
 import { LoggingModule } from './shared/logging/index.js';
+import { MessagingModule } from './shared/messaging/index.js';
 import { SentryModule } from './shared/sentry/index.js';
 import { StorageModule, UploadsController } from './shared/storage/index.js';
 import { ProblemDetailsFilter } from './shared/http/problem-details.filter.js';
@@ -24,6 +25,7 @@ import { RequestValidationPipe } from './shared/http/request-validation.pipe.js'
     JobsModule.forRoot(),
     EventsModule.forRoot({ process: 'api' }),
     StorageModule.forRoot(),
+    MessagingModule.forRoot(),
     // Default rate limit for every route: 100 requests a minute per client.
     // Sign-in and other sensitive routes will set stricter limits.
     ThrottlerModule.forRoot([{ name: 'default', ttl: 60_000, limit: 100 }]),
