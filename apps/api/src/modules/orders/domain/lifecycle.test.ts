@@ -11,6 +11,7 @@ import {
   reasonFor,
   reasonRule,
   shipDueAt,
+  shipsAfterPayment,
   statusAudit,
   statusChangedPayload,
 } from './lifecycle.js';
@@ -96,6 +97,14 @@ describe('order lifecycle', () => {
         expect(nextStatuses(end, actor)).toEqual([]);
       }
     }
+    // An InstaPay order waiting for its payment cannot ship yet.
+    expect(nextStatuses('accepted', 'seller', true)).toEqual(['cancelled']);
+    expect(nextStatuses('accepted', 'staff', true)).toEqual(['cancelled']);
+    expect(shipsAfterPayment(order)).toBe(false);
+    expect(shipsAfterPayment({ ...order, paymentMethod: 'instapay' })).toBe(true);
+    expect(shipsAfterPayment({ ...order, paymentMethod: 'instapay', status: 'shipped' })).toBe(
+      false,
+    );
     // A new order is rejected by the seller, never cancelled; nobody but the job closes.
     expect(canMove('placed', 'cancelled', 'seller')).toBe(false);
     expect(canMove('delivered', 'closed', 'staff')).toBe(false);

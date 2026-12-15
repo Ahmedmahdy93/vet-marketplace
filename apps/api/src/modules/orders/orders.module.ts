@@ -11,6 +11,7 @@ import {
   OrganizationDirectory,
   OrganizationsModule,
 } from '../organizations/index.js';
+import { OrderPayments, PaymentsModule } from '../payments/index.js';
 import { Languages, PlatformModule, Settings, TaxRates } from '../platform/index.js';
 import { SellerAccess, SellerDirectory, SellersModule } from '../sellers/index.js';
 import { AdminOrdersController } from './api/admin-orders.controller.js';
@@ -32,6 +33,8 @@ import {
   ORGANIZATION_ACCESS,
   ORGANIZATION_SOURCE,
   type OrganizationSource,
+  PAYMENT_CHECK,
+  type PaymentCheck,
   PRODUCT_SNAPSHOTS,
   type ProductSnapshots,
   SELLER_ACCESS,
@@ -56,7 +59,8 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
  * the language order and the order settings (`TaxRates`, `Languages`, `Settings`), Commission for
  * the percent in effect (`CommissionRates`), Sellers for the store's name and tax number and who
  * may act for it (`SellerDirectory`, `SellerAccess`), Organizations for the buyer's name, tax
- * number and address and who may act for it (`OrganizationDirectory`, `OrganizationAccess`).
+ * number and address and who may act for it (`OrganizationDirectory`, `OrganizationAccess`), and
+ * Payments whether an InstaPay order's payment is in before it ships (`OrderPayments`).
  */
 @Module({
   imports: [
@@ -67,6 +71,7 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     CommissionModule,
     SellersModule,
     OrganizationsModule,
+    PaymentsModule,
   ],
   controllers: [BuyerOrdersController, SellerOrdersController, AdminOrdersController],
   providers: [
@@ -84,6 +89,7 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     { provide: SELLER_ACCESS, useExisting: SellerAccess },
     { provide: LANGUAGE_ORDER, useExisting: Languages },
     { provide: SETTINGS_SOURCE, useExisting: Settings },
+    { provide: PAYMENT_CHECK, useExisting: OrderPayments },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
     {
       provide: OrderPlacement,
@@ -120,14 +126,19 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     },
     {
       provide: OrderReads,
-      useFactory: (orders: OrdersRepository) => new OrderReads(orders),
-      inject: [ORDERS_REPOSITORY],
+      useFactory: (orders: OrdersRepository, payments: PaymentCheck) =>
+        new OrderReads(orders, payments),
+      inject: [ORDERS_REPOSITORY, PAYMENT_CHECK],
     },
     {
       provide: OrderCommands,
-      useFactory: (orders: OrdersRepository, uow: UnitOfWork, events: EventPublisher) =>
-        new OrderCommands(orders, uow, events),
-      inject: [ORDERS_REPOSITORY, UNIT_OF_WORK, EVENT_PUBLISHER],
+      useFactory: (
+        orders: OrdersRepository,
+        payments: PaymentCheck,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new OrderCommands(orders, payments, uow, events),
+      inject: [ORDERS_REPOSITORY, PAYMENT_CHECK, UNIT_OF_WORK, EVENT_PUBLISHER],
     },
     {
       provide: OrderDeadlines,

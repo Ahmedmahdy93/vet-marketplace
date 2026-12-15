@@ -132,6 +132,10 @@ export const CartGroupResponse = z
     total: MoneyAmount.nullable().meta({
       description: 'subtotal + the delivery fee; null while the delivery is unknown.',
     }),
+    paymentMethods: z.array(z.enum(PAYMENT_METHODS)).meta({
+      description:
+        'The methods the seller takes: cash on delivery always, InstaPay once the seller has an InstaPay address.',
+    }),
   })
   .meta({ id: 'CartGroup' });
 
@@ -191,6 +195,11 @@ export const CheckoutOrderResponse = z
     sellerId: z.uuid(),
     sellerName: z.string(),
     paymentMethod: z.enum(PAYMENT_METHODS),
+    paymentId: z.uuid().meta({ description: "The order's payment, pending until confirmed." }),
+    instapayAddress: z.string().nullable().meta({
+      description:
+        "Where to transfer an InstaPay order (the seller's InstaPay address, or the platform's for its own store); null for cash on delivery.",
+    }),
     linesTotal: MoneyAmount,
     deliveryFee: MoneyAmount,
     totalDue: MoneyAmount,

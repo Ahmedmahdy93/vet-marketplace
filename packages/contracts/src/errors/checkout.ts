@@ -25,6 +25,8 @@ export const checkout = {
   payment_method_missing: def(422),
   /** A payment names a seller that has nothing in the cart. */
   seller_not_in_cart: def(422),
+  /** The seller does not take this payment method: InstaPay needs the seller's InstaPay account. */
+  payment_method_unavailable: def<{ method: string }>(422),
   /** Buyer verification is on and the organization is not verified yet. */
   buyer_not_verified: def(403),
 } as const;

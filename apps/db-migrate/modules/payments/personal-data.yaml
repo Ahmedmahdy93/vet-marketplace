@@ -1,0 +1,12 @@
+# Personal data in the payments schema and what erasure does to each column (architecture doc,
+# "Data protection"). A payment belongs to an order between two businesses: the buyer's
+# organization and the seller. The InstaPay address is the seller's business payment address,
+# which stays with the seller like its tax number; people appear only as user ids (who submitted
+# a proof, who confirmed or refunded), which erasure leaves as they are.
+columns:
+  instapay_accounts.address:
+    erasure: keep
+    note: The seller's InstaPay address or the business mobile number registered with InstaPay, where buyers transfer.
+  payments.instapay_address:
+    erasure: keep
+    note: The seller's InstaPay address copied onto the order's payment when it was placed; kept with the order for tax law.

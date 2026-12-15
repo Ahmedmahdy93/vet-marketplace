@@ -8,6 +8,7 @@ import { IdempotencyModule } from '../../shared/idempotency/index.js';
 import { CatalogImages, CatalogModule, CatalogProducts } from '../catalog/index.js';
 import { OfferCatalog, OffersModule, StockReservations } from '../offers/index.js';
 import { OrderPlacement, OrderReads, OrdersModule } from '../orders/index.js';
+import { OrderPayments, PaymentsModule } from '../payments/index.js';
 import {
   BuyerVerification,
   OrganizationAccess,
@@ -36,6 +37,8 @@ import {
   type OrderHistory,
   type OrderPlacer,
   ORGANIZATION_ACCESS,
+  PAYMENT_OPENER,
+  type PaymentOpener,
   PRODUCT_IMAGE_URLS,
   PRODUCT_SOURCE,
   type ProductImageUrls,
@@ -58,8 +61,9 @@ import type { DB } from './infrastructure/database.types.js';
  * `StockReservations`), Catalog whether a product is still sold and its picture (`CatalogProducts`,
  * `CatalogImages`), Organizations for the addresses, the membership and the verification
  * (`OrganizationDirectory`, `OrganizationAccess`, `BuyerVerification`), Platform for the
- * verification switch and the language order (`FeatureSwitches`, `Languages`), and Orders to
- * place the orders and read a past one (`OrderPlacement`, `OrderReads`).
+ * verification switch and the language order (`FeatureSwitches`, `Languages`), Orders to
+ * place the orders and read a past one (`OrderPlacement`, `OrderReads`), and Payments for the
+ * methods each seller takes and to open each order's payment (`OrderPayments`).
  */
 @Module({
   imports: [
@@ -69,6 +73,7 @@ import type { DB } from './infrastructure/database.types.js';
     CatalogModule,
     OffersModule,
     OrdersModule,
+    PaymentsModule,
     OrganizationsModule,
     PlatformModule,
   ],
@@ -88,6 +93,7 @@ import type { DB } from './infrastructure/database.types.js';
     { provide: SWITCH_CHECK, useExisting: FeatureSwitches },
     { provide: ORDER_PLACER, useExisting: OrderPlacement },
     { provide: ORDER_HISTORY, useExisting: OrderReads },
+    { provide: PAYMENT_OPENER, useExisting: OrderPayments },
     { provide: ORGANIZATION_ACCESS, useExisting: OrganizationAccess },
     { provide: LANGUAGE_ORDER, useExisting: Languages },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
@@ -112,8 +118,9 @@ import type { DB } from './infrastructure/database.types.js';
         images: ProductImageUrls,
         addresses: AddressBook,
         history: OrderHistory,
+        payments: PaymentOpener,
         uow: UnitOfWork,
-      ) => new Carts(carts, pricing, offers, products, images, addresses, history, uow),
+      ) => new Carts(carts, pricing, offers, products, images, addresses, history, payments, uow),
       inject: [
         CARTS_REPOSITORY,
         CartPricing,
@@ -122,6 +129,7 @@ import type { DB } from './infrastructure/database.types.js';
         PRODUCT_IMAGE_URLS,
         ADDRESS_BOOK,
         ORDER_HISTORY,
+        PAYMENT_OPENER,
         UNIT_OF_WORK,
       ],
     },
@@ -133,15 +141,17 @@ import type { DB } from './infrastructure/database.types.js';
         addresses: AddressBook,
         orders: OrderPlacer,
         stock: StockHolds,
+        payments: PaymentOpener,
         uow: UnitOfWork,
         events: EventPublisher,
-      ) => new Checkouts(carts, pricing, addresses, orders, stock, uow, events),
+      ) => new Checkouts(carts, pricing, addresses, orders, stock, payments, uow, events),
       inject: [
         CARTS_REPOSITORY,
         CartPricing,
         ADDRESS_BOOK,
         ORDER_PLACER,
         STOCK_HOLDS,
+        PAYMENT_OPENER,
         UNIT_OF_WORK,
         EVENT_PUBLISHER,
       ],

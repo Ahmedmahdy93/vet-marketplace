@@ -18,4 +18,6 @@ export const orders = {
   invalid_status_transition: def<{ status: string; to: string }>(409),
   /** A rejection, a cancellation by the seller or staff, a failed delivery and every change staff make need a reason. */
   reason_required: def(422),
+  /** An InstaPay order ships once its payment is confirmed. */
+  payment_not_confirmed: def(409),
 } as const;

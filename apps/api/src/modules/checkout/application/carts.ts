@@ -9,6 +9,7 @@ import {
   type CartSummary,
   MAX_CART_LINES,
   MAX_LINE_QUANTITY,
+  type PaymentMethod,
   reorderQuantity,
 } from '../domain/cart.js';
 import { type CartPricing, isOnSale } from './cart-pricing.js';
@@ -18,6 +19,7 @@ import type {
   CartsRepository,
   OfferSource,
   OrderHistory,
+  PaymentOpener,
   ProductImageUrls,
   ProductSource,
 } from './ports.js';
@@ -50,6 +52,8 @@ export interface CartView {
   readonly summary: CartSummary;
   /** By product id. */
   readonly products: ReadonlyMap<string, CartProduct>;
+  /** The methods each seller of the cart takes, by seller id. */
+  readonly paymentMethods: ReadonlyMap<string, readonly PaymentMethod[]>;
 }
 
 /** A line of a past order that came back into the cart. */
@@ -98,6 +102,7 @@ export class Carts {
     private readonly images: ProductImageUrls,
     private readonly addresses: AddressBook,
     private readonly history: OrderHistory,
+    private readonly payments: PaymentOpener,
     private readonly uow: UnitOfWork,
   ) {}
 
@@ -128,7 +133,10 @@ export class Carts {
         imageUrl: main === undefined ? null : await this.images.url(main.storageKey),
       });
     }
-    return { cart, address, summary, products };
+    const paymentMethods = await this.payments.methodsFor(
+      summary.groups.map((group) => group.seller.sellerId),
+    );
+    return { cart, address, summary, products, paymentMethods };
   }
 
   async addItem(

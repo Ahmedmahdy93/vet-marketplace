@@ -8,6 +8,7 @@ import { notifications } from './notifications.js';
 import { offers } from './offers.js';
 import { orders } from './orders.js';
 import { organizations } from './organizations.js';
+import { payments } from './payments.js';
 import { platform } from './platform.js';
 import { search } from './search.js';
 import { sellers } from './sellers.js';
@@ -27,6 +28,7 @@ export const catalogs = {
   offers,
   orders,
   organizations,
+  payments,
   platform,
   search,
   sellers,

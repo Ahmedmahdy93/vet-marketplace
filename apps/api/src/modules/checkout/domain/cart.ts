@@ -272,11 +272,14 @@ export interface PaymentChoice {
 /**
  * Checkout names exactly one payment method per seller in the cart: one missing is
  * `checkout.payment_method_missing` (with the seller's id), one for a seller with nothing in the
- * cart is `checkout.seller_not_in_cart`, a second one for a seller is `validation.invalid`.
+ * cart is `checkout.seller_not_in_cart`, a second one for a seller is `validation.invalid`, and a
+ * method the seller does not take (InstaPay without an address, `methods` from Payments) is
+ * `checkout.payment_method_unavailable`.
  */
 export function paymentIssues(
   sellerIds: readonly string[],
   payments: readonly PaymentChoice[],
+  methods: ReadonlyMap<string, readonly PaymentMethod[]>,
 ): DomainErrorItem[] {
   const issues: DomainErrorItem[] = [];
   const seen = new Set<string>();
@@ -286,6 +289,13 @@ export function paymentIssues(
       issues.push({ pointer, code: 'checkout.seller_not_in_cart' });
     } else if (seen.has(payment.sellerId)) {
       issues.push({ pointer, code: 'validation.invalid' });
+    } else if (!(methods.get(payment.sellerId) ?? []).includes(payment.method)) {
+      issues.push({
+        pointer: `/payments/${String(index)}/method`,
+        code: 'checkout.payment_method_unavailable',
+        params: { method: payment.method },
+        records: { sellerId: payment.sellerId },
+      });
     }
     seen.add(payment.sellerId);
   });
