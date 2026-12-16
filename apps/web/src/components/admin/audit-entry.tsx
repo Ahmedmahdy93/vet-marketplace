@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { components } from '@/lib/api/schema';
+import { isOrderStatus, isPaymentStatus, isProofStatus } from '@/lib/orders/forms';
 
 type AuditEntry = components['schemas']['AuditEntry'];
 
@@ -37,6 +38,13 @@ const ACTION_KEYS: Record<
   | 'stockReceived'
   | 'templateUpdated'
   | 'testMessageSent'
+  | 'proofRejected'
+  | 'instapaySet'
+  | 'instapayTurnedOff'
+  | 'agreementSet'
+  | 'agreementEnded'
+  | 'promoSet'
+  | 'promoEnded'
 > = {
   'settings.updated': 'settingsUpdated',
   'feature_switch.toggled': 'featureToggled',
@@ -68,6 +76,13 @@ const ACTION_KEYS: Record<
   'stock.received': 'stockReceived',
   'template.updated': 'templateUpdated',
   'test_message.sent': 'testMessageSent',
+  'payment_proof.rejected': 'proofRejected',
+  'instapay_account.set': 'instapaySet',
+  'instapay_account.turned_off': 'instapayTurnedOff',
+  'agreement.set': 'agreementSet',
+  'agreement.ended': 'agreementEnded',
+  'promo_period.set': 'promoSet',
+  'promo_period.ended': 'promoEnded',
 };
 
 type EntityKey =
@@ -87,7 +102,13 @@ type EntityKey =
   | 'productRequest'
   | 'offer'
   | 'template'
-  | 'delivery';
+  | 'delivery'
+  | 'order'
+  | 'payment'
+  | 'paymentProof'
+  | 'instapayAccount'
+  | 'commissionAgreement'
+  | 'promoPeriod';
 
 const ENTITY_KEYS: Record<string, EntityKey> = {
   'platform.settings': 'settings',
@@ -107,11 +128,22 @@ const ENTITY_KEYS: Record<string, EntityKey> = {
   'offers.offer': 'offer',
   'notifications.template': 'template',
   'notifications.delivery': 'delivery',
+  'orders.order': 'order',
+  'payments.payment': 'payment',
+  'payments.payment_proof': 'paymentProof',
+  'payments.instapay_account': 'instapayAccount',
+  'commission.agreement': 'commissionAgreement',
+  'commission.promo_period': 'promoPeriod',
 };
 
 /** A catalog term's action: `<term>.created|updated|deleted`, worded with the term's kind. */
 const TERM_ACTION =
   /^(category|brand|manufacturer|species|active_ingredient|pack_unit)\.(created|updated|deleted)$/;
+
+/** A step on an order (`order.<status>`) or on a payment (`payment.<status>`), worded with the status. */
+const ORDER_ACTION =
+  /^order\.(accepted|rejected|shipped|delivered|delivery_failed|cancelled|closed)$/;
+const PAYMENT_ACTION = /^payment\.(confirmed|failed|refund_due|refunded)$/;
 
 const FIELD_KEYS = [
   'enabled',
@@ -165,6 +197,15 @@ const FIELD_KEYS = [
   'userId',
   'languageCode',
   'requestedAt',
+  'reason',
+  'shipment',
+  'courierName',
+  'trackingNumber',
+  'refundReference',
+  'address',
+  'commissionPercent',
+  'startsAt',
+  'endsAt',
 ] as const;
 type FieldKey = (typeof FIELD_KEYS)[number];
 const isFieldKey = (field: string): field is FieldKey =>
@@ -185,15 +226,39 @@ type RequestStatus = (typeof REQUEST_STATUSES)[number];
 const isRequestStatus = (value: unknown): value is RequestStatus =>
   typeof value === 'string' && (REQUEST_STATUSES as readonly string[]).includes(value);
 
+/** Values an entry keeps beside its changed fields: why, and the courier's details. */
+const NOTE_FIELDS = ['reason', 'courierName', 'trackingNumber', 'categoryId'] as const;
+
 const valueOf = (record: AuditEntry['before'], field: string): unknown => record?.[field];
 
-/** One value of a change, in words where the field has them. */
-function Value({ field, value }: { field: string; value: unknown }) {
+/** Whether either side of a change holds the field: a change named only by its notes has none. */
+const isRecorded = (entry: AuditEntry, field: string): boolean =>
+  valueOf(entry.before, field) !== undefined || valueOf(entry.after, field) !== undefined;
+
+const TIME_FIELDS: readonly string[] = ['startsAt', 'endsAt', 'requestedAt'];
+const ISO_TIME = /^\d{4}-\d{2}-\d{2}T/;
+
+/** One value of a change, in words where the field has them; statuses by the entity they belong to. */
+function Value({
+  field,
+  value,
+  entityType,
+}: {
+  field: string;
+  value: unknown;
+  entityType: string;
+}) {
   const t = useTranslations('admin.auditLog');
   const statuses = useTranslations('organizations.statuses');
   const sellerStatuses = useTranslations('admin.sellers.statuses');
   const requestStatuses = useTranslations('seller.requests.statuses');
+  const orderStatuses = useTranslations('buyer.orderStatuses');
+  const paymentStatuses = useTranslations('buyer.paymentStatuses');
+  const proofStatuses = useTranslations('buyer.proofStatuses');
   const format = useFormatter();
+  if (field === 'categoryId' && value === null && entityType === 'commission.agreement') {
+    return <>{t('allCategories')}</>;
+  }
   if (value === null || value === undefined) {
     return <span className="text-muted-foreground">{t('none')}</span>;
   }
@@ -204,15 +269,31 @@ function Value({ field, value }: { field: string; value: unknown }) {
   if (Array.isArray(value)) {
     return <span dir="auto">{value.map((item) => String(item)).join(', ')}</span>;
   }
+  if (field === 'status') {
+    if (entityType === 'orders.order' && isOrderStatus(value)) return <>{orderStatuses(value)}</>;
+    if (entityType === 'payments.payment' && isPaymentStatus(value)) {
+      return <>{paymentStatuses(value)}</>;
+    }
+    if (entityType === 'payments.payment_proof' && isProofStatus(value)) {
+      return <>{proofStatuses(value)}</>;
+    }
+    if (isSellerStatus(value)) return <>{sellerStatuses(value)}</>;
+    if (isRequestStatus(value)) return <>{requestStatuses(value)}</>;
+  }
   if (field === 'verificationStatus' && isStatus(value)) return <>{statuses(value)}</>;
-  if (field === 'status' && isSellerStatus(value)) return <>{sellerStatuses(value)}</>;
-  if (field === 'status' && isRequestStatus(value)) return <>{requestStatuses(value)}</>;
   if (field === 'averageCost' && typeof value === 'string') {
     return <span dir="ltr">{t('amount', { value })}</span>;
   }
-  if (field === 'defaultCommissionPercent' && typeof value === 'string') {
+  if (
+    (field === 'defaultCommissionPercent' || field === 'commissionPercent') &&
+    typeof value === 'string'
+  ) {
     return <span dir="ltr">{t('percent', { value })}</span>;
   }
+  if (TIME_FIELDS.includes(field) && typeof value === 'string' && ISO_TIME.test(value)) {
+    return <>{format.dateTime(new Date(value), 'long')}</>;
+  }
+  if (field === 'reason' && typeof value === 'string') return <span dir="auto">{value}</span>;
   return <span dir="ltr">{typeof value === 'string' ? value : JSON.stringify(value)}</span>;
 }
 
@@ -225,12 +306,19 @@ interface AuditEntryCardProps {
 /** One audit entry: what happened, who did it, and every changed field before and after. */
 export function AuditEntryCard({ entry, actor }: AuditEntryCardProps) {
   const t = useTranslations('admin.auditLog');
+  const orderStatuses = useTranslations('buyer.orderStatuses');
+  const paymentStatuses = useTranslations('buyer.paymentStatuses');
   const format = useFormatter();
   const actionKey = ACTION_KEYS[entry.action];
   const entityKey = ENTITY_KEYS[entry.entityType];
   const termAction = TERM_ACTION.exec(entry.action);
   const termEntityKey =
     termAction?.[1] === undefined ? undefined : ENTITY_KEYS[`catalog.${termAction[1]}`];
+  const orderStatus = ORDER_ACTION.exec(entry.action)?.[1];
+  const paymentStatus = PAYMENT_ACTION.exec(entry.action)?.[1];
+  const notes = NOTE_FIELDS.filter(
+    (field) => !entry.changedFields.includes(field) && valueOf(entry.after, field) !== undefined,
+  );
 
   return (
     <article className="rounded-xl border bg-card p-4 text-card-foreground">
@@ -238,6 +326,10 @@ export function AuditEntryCard({ entry, actor }: AuditEntryCardProps) {
         <h3 className="text-title">
           {actionKey !== undefined ? (
             t(`actions.${actionKey}`)
+          ) : orderStatus !== undefined && isOrderStatus(orderStatus) ? (
+            t('actions.orderStep', { status: orderStatuses(orderStatus) })
+          ) : paymentStatus !== undefined && isPaymentStatus(paymentStatus) ? (
+            t('actions.paymentStep', { status: paymentStatuses(paymentStatus) })
           ) : termAction?.[2] !== undefined && termEntityKey !== undefined ? (
             t('actions.term', { verb: termAction[2], kind: t(`entities.${termEntityKey}`) })
           ) : (
@@ -261,22 +353,46 @@ export function AuditEntryCard({ entry, actor }: AuditEntryCardProps) {
       </p>
       {entry.changedFields.length > 0 && (
         <ul className="mt-3 space-y-1 text-body-sm">
-          {entry.changedFields.map((field) => (
+          {entry.changedFields
+            .filter((field) => isRecorded(entry, field))
+            .map((field) => (
+              <li key={field} className="flex flex-wrap items-center gap-x-2">
+                <span className="text-muted-foreground">
+                  {isFieldKey(field) ? t(`fields.${field}`) : <span dir="ltr">{field}</span>}:
+                </span>
+                <span className="text-muted-foreground">
+                  <Value
+                    field={field}
+                    value={valueOf(entry.before, field)}
+                    entityType={entry.entityType}
+                  />
+                </span>
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4 text-muted-foreground rtl:-scale-x-100"
+                />
+                <span className="sr-only">{t('to')}</span>
+                <span className="font-medium">
+                  <Value
+                    field={field}
+                    value={valueOf(entry.after, field)}
+                    entityType={entry.entityType}
+                  />
+                </span>
+              </li>
+            ))}
+        </ul>
+      )}
+      {notes.length > 0 && (
+        <ul className="mt-2 space-y-1 text-body-sm">
+          {notes.map((field) => (
             <li key={field} className="flex flex-wrap items-center gap-x-2">
-              <span className="text-muted-foreground">
-                {isFieldKey(field) ? t(`fields.${field}`) : <span dir="ltr">{field}</span>}:
-              </span>
-              <span className="text-muted-foreground">
-                <Value field={field} value={valueOf(entry.before, field)} />
-              </span>
-              <ArrowRight
-                aria-hidden="true"
-                className="size-4 text-muted-foreground rtl:-scale-x-100"
+              <span className="text-muted-foreground">{t(`fields.${field}`)}:</span>
+              <Value
+                field={field}
+                value={valueOf(entry.after, field)}
+                entityType={entry.entityType}
               />
-              <span className="sr-only">{t('to')}</span>
-              <span className="font-medium">
-                <Value field={field} value={valueOf(entry.after, field)} />
-              </span>
             </li>
           ))}
         </ul>

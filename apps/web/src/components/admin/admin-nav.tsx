@@ -10,7 +10,8 @@ const ITEMS = [
   { sub: '/features', key: 'features' },
   { sub: '/verifications', key: 'verifications' },
   { sub: '/catalog', key: 'catalog' },
-  { sub: '/sellers', key: 'sellers', also: '/offers' },
+  { sub: '/sellers', key: 'sellers', also: ['/offers'] },
+  { sub: '/orders', key: 'orders', also: ['/payments', '/statements'] },
   { sub: '/stock', key: 'stock' },
   { sub: '/notifications', key: 'notifications' },
   { sub: '/search', key: 'search' },
@@ -28,7 +29,7 @@ export function AdminNav() {
           const href = adminPath(sub);
           const current =
             pathname.startsWith(href) ||
-            ('also' in item && pathname.startsWith(adminPath(item.also)));
+            ('also' in item && item.also.some((also) => pathname.startsWith(adminPath(also))));
           return (
             <li key={key}>
               <Link

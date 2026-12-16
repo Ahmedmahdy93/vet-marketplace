@@ -92,26 +92,24 @@ export async function loadOrders(
   );
 }
 
-export async function loadOrder(
-  locale: Locale,
-  organizationId: string,
-  orderId: string,
-): Promise<Order> {
-  const path = orderPath(organizationId, orderId);
-  const api = await signedInApi(locale, path);
-  return orSignIn(
-    locale,
-    path,
-    orNotFound(
-      unwrap(
-        api.GET(
-          '/v1/organizations/{organizationId}/orders/{orderId}',
-          orderParams(organizationId, orderId),
+export const loadOrder = cache(
+  async (locale: Locale, organizationId: string, orderId: string): Promise<Order> => {
+    const path = orderPath(organizationId, orderId);
+    const api = await signedInApi(locale, path);
+    return orSignIn(
+      locale,
+      path,
+      orNotFound(
+        unwrap(
+          api.GET(
+            '/v1/organizations/{organizationId}/orders/{orderId}',
+            orderParams(organizationId, orderId),
+          ),
         ),
       ),
-    ),
-  );
-}
+    );
+  },
+);
 
 /** The order's payment: how it is paid, where an InstaPay transfer goes and the proofs sent. */
 export async function loadOrderPayment(

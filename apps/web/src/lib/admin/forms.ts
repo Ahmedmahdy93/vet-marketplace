@@ -94,6 +94,12 @@ export const AUDIT_ENTITY_TYPES = [
   'offers.offer',
   'notifications.template',
   'notifications.delivery',
+  'orders.order',
+  'payments.payment',
+  'payments.payment_proof',
+  'payments.instapay_account',
+  'commission.agreement',
+  'commission.promo_period',
 ] as const;
 
 export interface AuditFilter {

@@ -3,15 +3,28 @@ import {
   BADGE_OF_ORDER_STATUS,
   BADGE_OF_PAYMENT_STATUS,
   BADGE_OF_PROOF_STATUS,
+  buyerProofPath,
   cancelBody,
   CART_ENTRY_PATH,
   cartEntry,
   cartIssues,
   cartPath,
   checkoutBody,
+  deskOrderFilterFrom,
+  deskOrderPath,
+  deskOrderQuery,
+  deskOrdersHref,
+  deskOrdersPath,
+  deskPaymentsPath,
+  deskProofPath,
+  instapayBody,
+  isFiltered,
   isIdempotencyKey,
   isOrderStatus,
   isPaymentMethod,
+  isPaymentStatus,
+  isProofStatus,
+  isStepStatus,
   lineIssues,
   ORDER_STATUSES,
   orderFilterFrom,
@@ -19,6 +32,9 @@ import {
   ordersHref,
   ordersPath,
   PAYMENT_STATUSES,
+  paymentFilterFrom,
+  paymentQuery,
+  paymentsHref,
   placedFrom,
   placedHref,
   priceChanges,
@@ -26,9 +42,16 @@ import {
   PROOF_STATUSES,
   proofBody,
   quantityFrom,
+  refundBody,
   reorderedHref,
   reorderNoteFrom,
+  SELLER_STEP_ROUTES,
   sellerIssues,
+  STEP_STATUSES,
+  stepBody,
+  stepNeedsReason,
+  stepsOf,
+  withoutParties,
 } from '../src/lib/orders/forms';
 
 const ORGANIZATION = '0193b0a0-1234-7abc-8def-0123456789ab';
@@ -173,5 +196,133 @@ describe('orders', () => {
     expect(pattern.test('x'.repeat(101))).toBe(false);
     expect(pattern.test(' leading')).toBe(false);
     expect(pattern.test('عربي')).toBe(false);
+  });
+});
+
+describe('the order desks', () => {
+  it('read the filter from the query, dropping what the API would refuse', () => {
+    expect(
+      deskOrderFilterFrom({
+        status: 'shipped',
+        overdue: 'not_shipped',
+        sellerId: SELLER.toUpperCase(),
+        organizationId: 'nobody',
+        placedFrom: '2027-01-01',
+        placedTo: '2027-02-30x',
+        number: ' 1042-1 ',
+        cursor: ORDER,
+      }),
+    ).toEqual({
+      status: 'shipped',
+      overdue: 'not_shipped',
+      sellerId: SELLER,
+      placedFrom: '2027-01-01',
+      number: '1042-1',
+      cursor: ORDER,
+    });
+    expect(deskOrderFilterFrom({ overdue: 'late', number: '1042-a', status: 'lost' })).toEqual({});
+    expect(deskOrderFilterFrom({ number: '1042' })).toEqual({ number: '1042' });
+  });
+
+  it('carry the filter and the page in the address, and send the API only what is set', () => {
+    const filter = deskOrderFilterFrom({ status: 'placed', overdue: 'any', sellerId: SELLER });
+    expect(deskOrdersHref(deskOrdersPath(), filter, ORDER)).toBe(
+      `/admin/orders?status=placed&overdue=any&sellerId=${SELLER}&cursor=${ORDER}`,
+    );
+    expect(deskOrdersHref(deskOrdersPath(), {})).toBe('/admin/orders');
+    expect(deskOrderQuery(filter)).toEqual({ status: 'placed', overdue: 'any', sellerId: SELLER });
+  });
+
+  it('drop the store, the buyer and the page for "show all"', () => {
+    const filter = deskOrderFilterFrom({
+      status: 'placed',
+      sellerId: SELLER,
+      organizationId: ORGANIZATION,
+      cursor: ORDER,
+    });
+    expect(withoutParties(filter)).toEqual({ status: 'placed' });
+    expect(isFiltered(filter)).toBe(true);
+    expect(isFiltered({ cursor: ORDER })).toBe(false);
+    expect(isFiltered({})).toBe(false);
+  });
+
+  it('read the payments filter and carry it in the address', () => {
+    const filter = paymentFilterFrom({
+      status: 'refund_due',
+      method: 'instapay',
+      proofSubmitted: 'true',
+      ownStock: 'yes',
+      organizationId: ORGANIZATION,
+    });
+    expect(filter).toEqual({
+      status: 'refund_due',
+      method: 'instapay',
+      proofSubmitted: 'true',
+      organizationId: ORGANIZATION,
+    });
+    expect(paymentsHref(deskPaymentsPath(), filter, ORDER)).toBe(
+      `/admin/payments?status=refund_due&method=instapay&proofSubmitted=true&organizationId=${ORGANIZATION}&cursor=${ORDER}`,
+    );
+    expect(paymentQuery({ ownStock: 'false' })).toEqual({ ownStock: 'false' });
+    expect(paymentFilterFrom({ status: 'paid', method: 'card' })).toEqual({});
+  });
+
+  it('name the staff pages and the receipts', () => {
+    expect(deskOrderPath(ORDER)).toBe(`/admin/orders/${ORDER}`);
+    expect(deskProofPath(ORDER, LINE)).toBe(`/admin/orders/${ORDER}/proofs/${LINE}`);
+    expect(buyerProofPath(ORGANIZATION, ORDER, LINE)).toBe(
+      `/organizations/${ORGANIZATION}/orders/${ORDER}/proofs/${LINE}`,
+    );
+  });
+
+  it('recognise only the statuses the API answers', () => {
+    expect(isPaymentStatus('refund_due')).toBe(true);
+    expect(isPaymentStatus('paid')).toBe(false);
+    expect(isProofStatus('submitted')).toBe(true);
+    expect(isProofStatus('pending')).toBe(false);
+    expect(isStepStatus('closed')).toBe(false);
+  });
+});
+
+describe('order steps', () => {
+  it('offer the steps the order lists, in the order of its life', () => {
+    expect(stepsOf(['cancelled', 'shipped'])).toEqual(['shipped', 'cancelled']);
+    expect(stepsOf(['closed', 'placed'])).toEqual([]);
+    expect(Object.keys(SELLER_STEP_ROUTES)).toEqual([...STEP_STATUSES]);
+  });
+
+  it('ask the store for a reason where the buyer reads one', () => {
+    expect(STEP_STATUSES.filter(stepNeedsReason)).toEqual([
+      'rejected',
+      'delivery_failed',
+      'cancelled',
+    ]);
+  });
+
+  it('send the version, the reason when given and the courier only when shipping', () => {
+    expect(stepBody('accepted', 4, { reason: '  ', courierName: 'Bosta' })).toEqual({
+      version: 4,
+    });
+    expect(
+      stepBody('shipped', 4, { courierName: ' Bosta ', trackingNumber: ' BX-1 ', reason: '' }),
+    ).toEqual({ version: 4, courierName: 'Bosta', trackingNumber: 'BX-1' });
+    expect(stepBody('rejected', 2, { reason: ' Out of stock ' })).toEqual({
+      version: 2,
+      reason: 'Out of stock',
+    });
+  });
+
+  it('record a refund with its reference when there is one', () => {
+    expect(refundBody(3, ' TX-9 ')).toEqual({ version: 3, reference: 'TX-9' });
+    expect(refundBody(3, '')).toEqual({ version: 3, reference: null });
+  });
+
+  it('turn InstaPay off only when asked, and let the API name an empty address', () => {
+    expect(instapayBody(' shop@instapay ', 0, false)).toEqual({
+      address: 'shop@instapay',
+      version: 0,
+    });
+    expect(instapayBody('shop@instapay', 2, true)).toEqual({ address: null, version: 2 });
+    expect(instapayBody('  ', 2, false)).toEqual({ address: '', version: 2 });
   });
 });

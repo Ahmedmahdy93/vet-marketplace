@@ -25,6 +25,12 @@ const ENTITY_KEYS = {
   'offers.offer': 'offer',
   'notifications.template': 'template',
   'notifications.delivery': 'delivery',
+  'orders.order': 'order',
+  'payments.payment': 'payment',
+  'payments.payment_proof': 'paymentProof',
+  'payments.instapay_account': 'instapayAccount',
+  'commission.agreement': 'commissionAgreement',
+  'commission.promo_period': 'promoPeriod',
 } as const satisfies Record<(typeof AUDIT_ENTITY_TYPES)[number], string>;
 
 /** A GET form: the filters live in the URL, so a filtered view can be shared and paged. */

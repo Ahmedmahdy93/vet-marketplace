@@ -1,5 +1,6 @@
 /** Pure helpers for the buyer's cart, checkout and orders: paths, form values and API bodies. */
 
+import { adminPath } from '@/lib/admin/forms';
 import { organizationPath } from '@/lib/organizations/forms';
 
 // Paths
@@ -72,6 +73,8 @@ export const BADGE_OF_PAYMENT_STATUS = {
 
 export const PROOF_STATUSES = ['submitted', 'accepted', 'rejected'] as const;
 export type ProofStatus = (typeof PROOF_STATUSES)[number];
+export const isProofStatus = (value: unknown): value is ProofStatus =>
+  typeof value === 'string' && (PROOF_STATUSES as readonly string[]).includes(value);
 
 export const BADGE_OF_PROOF_STATUS = {
   submitted: 'warning',
@@ -266,3 +269,255 @@ export function proofBody(values: { reference?: string; uploadKey?: string }): {
     uploadKey: uploadKey === '' ? null : uploadKey,
   };
 }
+
+/** Opens a proof's receipt for the buyer: a route that answers with a short-lived link. */
+export const buyerProofPath = (organizationId: string, orderId: string, proofId: string): string =>
+  `${orderPath(organizationId, orderId)}/proofs/${proofId}`;
+
+// The orders and payments desks of the store's team and of staff
+
+export const OVERDUE_FILTERS = ['any', 'not_accepted', 'not_shipped'] as const;
+export type OverdueFilter = (typeof OVERDUE_FILTERS)[number];
+
+const isOverdueFilter = (value: string): value is OverdueFilter =>
+  (OVERDUE_FILTERS as readonly string[]).includes(value);
+
+const DAY = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
+const ORDER_NUMBER = /^[0-9]{1,18}(-[0-9]{1,4})?$/;
+
+/** The store's or staff's view of the orders: the buyer's filter, late orders, and for staff more. */
+export interface DeskOrderFilter extends OrderFilter {
+  readonly overdue?: OverdueFilter;
+  readonly sellerId?: string;
+  readonly organizationId?: string;
+  /** Cairo days, both included. */
+  readonly placedFrom?: string;
+  readonly placedTo?: string;
+  /** An order number (1042-1) or a checkout's (1042). */
+  readonly number?: string;
+}
+
+export function deskOrderFilterFrom(query: Query): DeskOrderFilter {
+  const overdue = first(query, 'overdue');
+  const sellerId = first(query, 'sellerId');
+  const organizationId = first(query, 'organizationId');
+  const placedFrom = first(query, 'placedFrom');
+  const placedTo = first(query, 'placedTo');
+  const number = first(query, 'number');
+  return {
+    ...orderFilterFrom(query),
+    ...(isOverdueFilter(overdue) && { overdue }),
+    ...(UUID.test(sellerId) && { sellerId: sellerId.toLowerCase() }),
+    ...(UUID.test(organizationId) && { organizationId: organizationId.toLowerCase() }),
+    ...(DAY.test(placedFrom) && { placedFrom }),
+    ...(DAY.test(placedTo) && { placedTo }),
+    ...(ORDER_NUMBER.test(number) && { number }),
+  };
+}
+
+/** A desk list at `path` with `filter` applied; `cursor` asks for the page after it. */
+export const deskOrdersHref = (path: string, filter: DeskOrderFilter, cursor?: string): string =>
+  href(path, {
+    status: filter.status,
+    overdue: filter.overdue,
+    sellerId: filter.sellerId,
+    organizationId: filter.organizationId,
+    placedFrom: filter.placedFrom,
+    placedTo: filter.placedTo,
+    number: filter.number,
+    cursor,
+  });
+
+/** The same filters for every store and buyer, from the first page: what "show all" opens. */
+export function withoutParties({
+  status,
+  overdue,
+  placedFrom,
+  placedTo,
+  number,
+}: DeskOrderFilter): DeskOrderFilter {
+  return {
+    ...(status !== undefined && { status }),
+    ...(overdue !== undefined && { overdue }),
+    ...(placedFrom !== undefined && { placedFrom }),
+    ...(placedTo !== undefined && { placedTo }),
+    ...(number !== undefined && { number }),
+  };
+}
+
+/** Whether anything narrows a list beyond its page: any filter but the cursor. */
+export const isFiltered = (filter: object): boolean =>
+  Object.entries(filter).some(([key, value]) => key !== 'cursor' && value !== undefined);
+
+/** The query the API takes for a desk list: only what is set. */
+export function deskOrderQuery(filter: DeskOrderFilter): Record<string, string> {
+  const query: Record<string, string> = {};
+  for (const [key, value] of Object.entries(filter)) {
+    if (typeof value === 'string' && value !== '') query[key] = value;
+  }
+  return query;
+}
+
+const BOOLEAN_TEXT = ['true', 'false'] as const;
+type BooleanText = (typeof BOOLEAN_TEXT)[number];
+const isBooleanText = (value: string): value is BooleanText =>
+  (BOOLEAN_TEXT as readonly string[]).includes(value);
+
+export const isPaymentStatus = (value: unknown): value is PaymentStatus =>
+  typeof value === 'string' && (PAYMENT_STATUSES as readonly string[]).includes(value);
+
+export interface PaymentFilter {
+  readonly status?: PaymentStatus;
+  readonly method?: PaymentMethod;
+  /** Payments with a proof waiting for review ('true') or without one ('false'). */
+  readonly proofSubmitted?: BooleanText;
+  /** Staff: the platform store's own payments ('true') or the sellers' ('false'). */
+  readonly ownStock?: BooleanText;
+  readonly sellerId?: string;
+  readonly organizationId?: string;
+  readonly cursor?: string;
+}
+
+export function paymentFilterFrom(query: Query): PaymentFilter {
+  const status = first(query, 'status');
+  const method = first(query, 'method');
+  const proofSubmitted = first(query, 'proofSubmitted');
+  const ownStock = first(query, 'ownStock');
+  const sellerId = first(query, 'sellerId');
+  const organizationId = first(query, 'organizationId');
+  const cursor = first(query, 'cursor');
+  return {
+    ...(isPaymentStatus(status) && { status }),
+    ...(isPaymentMethod(method) && { method }),
+    ...(isBooleanText(proofSubmitted) && { proofSubmitted }),
+    ...(isBooleanText(ownStock) && { ownStock }),
+    ...(UUID.test(sellerId) && { sellerId: sellerId.toLowerCase() }),
+    ...(UUID.test(organizationId) && { organizationId: organizationId.toLowerCase() }),
+    ...(UUID.test(cursor) && { cursor: cursor.toLowerCase() }),
+  };
+}
+
+export const paymentsHref = (path: string, filter: PaymentFilter, cursor?: string): string =>
+  href(path, {
+    status: filter.status,
+    method: filter.method,
+    proofSubmitted: filter.proofSubmitted,
+    ownStock: filter.ownStock,
+    sellerId: filter.sellerId,
+    organizationId: filter.organizationId,
+    cursor,
+  });
+
+export function paymentQuery(filter: PaymentFilter): Record<string, string> {
+  const query: Record<string, string> = {};
+  for (const [key, value] of Object.entries(filter)) {
+    if (typeof value === 'string' && value !== '') query[key] = value;
+  }
+  return query;
+}
+
+/** The statuses an order moves to by a person's step, as the API names them in `nextStatuses`. */
+export const STEP_STATUSES = [
+  'accepted',
+  'rejected',
+  'shipped',
+  'delivered',
+  'delivery_failed',
+  'cancelled',
+] as const;
+export type StepStatus = (typeof STEP_STATUSES)[number];
+
+export const isStepStatus = (value: unknown): value is StepStatus =>
+  typeof value === 'string' && (STEP_STATUSES as readonly string[]).includes(value);
+
+/** The store's route for each step. */
+export const SELLER_STEP_ROUTES = {
+  accepted: 'accept',
+  rejected: 'reject',
+  shipped: 'ship',
+  delivered: 'deliver',
+  delivery_failed: 'fail-delivery',
+  cancelled: 'cancel',
+} as const satisfies Record<StepStatus, string>;
+
+/**
+ * The steps the store must explain, because the buyer reads why: a rejection, a failed delivery
+ * and a cancellation. Staff explain every step they take.
+ */
+export const SELLER_REASON_STEPS = [
+  'rejected',
+  'delivery_failed',
+  'cancelled',
+] as const satisfies readonly StepStatus[];
+
+export const stepNeedsReason = (status: StepStatus): boolean =>
+  (SELLER_REASON_STEPS as readonly StepStatus[]).includes(status);
+
+/** The order steps the reader may take now, in the API's order, from the order's `nextStatuses`. */
+export const stepsOf = (nextStatuses: readonly string[]): StepStatus[] =>
+  STEP_STATUSES.filter((status) => nextStatuses.includes(status));
+
+export const MAX_REASON_LENGTH = 500;
+export const MAX_COURIER_LENGTH = 100;
+
+export interface StepValues {
+  reason: string;
+  courierName: string;
+  trackingNumber: string;
+}
+
+const optional = (value: string | undefined): string | undefined => {
+  const trimmed = value?.trim() ?? '';
+  return trimmed === '' ? undefined : trimmed;
+};
+
+/**
+ * The body of a step: the version read, the reason when given, and for shipping the courier and
+ * the tracking number when given. The API decides which steps need a reason.
+ */
+export function stepBody(
+  status: StepStatus,
+  version: number,
+  values: Partial<StepValues>,
+): { version: number; reason?: string; courierName?: string; trackingNumber?: string } {
+  const reason = optional(values.reason);
+  const courierName = status === 'shipped' ? optional(values.courierName) : undefined;
+  const trackingNumber = status === 'shipped' ? optional(values.trackingNumber) : undefined;
+  return {
+    version,
+    ...(reason !== undefined && { reason }),
+    ...(courierName !== undefined && { courierName }),
+    ...(trackingNumber !== undefined && { trackingNumber }),
+  };
+}
+
+/** A refund's body: the version read and the reference of the transfer back, if any. */
+export function refundBody(
+  version: number,
+  reference: string,
+): { version: number; reference: string | null } {
+  const trimmed = reference.trim();
+  return { version, reference: trimmed === '' ? null : trimmed };
+}
+
+/**
+ * Where the store's InstaPay money goes: the address typed, or null when the person turns InstaPay
+ * off. An empty address is sent as it is, so the API names the field instead of a save turning
+ * InstaPay off unasked.
+ */
+export function instapayBody(
+  address: string,
+  version: number,
+  turnOff: boolean,
+): { address: string | null; version: number } {
+  return { address: turnOff ? null : address.trim(), version };
+}
+
+// The staff desks
+
+export const deskOrdersPath = (): string => adminPath('/orders');
+export const deskOrderPath = (orderId: string): string => adminPath(`/orders/${orderId}`);
+/** Opens a proof's receipt for staff: a route that answers with a short-lived link. */
+export const deskProofPath = (orderId: string, proofId: string): string =>
+  adminPath(`/orders/${orderId}/proofs/${proofId}`);
+export const deskPaymentsPath = (): string => adminPath('/payments');

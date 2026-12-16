@@ -1,6 +1,7 @@
 import { ArrowRight } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { InstapayForm } from '@/components/orders/desk-forms';
 import { DeliveryZonesForm } from '@/components/sellers/delivery-zones-form';
 import { ScoreForm } from '@/components/sellers/score-form';
 import { SellerCommandForm } from '@/components/sellers/seller-command-form';
@@ -14,6 +15,10 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/forms';
 import { requireStaff } from '@/lib/admin/server';
+import { commissionPath, deskStatementsPath, statementsHref } from '@/lib/commission/forms';
+import { setSellerInstapay } from '@/lib/orders/desk-actions';
+import { loadSellerPaymentMethods } from '@/lib/orders/desk-server';
+import { deskOrdersHref, deskOrdersPath } from '@/lib/orders/forms';
 import { loadRegions } from '@/lib/region/server';
 import {
   inviteSellerMember,
@@ -39,17 +44,19 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SellerPage({ params }: PageProps) {
   const locale = await resolveLocale(params);
   const { sellerId } = await params;
-  const [claims, seller, changes, members, regions, t, tAdmin, roles, format] = await Promise.all([
-    requireStaff(locale, sellerPath(sellerId)),
-    loadSeller(locale, sellerId),
-    loadStatusChanges(locale, sellerId),
-    loadMembers(locale, sellerId),
-    loadRegions(locale),
-    getTranslations('admin.sellers'),
-    getTranslations('admin'),
-    getTranslations('organizations.roles'),
-    getFormatter(),
-  ]);
+  const [claims, seller, changes, members, regions, methods, t, tAdmin, roles, format] =
+    await Promise.all([
+      requireStaff(locale, sellerPath(sellerId)),
+      loadSeller(locale, sellerId),
+      loadStatusChanges(locale, sellerId),
+      loadMembers(locale, sellerId),
+      loadRegions(locale),
+      loadSellerPaymentMethods(locale, sellerId),
+      getTranslations('admin.sellers'),
+      getTranslations('admin'),
+      getTranslations('organizations.roles'),
+      getFormatter(),
+    ]);
   const editable = isAdmin(claims.roles);
   const history = [...changes].reverse();
 
@@ -67,10 +74,27 @@ export default async function SellerPage({ params }: PageProps) {
             {t('createdOn', { date: format.dateTime(new Date(seller.createdAt), 'long') })}
           </p>
         </div>
-        <Link href={sellerPath(seller.id, '/offers')} className={buttonVariants()}>
-          {t('offers')}
-          <ArrowRight aria-hidden="true" className="rtl:-scale-x-100" />
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={deskOrdersHref(deskOrdersPath(), { sellerId: seller.id })}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            {t('orders')}
+          </Link>
+          <Link
+            href={statementsHref(deskStatementsPath(), { sellerId: seller.id })}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            {t('statements')}
+          </Link>
+          <Link href={commissionPath(seller.id)} className={buttonVariants({ variant: 'outline' })}>
+            {t('commission')}
+          </Link>
+          <Link href={sellerPath(seller.id, '/offers')} className={buttonVariants()}>
+            {t('offers')}
+            <ArrowRight aria-hidden="true" className="rtl:-scale-x-100" />
+          </Link>
+        </div>
       </div>
 
       <Card>
@@ -150,6 +174,34 @@ export default async function SellerPage({ params }: PageProps) {
             action={replaceDeliveryZones.bind(null, locale, seller.id)}
             readOnly={!editable || seller.status === 'closed'}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('payments.title')}</CardTitle>
+          <CardDescription>{editable ? t('payments.intro') : tAdmin('readOnly')}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <p className="text-body">
+            {methods.instapay.address === null ? (
+              t('payments.instapayOff')
+            ) : (
+              <>
+                {t('payments.instapayOn')}{' '}
+                <span dir="ltr" className="font-medium">
+                  {methods.instapay.address}
+                </span>
+              </>
+            )}
+          </p>
+          {editable && seller.status !== 'closed' && (
+            <InstapayForm
+              address={methods.instapay.address}
+              version={methods.instapay.version}
+              action={setSellerInstapay.bind(null, locale, seller.id)}
+            />
+          )}
         </CardContent>
       </Card>
 
