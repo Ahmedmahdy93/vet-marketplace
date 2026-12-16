@@ -5,6 +5,7 @@
  * the forms. Nothing here touches Next.js, so the unit tests cover it.
  */
 import { Money } from '@vet/money';
+import { adminPath } from '@/lib/admin/forms';
 import type { components } from '@/lib/api/schema';
 import { cairoDay, cairoMidnight, nextDay } from '@/lib/cairo';
 import { isPaymentMethod, type PaymentMethod, quantityFrom } from '@/lib/orders/forms';
@@ -37,6 +38,11 @@ export const myQuotesPath = (sellerId: string): string =>
 
 export const myQuotePath = (sellerId: string, quoteId: string): string =>
   sellerAreaPath(sellerId, `/quotes/${quoteId}`);
+
+/** Every request with every store's answer, for staff to read. */
+export const deskQuotesPath = (): string => adminPath('/quotes');
+
+export const deskQuotePath = (requestId: string): string => adminPath(`/quotes/${requestId}`);
 
 type Query = Record<string, string | string[] | undefined>;
 
@@ -182,6 +188,39 @@ export const myQuotesHref = (
   filter: SellerQuoteFilter,
   cursor?: string,
 ): string => href(myQuotesPath(sellerId), { status: filter.status, cursor });
+
+/** Staff's list of requests: by status, and narrowed to a buyer or to a store asked. */
+export interface DeskQuoteFilter {
+  readonly status?: RequestStatus;
+  readonly organizationId?: string;
+  readonly sellerId?: string;
+  readonly cursor?: string;
+}
+
+export function deskQuoteFilterFrom(query: Query): DeskQuoteFilter {
+  const status = first(query, 'status');
+  const organizationId = first(query, 'organizationId');
+  const sellerId = first(query, 'sellerId');
+  const cursor = first(query, 'cursor');
+  return {
+    ...(isRequestStatus(status) && { status }),
+    ...(UUID.test(organizationId) && { organizationId: organizationId.toLowerCase() }),
+    ...(UUID.test(sellerId) && { sellerId: sellerId.toLowerCase() }),
+    ...(UUID.test(cursor) && { cursor: cursor.toLowerCase() }),
+  };
+}
+
+export const deskQuotesHref = (filter: DeskQuoteFilter, cursor?: string): string =>
+  href(deskQuotesPath(), { ...filter, cursor });
+
+/** The query the API takes for staff's list: only what is set. */
+export function deskQuoteQuery(filter: DeskQuoteFilter): Record<string, string> {
+  const query: Record<string, string> = {};
+  for (const [key, value] of Object.entries(filter)) {
+    if (typeof value === 'string' && value !== '') query[key] = value;
+  }
+  return query;
+}
 
 /** Whether the request page was opened right after the request went out (`?sent=1`). */
 export const sentFrom = (query: Query): boolean => first(query, 'sent') === '1';

@@ -4,11 +4,16 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { Locale } from '@/i18n/routing';
 import { orSignIn, signedInApi } from '@/lib/account/server';
+import { requireStaff } from '@/lib/admin/server';
 import { isApiError, unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
 import { loadPublicProductsByIds } from '@/lib/seller/server';
 import {
   type CandidateOffer,
+  type DeskQuoteFilter,
+  deskQuotePath,
+  deskQuoteQuery,
+  deskQuotesPath,
   type ItemName,
   myQuotePath,
   myQuotesPath,
@@ -209,6 +214,40 @@ export const loadMyQuote = cache(
           api.GET('/v1/sellers/{sellerId}/quotes/{quoteId}', {
             params: { path: { sellerId, quoteId } },
           }),
+        ),
+      ),
+    );
+  },
+);
+
+// Staff
+
+/** Every request, newest first: open or closed, from one buyer, or sent to one store. */
+export async function loadDeskQuoteRequests(
+  locale: Locale,
+  filter: DeskQuoteFilter,
+): Promise<QuoteRequestPage> {
+  const path = deskQuotesPath();
+  await requireStaff(locale, path);
+  const api = await serverApi({ lang: locale });
+  return orSignIn(
+    locale,
+    path,
+    unwrap(api.GET('/v1/admin/quote-requests', { params: { query: deskQuoteQuery(filter) } })),
+  );
+}
+
+export const loadDeskQuoteRequest = cache(
+  async (locale: Locale, requestId: string): Promise<QuoteRequest> => {
+    const path = deskQuotePath(requestId);
+    await requireStaff(locale, path);
+    const api = await serverApi({ lang: locale });
+    return orSignIn(
+      locale,
+      path,
+      orNotFound(
+        unwrap(
+          api.GET('/v1/admin/quote-requests/{requestId}', { params: { path: { requestId } } }),
         ),
       ),
     );

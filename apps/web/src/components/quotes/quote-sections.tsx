@@ -6,7 +6,7 @@ import { isDiscounted, type ItemName, type Quote } from '@/lib/quotes/forms';
 import { QuoteStatusBadge } from './status-badges';
 
 /** Whose eyes read the quote: the words for reasons and endings differ. */
-export type QuoteAudience = 'buyer' | 'seller';
+export type QuoteAudience = 'buyer' | 'seller' | 'staff';
 
 interface QuoteCardProps {
   quote: Pick<
@@ -27,7 +27,7 @@ interface QuoteCardProps {
   items: ReadonlyMap<string, ItemName>;
   locale: Locale;
   audience: QuoteAudience;
-  /** The heading: the store's name for the buyer, "Your prices" for the store. */
+  /** The heading: the store's name for the buyer and staff, "Your prices" for the store. */
   title: string;
   /** What the reader may do, and links such as the order it became. */
   children?: ReactNode;

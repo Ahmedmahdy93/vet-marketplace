@@ -1,7 +1,9 @@
+import { Ban } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { OrganizationNav } from '@/components/organizations/organization-nav';
 import { VerificationBadge } from '@/components/organizations/verification-badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { resolveLocale } from '@/i18n/server';
 import { loadOrganization } from '@/lib/organizations/server';
 
@@ -26,6 +28,20 @@ export default async function OrganizationLayout({ children, params }: Organizat
           <h1 className="text-h1">{organization.name}</h1>
           <VerificationBadge status={organization.verificationStatus} />
         </div>
+        {organization.status === 'blocked' && (
+          <Alert variant="destructive" icon={<Ban />} className="mt-4">
+            <AlertTitle>{t('blocked.title')}</AlertTitle>
+            <AlertDescription>
+              {organization.blockedReason !== null && (
+                <p>
+                  {t('blocked.reason')}{' '}
+                  <bdi className="whitespace-pre-line">{organization.blockedReason}</bdi>
+                </p>
+              )}
+              <p>{t('blocked.text')}</p>
+            </AlertDescription>
+          </Alert>
+        )}
         <OrganizationNav organizationId={organization.id} />
       </div>
       <div className="mt-6 space-y-6 print:mt-0">{children}</div>

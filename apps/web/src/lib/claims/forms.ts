@@ -4,6 +4,7 @@
  * refusal), and the buyer may dispute the answer for staff to decide. Paths, statuses, filters and
  * the bodies of the forms. Nothing here touches Next.js, so the unit tests cover it.
  */
+import { adminPath } from '@/lib/admin/forms';
 import type { components } from '@/lib/api/schema';
 import { orderPath, quantityFrom } from '@/lib/orders/forms';
 import { organizationPath } from '@/lib/organizations/forms';
@@ -14,6 +15,7 @@ export type ClaimDetail = components['schemas']['ClaimDetail'];
 export type ClaimPhoto = components['schemas']['ClaimPhoto'];
 export type ClaimStep = components['schemas']['ClaimStep'];
 export type ClaimAnswer = components['schemas']['ClaimAnswer'];
+export type ClaimDecision = components['schemas']['ClaimDecision'];
 
 // Paths
 
@@ -45,6 +47,14 @@ export const myClaimPath = (sellerId: string, claimId: string): string =>
 
 export const myClaimPhotoPath = (sellerId: string, claimId: string, photoId: string): string =>
   `${myClaimPath(sellerId, claimId)}/photos/${photoId}`;
+
+/** The claims desk: every claim, for staff. */
+export const deskClaimsPath = (): string => adminPath('/claims');
+
+export const deskClaimPath = (claimId: string): string => adminPath(`/claims/${claimId}`);
+
+export const deskClaimPhotoPath = (claimId: string, photoId: string): string =>
+  `${deskClaimPath(claimId)}/photos/${photoId}`;
 
 // Statuses and kinds
 
@@ -128,8 +138,35 @@ export const claimsHref = (organizationId: string, filter: ClaimFilter, cursor?:
 export const myClaimsHref = (sellerId: string, filter: ClaimFilter, cursor?: string): string =>
   href(myClaimsPath(sellerId), { status: filter.status, cursor });
 
+/** The claims desk's filters: by status, store and organization, and the claims left unanswered. */
+export interface DeskClaimFilter {
+  readonly status?: ClaimStatus;
+  /** Open claims past the store's time to answer. */
+  readonly unanswered?: 'true';
+  readonly sellerId?: string;
+  readonly organizationId?: string;
+  readonly cursor?: string;
+}
+
+export function deskClaimFilterFrom(query: Query): DeskClaimFilter {
+  const status = first(query, 'status');
+  const sellerId = first(query, 'sellerId');
+  const organizationId = first(query, 'organizationId');
+  const cursor = first(query, 'cursor');
+  return {
+    ...(isClaimStatus(status) && { status }),
+    ...(first(query, 'unanswered') === 'true' && { unanswered: 'true' as const }),
+    ...(UUID.test(sellerId) && { sellerId: sellerId.toLowerCase() }),
+    ...(UUID.test(organizationId) && { organizationId: organizationId.toLowerCase() }),
+    ...(UUID.test(cursor) && { cursor: cursor.toLowerCase() }),
+  };
+}
+
+export const deskClaimsHref = (filter: DeskClaimFilter, cursor?: string): string =>
+  href(deskClaimsPath(), { ...filter, cursor });
+
 /** The query the API takes for a list: only what is set. */
-export function claimQuery(filter: ClaimFilter): Record<string, string> {
+export function claimQuery(filter: ClaimFilter | DeskClaimFilter): Record<string, string> {
   const query: Record<string, string> = {};
   for (const [key, value] of Object.entries(filter)) {
     if (typeof value === 'string' && value !== '') query[key] = value;
@@ -238,6 +275,22 @@ export interface AnswerValues {
   resolution: string;
   refundAmount: string;
   note: string;
+}
+
+/**
+ * Staff's decision from its form, or undefined without a resolution (a form sent by hand). It is
+ * final and always carries its note, even empty, so the API asks for one.
+ */
+export function decisionBody(
+  values: Partial<AnswerValues>,
+  version: number,
+): ClaimDecision | undefined {
+  const resolution = values.resolution;
+  if (!isResolution(resolution)) return undefined;
+  const note = values.note?.trim() ?? '';
+  return resolution === 'refund'
+    ? { version, resolution, refundAmount: values.refundAmount?.trim() ?? '', note }
+    : { version, resolution, note };
 }
 
 /**

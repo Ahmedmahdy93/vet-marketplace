@@ -7,10 +7,17 @@ import { adminPath } from '@/lib/admin/forms';
 import type { ApiClient } from '@/lib/api/client';
 import { unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
-import { failed, type FormStatus, textValues } from '@/lib/forms';
+import { failed, type FormStatus, text, textValues } from '@/lib/forms';
+import { isIdempotencyKey } from '@/lib/orders/forms';
+import { SELLER_AREA_PATH } from '@/lib/seller/forms';
 import {
   type AgreementValues,
   agreementBody,
+  correctionBody,
+  type CorrectionValues,
+  reversalBody,
+  settlementPaymentBody,
+  type SettlementPaymentValues,
   PERIOD_FIELD_NAMES,
   type PromoValues,
   promoBody,
@@ -131,4 +138,105 @@ export async function queueStatementRun(
   } catch (error) {
     return failed(error, { month });
   }
+}
+
+// Settlement: payments, reversals and corrections (admins)
+
+/** A step on a statement or an adjustment shows on staff's pages and the store's statements. */
+const refreshSettlement = (lang: Locale) => {
+  refresh(lang);
+  revalidatePath(`/${lang}${SELLER_AREA_PATH}`, 'layout');
+};
+
+const PAYMENT_FIELDS = ['amount', 'method', 'reference', 'receivedOn'] as const;
+
+/**
+ * Money a store paid towards its statement. The form carries its own Idempotency-Key, so a second
+ * click (or a retry after a lost answer) records the payment once.
+ */
+export async function recordSettlementPayment(
+  locale: string,
+  statementId: string,
+  version: number,
+  _previous: FormStatus<SettlementPaymentValues>,
+  formData: FormData,
+): Promise<FormStatus<SettlementPaymentValues>> {
+  const lang = asLocale(locale);
+  const values = textValues(formData, PAYMENT_FIELDS);
+  const body = settlementPaymentBody(values, version);
+  if (body === undefined) {
+    return {
+      status: 'error',
+      problem: { status: 422, code: 'web.method_missing' },
+      fields: {},
+      values,
+      messageKey: 'missing',
+    };
+  }
+  const key = formData.get('idempotencyKey');
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.POST('/v1/admin/statements/{statementId}/payments', {
+        params: {
+          path: { statementId },
+          header: { 'Idempotency-Key': isIdempotencyKey(key) ? key : crypto.randomUUID() },
+        },
+        body,
+      }),
+    );
+  } catch (error) {
+    refreshSettlement(lang);
+    return failed(error, values);
+  }
+  refreshSettlement(lang);
+  return { status: 'success' };
+}
+
+/** Takes a payment back (one recorded by mistake, a transfer that bounced), with why. */
+export async function reverseSettlementPayment(
+  locale: string,
+  statementId: string,
+  paymentId: string,
+  version: number,
+  _previous: FormStatus<{ reason: string }>,
+  formData: FormData,
+): Promise<FormStatus<{ reason: string }>> {
+  const lang = asLocale(locale);
+  const values = { reason: text(formData, 'reason') };
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.POST('/v1/admin/statements/{statementId}/payments/{paymentId}/reverse', {
+        params: { path: { statementId, paymentId } },
+        body: reversalBody(version, values.reason),
+      }),
+    );
+  } catch (error) {
+    refreshSettlement(lang);
+    return failed(error, values);
+  }
+  refreshSettlement(lang);
+  return { status: 'success' };
+}
+
+/** A correction for a store's next statement: negative credits it, positive charges it. */
+export async function recordCorrection(
+  locale: string,
+  sellerId: string,
+  _previous: FormStatus<CorrectionValues>,
+  formData: FormData,
+): Promise<FormStatus<CorrectionValues>> {
+  const lang = asLocale(locale);
+  const values = textValues(formData, ['amount', 'reason'] as const);
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.POST('/v1/admin/statement-adjustments', { body: correctionBody(sellerId, values) }),
+    );
+  } catch (error) {
+    return failed(error, values);
+  }
+  refreshSettlement(lang);
+  return { status: 'success' };
 }

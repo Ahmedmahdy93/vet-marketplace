@@ -1,6 +1,8 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
+import { useRef } from 'react';
+import { useCurrentTabInView } from '@/components/nav/use-current-tab-in-view';
 import { Link, usePathname } from '@/i18n/navigation';
 import { organizationPath } from '@/lib/organizations/forms';
 import { cn } from '@/lib/utils';
@@ -18,9 +20,11 @@ const ITEMS = [
 export function OrganizationNav({ organizationId }: { organizationId: string }) {
   const t = useTranslations('organizations.nav');
   const pathname = usePathname();
+  const bar = useRef<HTMLElement>(null);
+  useCurrentTabInView(bar, pathname);
   return (
-    <nav aria-label={t('overview')} className="mt-4 -mx-4 overflow-x-auto px-4">
-      <ul className="flex gap-1 border-b">
+    <nav ref={bar} aria-label={t('overview')} className="mt-4 -mx-4 overflow-x-auto px-4">
+      <ul className="flex w-max min-w-full gap-1 border-b">
         {ITEMS.map(({ sub, key }) => {
           const href = organizationPath(organizationId, sub);
           const current = sub === '' ? pathname === href : pathname.startsWith(href);

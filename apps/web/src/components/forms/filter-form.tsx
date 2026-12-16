@@ -29,6 +29,7 @@ export interface FilterInput {
   readonly ltr?: boolean;
   readonly pattern?: string;
   readonly placeholder?: string;
+  readonly maxLength?: number;
 }
 
 export type FilterField = FilterSelect | FilterInput;
@@ -84,6 +85,7 @@ export function FilterForm({ path, fields, hidden = {} }: FilterFormProps) {
               dir={field.ltr === true ? 'ltr' : undefined}
               pattern={field.pattern}
               placeholder={field.placeholder}
+              maxLength={field.maxLength}
             />
           )}
         </div>
