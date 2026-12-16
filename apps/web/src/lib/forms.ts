@@ -67,3 +67,13 @@ export function failed<V extends object>(
     ...(messageKey !== undefined && { messageKey }),
   };
 }
+
+/** A form's field errors under the form's own names, the first message per field kept. */
+export function renameFieldErrors(
+  fields: Readonly<Record<string, string>>,
+  names: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const renamed: Record<string, string> = {};
+  for (const [key, message] of Object.entries(fields)) renamed[names[key] ?? key] ??= message;
+  return renamed;
+}

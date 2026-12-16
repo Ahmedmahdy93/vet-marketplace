@@ -75,6 +75,7 @@ interface QuoteBody {
   }[];
   totals: { linesTotal: string; deliveryFee: string; total: string } | null;
   nextActions: string[];
+  paymentMethods: string[];
   version: number;
 }
 
@@ -896,7 +897,12 @@ describe('quotes: requests to stores, answers, acceptance into an order, expiry'
     });
 
     const buyerView = quoteOf(await readRequest(first.id), nile.id);
-    expect(buyerView).toMatchObject({ status: 'submitted', nextActions: ['accept', 'reject'] });
+    // Nile has no InstaPay address: the buyer may accept with cash on delivery only.
+    expect(buyerView).toMatchObject({
+      status: 'submitted',
+      nextActions: ['accept', 'reject'],
+      paymentMethods: ['cod'],
+    });
 
     const revised = await submitted(nile.id, nileQuote.id, nileOwner, {
       validUntil,
@@ -1084,6 +1090,7 @@ describe('quotes: requests to stores, answers, acceptance into an order, expiry'
       status: 'accepted',
       orderId: accepted.orderId,
       nextActions: [],
+      paymentMethods: [],
     });
     expect((await quoteEvents(nileQuote.id)).map((event) => event.event_type)).toEqual([
       'quotes.QuoteRequested',
@@ -1174,6 +1181,7 @@ describe('quotes: requests to stores, answers, acceptance into an order, expiry'
       lines: [{ itemId: item.id, offerId: deltaAmoxi.id, unitPrice: '115' }],
     });
     const fromDelta = quoteOf(await readRequest(third.id), delta.id);
+    expect(fromDelta.paymentMethods).toEqual(['cod', 'instapay']);
     const response = await accept(fromDelta.id, 'accept-key-delta-01', {
       version: fromDelta.version,
       paymentMethod: 'instapay',
@@ -1196,7 +1204,11 @@ describe('quotes: requests to stores, answers, acceptance into an order, expiry'
       version: fromNile.version,
     });
     expect(withdrawn.status, JSON.stringify(withdrawn.body)).toBe(200);
-    expect(withdrawn.body).toMatchObject({ status: 'withdrawn', nextActions: [] });
+    expect(withdrawn.body).toMatchObject({
+      status: 'withdrawn',
+      nextActions: [],
+      paymentMethods: [],
+    });
     expect((await readRequest(third.id)).status).toBe('closed');
   });
 

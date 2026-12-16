@@ -6280,6 +6280,8 @@ export interface components {
             noteLanguage: string | null;
             /** @description The order an accepted quote became. */
             orderId: string | null;
+            /** @description How the reader may pay if accepting: the methods the store takes now (cod always, instapay once it has an address). Empty unless nextActions has accept. */
+            paymentMethods: ("cod" | "instapay")[];
             /** @description The store's words for declining, or the buyer's for rejecting. */
             reason: string | null;
             /** Format: uuid */
@@ -6595,6 +6597,8 @@ export interface components {
             noteLanguage: string | null;
             /** @description The order an accepted quote became. */
             orderId: string | null;
+            /** @description How the reader may pay if accepting: the methods the store takes now (cod always, instapay once it has an address). Empty unless nextActions has accept. */
+            paymentMethods: ("cod" | "instapay")[];
             /** @description The store's words for declining, or the buyer's for rejecting. */
             reason: string | null;
             request: components["schemas"]["QuoteRequestForSeller"];
@@ -6643,6 +6647,8 @@ export interface components {
             noteLanguage: string | null;
             /** @description The order an accepted quote became. */
             orderId: string | null;
+            /** @description How the reader may pay if accepting: the methods the store takes now (cod always, instapay once it has an address). Empty unless nextActions has accept. */
+            paymentMethods: ("cod" | "instapay")[];
             /** @description The store's words for declining, or the buyer's for rejecting. */
             reason: string | null;
             request: components["schemas"]["QuoteRequestForSeller"];

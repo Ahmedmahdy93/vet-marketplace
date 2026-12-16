@@ -38580,6 +38580,14 @@
             },
             "description": "What the reader may do now."
           },
+          "paymentMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["cod", "instapay"]
+            },
+            "description": "How the reader may pay if accepting: the methods the store takes now (cod always, instapay once it has an address). Empty unless nextActions has accept."
+          },
           "version": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -38615,6 +38623,7 @@
           "lines",
           "totals",
           "nextActions",
+          "paymentMethods",
           "version",
           "createdAt",
           "updatedAt"
@@ -39747,6 +39756,14 @@
             },
             "description": "What the reader may do now."
           },
+          "paymentMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["cod", "instapay"]
+            },
+            "description": "How the reader may pay if accepting: the methods the store takes now (cod always, instapay once it has an address). Empty unless nextActions has accept."
+          },
           "version": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -39791,6 +39808,7 @@
           "lines",
           "totals",
           "nextActions",
+          "paymentMethods",
           "version",
           "createdAt",
           "updatedAt",
@@ -39961,6 +39979,14 @@
             },
             "description": "What the reader may do now."
           },
+          "paymentMethods": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": ["cod", "instapay"]
+            },
+            "description": "How the reader may pay if accepting: the methods the store takes now (cod always, instapay once it has an address). Empty unless nextActions has accept."
+          },
           "version": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -40016,6 +40042,7 @@
           "lines",
           "totals",
           "nextActions",
+          "paymentMethods",
           "version",
           "createdAt",
           "updatedAt",

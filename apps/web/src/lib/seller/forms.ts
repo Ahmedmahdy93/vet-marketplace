@@ -33,6 +33,8 @@ export const SELLER_AREA_SECTIONS = {
   overview: '',
   orders: '/orders',
   payments: '/payments',
+  quotes: '/quotes',
+  claims: '/claims',
   offers: '/offers',
   requests: '/requests',
   statements: '/statements',

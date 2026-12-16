@@ -534,8 +534,9 @@ so an accepted quote holds real stock.
 - The `quotes` switch gates asking, answering with prices and accepting; declining, withdrawing,
   rejecting, closing and reading stay open. While `buyer_verification` is on, an unverified
   organization can neither ask nor accept (403 `quotes.buyer_not_verified`).
-- Reads (`QuoteReads`): buyers see every store's quote with `nextActions`; a store sees only its
-  own quote, the items and the buyer's note (never the address or the other stores) with its
+- Reads (`QuoteReads`): buyers see every store's quote with `nextActions` and, while it may be
+  accepted, `paymentMethods` (the store's methods now, from Payments' `OrderPayments.methodsFor`,
+  asked once per read for the stores concerned); a store sees only its own quote, the items and the buyer's note (never the address or the other stores) with its
   offer per item and its default fee; ops read everything at `/v1/admin/quote-requests`. An open
   quote whose time ran out reads `expired` before the job marks it.
 
