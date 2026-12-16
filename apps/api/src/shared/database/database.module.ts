@@ -5,9 +5,10 @@ import type { Request } from 'express';
 import { ClsModule } from 'nestjs-cls';
 import { isPlatform, WORK_CONTEXT, type WorkContext } from '../context/work-context.js';
 import { contextOf } from '../http/request-context.js';
-import { type ConnectionRole, databaseConfig } from './config.js';
+import { type ConnectionRole, databaseConfig, reportingDatabaseConfig } from './config.js';
 import { createDatabase, DATABASE, type Database } from './connection.js';
 import { type DatabaseTransactionHost, ModuleDatabase } from './module-database.js';
+import { REPORTING_DATABASE, ReportingDatabase } from './reporting-database.js';
 import {
   DEFAULT_RETRY_POLICY,
   RETRY_POLICY,
@@ -42,10 +43,42 @@ class DatabaseConnectionModule implements OnApplicationShutdown {
   }
 }
 
+/**
+ * Owns the reporting pool (the read replica in production, else the same server) for the life of
+ * the process. The pool opens no connection until a report is read, so the worker's costs nothing.
+ */
+@Module({})
+class ReportingConnectionModule implements OnApplicationShutdown {
+  constructor(@Inject(REPORTING_DATABASE) private readonly database: Database) {}
+
+  static forRoot(connection: ConnectionRole): DynamicModule {
+    return {
+      module: ReportingConnectionModule,
+      global: true,
+      providers: [
+        {
+          provide: REPORTING_DATABASE,
+          useFactory: () => createDatabase(reportingDatabaseConfig(connection)),
+        },
+      ],
+      exports: [REPORTING_DATABASE],
+    };
+  }
+
+  async onApplicationShutdown(): Promise<void> {
+    await this.database.destroy();
+  }
+}
+
 const MODULE_SCHEMA = Symbol('ModuleSchema');
 
 @Module({})
 class ModuleDatabaseModule {}
+
+const REPORTS_SCHEMA = Symbol('ReportsSchema');
+
+@Module({})
+class ReportingDatabaseModule {}
 
 /**
  * Database access for the modular monolith (see "Query layer" in the architecture doc): one pool,
@@ -87,6 +120,7 @@ export class DatabaseModule {
             }),
           ],
         }),
+        ReportingConnectionModule.forRoot(options.connection),
       ],
       providers: [
         { provide: RETRY_POLICY, useValue: options.retryPolicy ?? DEFAULT_RETRY_POLICY },
@@ -111,6 +145,25 @@ export class DatabaseModule {
         },
       ],
       exports: [ModuleDatabase],
+    };
+  }
+
+  /**
+   * The module's read-only handle on the reporting connection, for reports over its own schema:
+   * the replica in production. Reads there may lag the primary by a moment; never write through it.
+   */
+  static forReports(schema: string): DynamicModule {
+    return {
+      module: ReportingDatabaseModule,
+      providers: [
+        { provide: REPORTS_SCHEMA, useValue: schema },
+        {
+          provide: ReportingDatabase,
+          useFactory: (database: Database, name: string) => new ReportingDatabase(database, name),
+          inject: [REPORTING_DATABASE, REPORTS_SCHEMA],
+        },
+      ],
+      exports: [ReportingDatabase],
     };
   }
 }

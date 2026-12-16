@@ -4,5 +4,11 @@
 # the runner sets them after this changelog with `ALTER ROLE`.
 databaseChangeLog:
   - include:
+      file: changes/202612071650_master_inherits_migrator.sql
+      relativeToChangelogFile: true
+  - include:
       file: changes/202612071700_extensions_roles_schemas.sql
+      relativeToChangelogFile: true
+  - include:
+      file: changes/202612162330_metabase.sql
       relativeToChangelogFile: true

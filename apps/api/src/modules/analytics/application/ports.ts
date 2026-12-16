@@ -103,7 +103,10 @@ export interface ReconciliationRun extends CheckResult {
   readonly ranAt: Date;
 }
 
-/** The store reports and the nightly check's record. */
+/**
+ * The store reports, read on the reporting connection (the read replica in production), so they
+ * may lag the primary by a moment and never load it.
+ */
 export interface ReportsRepository {
   /** The days of the period with sales, from `analytics.seller_daily`. */
   salesByDay(sellerId: string, period: ReportPeriod): Promise<readonly DaySales[]>;
@@ -124,6 +127,10 @@ export interface ReportsRepository {
   ): Promise<
     ReadonlyMap<string, readonly { readonly languageCode: string; readonly name: string }[]>
   >;
+}
+
+/** The nightly check's record, on the primary. */
+export interface CheckRunsRepository {
   recordRun(result: CheckResult): Promise<ReconciliationRun>;
   /** The latest run of each check. */
   latestRuns(): Promise<readonly ReconciliationRun[]>;
@@ -255,6 +262,7 @@ export const CONSENT_CHECK = Symbol('ConsentCheck');
 export const VIEW_COUNTER = Symbol('ViewCounter');
 export const FACTS_REPOSITORY = Symbol('FactsRepository');
 export const REPORTS_REPOSITORY = Symbol('ReportsRepository');
+export const CHECK_RUNS_REPOSITORY = Symbol('CheckRunsRepository');
 export const ORDER_TOTALS_SOURCE = Symbol('OrderTotalsSource');
 export const STATEMENT_TOTALS_SOURCE = Symbol('StatementTotalsSource');
 export const SELLER_ACCESS = Symbol('SellerAccess');

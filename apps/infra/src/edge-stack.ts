@@ -22,6 +22,7 @@ import {
   type DomainConfig,
   EDGE_REGION,
   type EnvironmentConfig,
+  type MetabaseConfig,
   POSTHOG_EU,
   type PostHogConfig,
   PUBLIC_FILES_PREFIX,
@@ -70,6 +71,8 @@ export class EdgeStack extends Stack {
   readonly distribution: cloudfront.Distribution;
   /** PostHog's relay, where the environment has a PostHog project (production). */
   readonly analyticsRelay: cloudfront.Distribution | undefined;
+  /** Metabase's front door, where the environment runs Metabase (production). */
+  readonly dashboards: cloudfront.Distribution | undefined;
 
   constructor(scope: Construct, id: string, props: EdgeStackProps) {
     super(scope, id, {
@@ -207,6 +210,16 @@ export class EdgeStack extends Stack {
 
     this.analyticsRelay =
       config.postHog === undefined ? undefined : this.postHogRelay(config, config.postHog, zone);
+    this.dashboards =
+      config.metabase === undefined
+        ? undefined
+        : this.dashboardsDistribution(
+            config,
+            config.metabase,
+            zone,
+            loadBalancer,
+            responseHeadersPolicy,
+          );
 
     new CfnOutput(this, 'DistributionId', { value: this.distribution.distributionId });
     new CfnOutput(this, 'DistributionDomainName', {
@@ -274,6 +287,55 @@ export class EdgeStack extends Stack {
     });
     new CfnOutput(this, 'AnalyticsRelayDomainName', { value: relay.distributionDomainName });
     return relay;
+  }
+
+  /**
+   * Metabase's front door (architecture doc, "Infrastructure": Metabase behind the load balancer on
+   * its own host name). The load balancer answers only CloudFront, so Metabase's name has a
+   * distribution too: every viewer header goes to the load balancer's own name, which routes the
+   * host name to Metabase after the Google sign-in, and nothing is cached. It has no web ACL: the
+   * main one's managed rules would refuse the SQL staff write in Metabase, and nobody gets past the
+   * load balancer's sign-in without a Google account (with a staff domain, of that domain).
+   */
+  private dashboardsDistribution(
+    config: EnvironmentConfig,
+    metabase: MetabaseConfig,
+    zone: route53.IHostedZone,
+    loadBalancer: origins.HttpOrigin,
+    responseHeadersPolicy: cloudfront.IResponseHeadersPolicy,
+  ): cloudfront.Distribution {
+    const { hostName } = metabase;
+    const certificate = new acm.Certificate(this, 'DashboardsCertificate', {
+      domainName: hostName,
+      validation: acm.CertificateValidation.fromDns(zone),
+    });
+    const dashboards = new cloudfront.Distribution(this, 'Dashboards', {
+      comment: `vet ${config.name}: ${hostName}, Metabase behind the staff sign-in`,
+      domainNames: [hostName],
+      certificate,
+      defaultBehavior: {
+        origin: loadBalancer,
+        viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS,
+        allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+        cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+        originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER,
+        responseHeadersPolicy,
+        compress: true,
+      },
+      errorResponses: ERROR_STATUSES.map((httpStatus) => ({
+        httpStatus,
+        ttl: Duration.seconds(0),
+      })),
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_200,
+      httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
+      enableIpv6: true,
+      minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+    });
+    const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(dashboards));
+    new route53.ARecord(this, 'DashboardsRecord', { zone, recordName: hostName, target });
+    new route53.AaaaRecord(this, 'DashboardsRecordIpv6', { zone, recordName: hostName, target });
+    new CfnOutput(this, 'DashboardsDomainName', { value: dashboards.distributionDomainName });
+    return dashboards;
   }
 
   /**

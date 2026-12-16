@@ -23,6 +23,8 @@ export class NetworkStack extends Stack {
   readonly appSecurityGroup: ec2.SecurityGroup;
   readonly databaseSecurityGroup: ec2.SecurityGroup;
   readonly redisSecurityGroup: ec2.SecurityGroup;
+  /** Metabase, where the environment runs it: its port from the load balancer only. */
+  readonly metabaseSecurityGroup: ec2.SecurityGroup | undefined;
   /** The public addresses everything in the app subnets goes out through. */
   readonly natAddresses: readonly string[];
 
@@ -101,6 +103,24 @@ export class NetworkStack extends Stack {
       allowAllOutbound: false,
     });
     this.databaseSecurityGroup.addIngressRule(this.appSecurityGroup, ec2.Port.tcp(5432));
+
+    if (config.metabase !== undefined) {
+      this.metabaseSecurityGroup = new ec2.SecurityGroup(this, 'MetabaseSecurityGroup', {
+        vpc: this.vpc,
+        description: 'Metabase: its port from the load balancer only',
+      });
+      this.metabaseSecurityGroup.addIngressRule(
+        this.loadBalancerSecurityGroup,
+        ec2.Port.tcp(3000),
+        'Metabase from the load balancer, after the staff sign-in',
+      );
+      // Its settings database on the primary, and the reports on the replica.
+      this.databaseSecurityGroup.addIngressRule(
+        this.metabaseSecurityGroup,
+        ec2.Port.tcp(5432),
+        'PostgreSQL from Metabase',
+      );
+    }
 
     this.redisSecurityGroup = new ec2.SecurityGroup(this, 'RedisSecurityGroup', {
       vpc: this.vpc,

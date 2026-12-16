@@ -33,16 +33,24 @@ const INSTANCE_SIZES = {
 } as const;
 
 /**
- * What keeps state: PostgreSQL 18 on RDS, Redis on ElastiCache (noeviction, as BullMQ needs),
- * the uploads bucket, the secrets each process reads, and the alerts topic. Nothing here knows
- * the image tag, so a deploy of the services never touches it.
+ * What keeps state: PostgreSQL 18 on RDS (and, in production, its read replica for reports),
+ * Redis on ElastiCache (noeviction, as BullMQ needs), the uploads bucket, the secrets each process
+ * reads, and the alerts topic. Nothing here knows the image tag, so a deploy of the services never
+ * touches it.
  */
 export class DataStack extends Stack {
   readonly database: rds.DatabaseInstance;
+  /** Where reports read (the store reports and Metabase), in production; elsewhere the primary. */
+  readonly replica: rds.DatabaseInstanceReadReplica | undefined;
   /** The RDS master: only the bootstrap task reads it. */
   readonly masterSecret: secretsmanager.ISecret;
   readonly migratorSecret: secretsmanager.Secret;
   readonly appSecret: secretsmanager.Secret;
+  /** The `metabase` role's password: the bootstrap task sets it, Metabase signs in with it. */
+  readonly metabaseSecret: secretsmanager.Secret;
+  /** Metabase's own keys, where it runs: one encrypts what it stores, one signs its sessions. */
+  readonly metabaseKeys:
+    { encryption: secretsmanager.Secret; session: secretsmanager.Secret } | undefined;
   readonly authTokenSecret: secretsmanager.Secret;
   readonly redisUrlSecret: secretsmanager.Secret;
   readonly uploadsBucket: s3.Bucket;
@@ -66,6 +74,18 @@ export class DataStack extends Stack {
       });
     this.migratorSecret = password('MigratorSecret', 'db-migrator');
     this.appSecret = password('AppSecret', 'db-app');
+    // Every environment has the role (the bootstrap changelog makes it); only production runs
+    // Metabase, but one bootstrap task for both keeps the environments alike.
+    this.metabaseSecret = password('MetabaseSecret', 'db-metabase');
+    this.metabaseKeys =
+      config.metabase === undefined
+        ? undefined
+        : {
+            // Losing it means entering the reports connection again; rotating it is a Metabase
+            // command, never a new secret value (apps/metabase/README.md).
+            encryption: password('MetabaseEncryptionKey', 'metabase-encryption-key', 64),
+            session: password('MetabaseSessionKey', 'metabase-session-key', 64),
+          };
     this.authTokenSecret = password('AuthTokenSecret', 'auth-token-secret', 64);
 
     this.database = new rds.DatabaseInstance(this, 'Database', {
@@ -103,6 +123,41 @@ export class DataStack extends Stack {
       autoMinorVersionUpgrade: true,
       copyTagsToSnapshot: true,
     });
+    // The replica the store reports and Metabase read (architecture doc, "Analytics"): the same
+    // class as the primary in one zone, holding nothing the primary does not, so it is replaced
+    // rather than kept. hot_standby_feedback keeps the primary from cleaning up rows a running
+    // report still reads, so fewer reports are cancelled by replication.
+    if (config.database.readReplica) {
+      const replica = new rds.DatabaseInstanceReadReplica(this, 'Replica', {
+        instanceIdentifier: `vet-${config.name}-replica`,
+        sourceDatabaseInstance: this.database,
+        instanceType: ec2.InstanceType.of(
+          ec2.InstanceClass.T4G,
+          INSTANCE_SIZES[config.database.instanceSize],
+        ),
+        vpc: network.vpc,
+        vpcSubnets: { subnetGroupName: 'data' },
+        securityGroups: [network.databaseSecurityGroup],
+        parameterGroup: new rds.ParameterGroup(this, 'ReplicaParameters', {
+          engine: rds.DatabaseInstanceEngine.postgres({
+            version: rds.PostgresEngineVersion.of('18', '18'),
+          }),
+          description: 'Read replica: tell the primary which rows running reports still read',
+          parameters: { hot_standby_feedback: '1' },
+        }),
+        multiAz: false,
+        storageType: rds.StorageType.GP3,
+        maxAllocatedStorage: config.database.maxStorageGb,
+        preferredMaintenanceWindow: 'fri:01:00-fri:02:00',
+        deletionProtection: false,
+        removalPolicy: RemovalPolicy.DESTROY,
+        enablePerformanceInsights: config.database.performanceInsights,
+        cloudwatchLogsExports: ['postgresql'],
+        cloudwatchLogsRetention: logRetention(config.logRetentionDays),
+        autoMinorVersionUpgrade: true,
+      });
+      this.replica = replica;
+    }
     const masterSecret = this.database.secret;
     if (masterSecret === undefined) throw new Error('The database has no generated secret');
     this.masterSecret = masterSecret;
@@ -131,6 +186,19 @@ export class DataStack extends Stack {
         comparisonOperator: cloudwatch.ComparisonOperator.LESS_THAN_THRESHOLD,
       },
     );
+
+    if (this.replica !== undefined) {
+      alarm(
+        'ReplicaLagAlarm',
+        this.replica.metric('ReplicaLag', { period: Duration.minutes(5), statistic: 'Maximum' }),
+        {
+          alarmDescription: 'Read replica more than five minutes behind for 15 minutes',
+          threshold: 300,
+          evaluationPeriods: 3,
+          treatMissingData: cloudwatch.TreatMissingData.BREACHING,
+        },
+      );
+    }
 
     const redisSubnets = new elasticache.CfnSubnetGroup(this, 'RedisSubnetGroup', {
       cacheSubnetGroupName: `vet-${config.name}-redis`,
@@ -213,6 +281,9 @@ export class DataStack extends Stack {
     );
 
     new CfnOutput(this, 'DatabaseEndpoint', { value: this.database.instanceEndpoint.hostname });
+    if (this.replica !== undefined) {
+      new CfnOutput(this, 'ReplicaEndpoint', { value: this.replica.instanceEndpoint.hostname });
+    }
     new CfnOutput(this, 'UploadsBucketName', { value: this.uploadsBucket.bucketName });
     new CfnOutput(this, 'AlertsTopicArn', { value: this.alertsTopic.topicArn });
   }

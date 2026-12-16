@@ -688,6 +688,31 @@ Two counters keep nothing about a person, so they run before consent (architectu
   duplicate's under the product it went into); `product_views_daily` and `search_terms_daily` are
   the views Metabase reads.
 
+## Analytics: the replica and Metabase
+
+Reports read a copy of the database, so a heavy one never slows checkout (architecture doc,
+"Analytics").
+
+- The reporting connection (`shared/database/reporting-database.ts`): `ReportingDatabase<DB>`
+  from `DatabaseModule.forReports('<schema>')` reads through a pool of its own
+  (`DB_REPORTING_POOL_MAX`, default 5, opened at the first report, application name
+  `<api|worker>-reports`) on `DB_REPORTING_HOST`/`DB_REPORTING_PORT`, the read replica in
+  production; unset, the primary. It is for reads outside a unit of work: `read(query => ...)`.
+  A replica cancels a query whose rows replication must change (SQLSTATE 40001, "conflict with
+  recovery"): `read` runs it once more and then answers 503 (`DatabaseUnavailableError`, as do a
+  statement timeout and a lost connection). Analytics' `ReportsRepository` (the store reports and
+  the status route's sales) reads this way; the nightly check's runs (`CheckRunsRepository`) write
+  and read on the primary.
+- Metabase reads as the `metabase` role (bootstrap changeset `202612162330_metabase.sql`): it owns
+  the `metabase` database for Metabase's own settings and may read only the analytics views in
+  `vet` (USAGE on the schema, SELECT on each view, nothing else), in read-only transactions with
+  a 30-second statement timeout set for that database. A new view needs
+  `GRANT SELECT ON analytics.<view> TO metabase` in its changeset; `test/analytics/metabase.db.test.ts`
+  fails otherwise, and runs every question of `apps/metabase/questions` as the role. The views
+  `seller_labels`, `product_labels` (`survivor_id`: the product a merged duplicate went into)
+  and `category_labels` give the names (Arabic first, then English); governorates stay codes.
+- The owner metrics, the dashboard and how to run Metabase are in `apps/metabase/README.md`.
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first

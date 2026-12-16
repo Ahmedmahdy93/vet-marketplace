@@ -6,18 +6,20 @@ as code and deployed by GitHub Actions. Nothing here is deployed by hand except 
 
 ## Stacks
 
-| Stack                  | Holds                                                                                                                                                                                                              | Deployed by                           |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------- |
-| `vet-account`          | The ECR repositories `vet/api`, `vet/web` and `vet/db-migrate`, the `vet-github-deploy` role GitHub assumes through OpenID Connect, a cost budget                                                                  | You, once per AWS account             |
-| `vet-<env>-network`    | VPC with public, app and data subnets, NAT, the security groups, the ECS cluster                                                                                                                                   | `scripts/deploy.sh`                   |
-| `vet-<env>-data`       | RDS PostgreSQL 18, ElastiCache Redis (noeviction, TLS, auth token), the uploads bucket, secrets, the alerts topic and database alarms                                                                              | `scripts/deploy.sh`                   |
-| `vet-<env>-db-migrate` | The `db-bootstrap` and `db-migrate` Fargate task definitions for the current image tag                                                                                                                             | `scripts/deploy.sh`, before migrating |
-| `vet-<env>-app`        | The API, web and worker services with the circuit breaker, one load balancer that sends the API host name (or `/v1/*` without a domain) to the API and everything else to the web app, plus alarms                 | `scripts/deploy.sh`, after migrating  |
-| `vet-<env>-edge`       | In `us-east-1`, once the environment has host names: CloudFront in front of the load balancer and the product images, the web firewall (WAF) with its log group, the public certificate and the public DNS records | `scripts/deploy.sh`, last             |
+| Stack                  | Holds                                                                                                                                                                                                                                                                           | Deployed by                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| `vet-account`          | The ECR repositories `vet/api`, `vet/web`, `vet/db-migrate` and `vet/metabase`, the `vet-github-deploy` role GitHub assumes through OpenID Connect, a cost budget                                                                                                               | You, once per AWS account             |
+| `vet-<env>-network`    | VPC with public, app and data subnets, NAT, the security groups, the ECS cluster                                                                                                                                                                                                | `scripts/deploy.sh`                   |
+| `vet-<env>-data`       | RDS PostgreSQL 18 (in production with a read replica for reports), ElastiCache Redis (noeviction, TLS, auth token), the uploads bucket, secrets, the alerts topic and database alarms                                                                                           | `scripts/deploy.sh`                   |
+| `vet-<env>-db-migrate` | The `db-bootstrap` and `db-migrate` Fargate task definitions for the current image tag                                                                                                                                                                                          | `scripts/deploy.sh`, before migrating |
+| `vet-<env>-app`        | The API, web and worker services with the circuit breaker, one load balancer that sends the API host name (or `/v1/*` without a domain) to the API and everything else to the web app, plus alarms; in production Metabase behind a Google sign-in                              | `scripts/deploy.sh`, after migrating  |
+| `vet-<env>-edge`       | In `us-east-1`, once the environment has host names: CloudFront in front of the load balancer and the product images, the web firewall (WAF) with its log group, the public certificate and the public DNS records; in production the PostHog relay and Metabase's distribution | `scripts/deploy.sh`, last             |
 
 Secrets live in Secrets Manager under `vet/<env>/…` and reach a process only as an environment
 variable injected by ECS: the RDS master goes to `db-bootstrap` alone, `db-migrator` to
-`db-migrate`, and the API and worker get `db-app`, `redis-url` and `auth-token-secret`. The web
+`db-migrate`, and the API and worker get `db-app`, `redis-url` and `auth-token-secret`. The
+bootstrap task also sets the `metabase` role's password from `db-metabase`, which only Metabase
+reads, with its own `metabase-encryption-key` and `metabase-session-key` (production). The web
 app has no secrets: it calls the API through the load balancer with each visitor's own tokens, and
 reads its settings (`API_URL`, `WEB_URL`, `ALLOW_INDEXING`, the sign-in client ids) from the task's
 environment, so one image serves both environments. No secret is ever written into a template or
@@ -121,6 +123,46 @@ Optional, whenever ready:
   (no web firewall, as PostHog's guide has it), gives the web app `POSTHOG_KEY` and `POSTHOG_HOST`
   and turns on the worker's server events (`ANALYTICS_SINK=posthog`). Staging refuses these
   values.
+- Metabase (production only, with host names; what staff read there is in
+  `apps/metabase/README.md`). Production always has the read replica `vet-production-replica`
+  (same size as the database, one zone, an alarm when it is five minutes behind): the API and the
+  worker read store reports there (`DB_REPORTING_HOST`) and Metabase reads it too. Metabase itself
+  needs:
+  1. A host name in the zone, such as `metabase.example.com`.
+  2. A Google OAuth client in a Google Cloud project of your staff's Google Workspace. Set the
+     OAuth consent screen's user type to **Internal**: then only that Workspace's accounts can
+     sign in. (With "External", any Google account passes the load balancer's sign-in and
+     Metabase's own password or Google sign-in is the only lock left.) Create an OAuth client ID of
+     type "Web application" with the authorized JavaScript origin `https://<host name>` (for
+     Metabase's own Google button) and the authorized redirect URI
+     `https://<host name>/oauth2/idpresponse` (for the load balancer).
+  3. Its client secret in Secrets Manager in the Region, as a plain string:
+     `aws secretsmanager create-secret --name vet/production/metabase-google-client-secret --secret-string '<client secret>'`.
+  4. The repository variables `METABASE_HOST_NAME`, `METABASE_GOOGLE_CLIENT_ID` (the client id,
+     `…apps.googleusercontent.com`), `METABASE_GOOGLE_SECRET_NAME` (the secret's name, never the
+     secret) and, optionally, `METABASE_STAFF_DOMAIN` (the Workspace's domain: Google's page then
+     offers only its accounts, and Metabase makes an account, without admin rights, for anyone
+     of that domain at the first sign-in). If the account stack was deployed before
+     `vet/metabase` existed, run its `cdk deploy vet-account` line again first, or the images job
+     cannot push the Metabase image.
+
+  The next production deploy starts Metabase (one ARM task, 1 vCPU and 2 GB, in its own security
+  group that only the load balancer reaches; its settings live in the `metabase` database on the
+  primary, over verified TLS), adds the load balancer rule that signs people in with Google before
+  anything reaches Metabase (12-hour session) and gives the host name its own distribution (no
+  caching, no web firewall: the firewall's rules would block the SQL that questions send). The
+  deploy's summary prints `== Metabase: https://<host name>`. Right after it, open that address,
+  sign in with Google and finish Metabase's setup: the first person through creates the admin
+  account. Then load the owner metrics as `apps/metabase/README.md` ("Production") describes.
+
+- Docker Hub sign-in: every image CI pulls comes from ECR Public's mirrors (Docker's official
+  images, LocalStack's and Liquibase's own), except Metabase, which is published only on Docker
+  Hub. Docker Hub refuses anonymous pulls from GitHub's shared runners at times (429 Too Many
+  Requests), which fails the images job when it copies Metabase. If that keeps happening, create
+  a free Docker Hub account with a read-only personal access token and set the repository
+  variable `DOCKERHUB_USERNAME` and the Actions secret `DOCKERHUB_TOKEN` (only CI pulls with it,
+  so this one credential is kept in GitHub rather than Secrets Manager); CI then signs in before
+  that step.
 
 ## How a deploy runs
 

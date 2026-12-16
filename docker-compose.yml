@@ -1,7 +1,9 @@
 # Local services for development. Start with: pnpm db:up (PostgreSQL 18, Redis, S3 stand-in)
+# Images come from ECR Public's mirrors (Docker's official images, LocalStack's own), which
+# need no sign-in and are not rate-limited like anonymous Docker Hub pulls.
 services:
   postgres:
-    image: postgres:18
+    image: public.ecr.aws/docker/library/postgres:18
     environment:
       POSTGRES_USER: vet
       POSTGRES_PASSWORD: vet
@@ -17,7 +19,7 @@ services:
       timeout: 3s
       retries: 10
   redis:
-    image: redis:8
+    image: public.ecr.aws/docker/library/redis:8
     # BullMQ needs noeviction so queued jobs are never dropped.
     command: ['redis-server', '--maxmemory-policy', 'noeviction']
     ports:
@@ -30,7 +32,7 @@ services:
   # S3 stand-in for product images and documents (LocalStack's free S3). docker/localstack/init-s3.sh
   # creates the vet-uploads-local bucket with open CORS when the container is ready.
   s3:
-    image: localstack/localstack:4
+    image: public.ecr.aws/localstack/localstack:4
     environment:
       SERVICES: s3
     ports:
@@ -53,5 +55,42 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+  # Metabase for the owner metrics, only with: pnpm metabase:up (http://localhost:3030). Its
+  # settings go to the `metabase` database the bootstrap changelog makes (pnpm db:migrate with
+  # DB_METABASE_PASSWORD set); then its first-run wizard and pnpm metabase:provision
+  # (apps/metabase/README.md). Telemetry, update checks, public links, X-rays and AI are off.
+  metabase:
+    profiles: [metabase]
+    build: apps/metabase
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: postgres
+      MB_DB_PORT: 5432
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${DB_METABASE_PASSWORD:-metabase-local}
+      MB_SITE_URL: http://localhost:3030
+      MB_REPORT_TIMEZONE: Africa/Cairo
+      MB_ANON_TRACKING_ENABLED: 'false'
+      MB_CHECK_FOR_UPDATES: 'false'
+      MB_ENABLE_PUBLIC_SHARING: 'false'
+      MB_ENABLE_XRAYS: 'false'
+      MB_SHOW_HOMEPAGE_XRAYS: 'false'
+      MB_AI_FEATURES_ENABLED: 'false'
+      MB_METABOT_ENABLED: 'false'
+      MB_MCP_ENABLED: 'false'
+      MB_LOAD_SAMPLE_CONTENT: 'false'
+      JAVA_OPTS: -XX:MaxRAMPercentage=70
+    ports:
+      - '3030:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:3000/api/health | grep -q ok']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
 volumes:
   pgdata:

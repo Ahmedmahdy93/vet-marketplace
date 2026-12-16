@@ -1,0 +1,12 @@
+{
+  "name": "@vet/metabase",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Metabase image, the owner metrics as SQL files over the analytics views, and the script that puts them on a dashboard.",
+  "type": "module",
+  "scripts": {
+    "provision": "node --env-file-if-exists=../../.env bin/provision.js",
+    "lint": "eslint .",
+    "test": "vitest run"
+  }
+}

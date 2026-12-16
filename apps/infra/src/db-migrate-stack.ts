@@ -29,8 +29,9 @@ export function runtimePlatform(config: EnvironmentConfig): ecs.RuntimePlatform 
 
 /**
  * The one-off migration tasks (see "Deploys on ECS" in the architecture doc): db-bootstrap runs
- * as the RDS master and is the only task that reads its secret; db-migrate runs every module's
- * changelog as `migrator`. The deploy script runs them between the Data and App deploys.
+ * as the RDS master and is the only task that reads its secret (and sets the passwords of
+ * `migrator`, `app` and `metabase` from theirs); db-migrate runs every module's changelog as
+ * `migrator`. The deploy script runs them between the Data and App deploys.
  */
 export class DbMigrateStack extends Stack {
   readonly bootstrapTask: ecs.FargateTaskDefinition;
@@ -87,6 +88,7 @@ export class DbMigrateStack extends Stack {
       DB_MASTER_PASSWORD: ecs.Secret.fromSecretsManager(data.masterSecret, 'password'),
       DB_MIGRATOR_PASSWORD: ecs.Secret.fromSecretsManager(data.migratorSecret),
       DB_APP_PASSWORD: ecs.Secret.fromSecretsManager(data.appSecret),
+      DB_METABASE_PASSWORD: ecs.Secret.fromSecretsManager(data.metabaseSecret),
     });
     this.migrateTask = task('db-migrate', 'migrate-modules', {
       DB_MIGRATOR_PASSWORD: ecs.Secret.fromSecretsManager(data.migratorSecret),

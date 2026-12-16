@@ -22,20 +22,21 @@ Dockerfile                 Liquibase 5 + PostgreSQL driver + changelogs, for dep
 
 ## Commands (from the repository root)
 
-| Command                         | What it does                                                                                              |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| `pnpm db:up`                    | Start PostgreSQL 18, Redis and the S3 stand-in in Docker.                                                 |
-| `pnpm db:migrate`               | Bootstrap as the master, set the `migrator` and `app` passwords, then update every module. Safe to rerun. |
-| `pnpm db migrate-modules`       | Update every module only, as `migrator`: what the deploy's `db-migrate` task runs after `bootstrap`.      |
-| `pnpm db:status`                | List pending changesets per module.                                                                       |
-| `pnpm db:rollback <module> <n>` | Roll back the last n changesets of one module.                                                            |
-| `pnpm db:reset`                 | Drop everything in every module schema and migrate again (bootstrap stays).                               |
-| `pnpm db:new <module> <slug>`   | Create `modules/<module>/changes/<now>_<slug>.sql` and list it in the changelog.                          |
-| `pnpm db:lint`                  | Check every changelog against the rules below. CI runs it.                                                |
+| Command                         | What it does                                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `pnpm db:up`                    | Start PostgreSQL 18, Redis and the S3 stand-in in Docker.                                                             |
+| `pnpm db:migrate`               | Bootstrap as the master, set the `migrator`, `app` and `metabase` passwords, then update every module. Safe to rerun. |
+| `pnpm db migrate-modules`       | Update every module only, as `migrator`: what the deploy's `db-migrate` task runs after `bootstrap`.                  |
+| `pnpm db:status`                | List pending changesets per module.                                                                                   |
+| `pnpm db:rollback <module> <n>` | Roll back the last n changesets of one module.                                                                        |
+| `pnpm db:reset`                 | Drop everything in every module schema and migrate again (bootstrap stays).                                           |
+| `pnpm db:new <module> <slug>`   | Create `modules/<module>/changes/<now>_<slug>.sql` and list it in the changelog.                                      |
+| `pnpm db:lint`                  | Check every changelog against the rules below. CI runs it.                                                            |
 
 The runner reads `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_MASTER_USER`, `DB_MASTER_PASSWORD`,
 `DB_MIGRATOR_PASSWORD` and `DB_APP_PASSWORD` from the environment (`.env.example` has local
-values). It needs Liquibase on your `PATH` or in `LIQUIBASE_HOME` (Java 21 required). Or set
+values), and `DB_METABASE_PASSWORD` when it is set (without it the `metabase` role has no
+password and cannot sign in). It needs Liquibase on your `PATH` or in `LIQUIBASE_HOME` (Java 21 required). Or set
 `DB_RUNNER=docker` and it runs Liquibase inside the compose image instead, so nothing but
 Docker is needed on your machine.
 
@@ -45,12 +46,25 @@ PostgreSQL stores, so the plain text stays out of logs.
 
 ## Roles
 
-| Role                                          | Login | Rights                                                                                                         |
-| --------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------- |
-| master (`vet` locally, the RDS master on AWS) | yes   | Runs the bootstrap only: creates roles, schemas, extensions and the shared domains.                            |
-| `migrator`                                    | yes   | Owns the module schemas and runs their changelogs. `lock_timeout = 5s`, so a blocked `ALTER TABLE` fails fast. |
-| `<module>_rw`                                 | no    | `USAGE` on its schema plus the table grants its changesets give. Ready for a split-out service.                |
-| `app`                                         | yes   | Member of every `<module>_rw`: the API and the worker. No DDL.                                                 |
+| Role                                          | Login | Rights                                                                                                                                                                           |
+| --------------------------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| master (`vet` locally, the RDS master on AWS) | yes   | Runs the bootstrap only: creates roles, schemas, extensions and the shared domains.                                                                                              |
+| `migrator`                                    | yes   | Owns the module schemas and runs their changelogs. `lock_timeout = 5s`, so a blocked `ALTER TABLE` fails fast.                                                                   |
+| `<module>_rw`                                 | no    | `USAGE` on its schema plus the table grants its changesets give. Ready for a split-out service.                                                                                  |
+| `app`                                         | yes   | Member of every `<module>_rw`: the API and the worker. No DDL.                                                                                                                   |
+| `metabase`                                    | yes   | Owns the `metabase` database (Metabase's own settings). Here: `USAGE` on `analytics` and `SELECT` on its views, nothing else; read-only transactions, `statement_timeout = 30s`. |
+
+On AWS the master is not a superuser. Since PostgreSQL 16 a role with `CREATEROLE` gets, on a role
+it creates, only the membership options that `createrole_self_grant` names, and the master needs
+`migrator`'s privileges to grant rights on the schemas `migrator` owns (and `metabase`'s to manage
+the database `metabase` owns). So the bootstrap creates both with
+`SET createrole_self_grant = 'set, inherit'` (`202612071650_master_inherits_migrator.sql`, which
+runs before the roles changeset, and `202612162330_metabase.sql`). CI migrates a second database
+as a master with only `CREATEDB CREATEROLE`, as on RDS, so this stays true.
+
+A new view in `analytics` gets `GRANT SELECT ON analytics.<view> TO metabase` in the same
+changeset; `apps/api/test/analytics/metabase.db.test.ts` checks the role reads every view and no
+table.
 
 ## Writing a changeset
 

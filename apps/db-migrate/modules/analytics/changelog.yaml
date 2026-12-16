@@ -10,3 +10,6 @@ databaseChangeLog:
   - include:
       file: changes/202612162300_browsing.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/202612162330_metabase.sql
+      relativeToChangelogFile: true
