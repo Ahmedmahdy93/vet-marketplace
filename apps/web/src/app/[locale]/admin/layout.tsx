@@ -19,13 +19,15 @@ export default async function AdminLayout({ children, params }: AdminLayoutProps
   ]);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
-      <p className="text-label text-primary">
-        {t(isAdmin(claims.roles) ? 'roles.admin' : 'roles.ops')}
-      </p>
-      <h1 className="mt-1 text-h1">{t('title')}</h1>
-      <AdminNav />
-      <div className="mt-6 space-y-6">{children}</div>
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12 print:max-w-none print:p-0">
+      <div className="print:hidden">
+        <p className="text-label text-primary">
+          {t(isAdmin(claims.roles) ? 'roles.admin' : 'roles.ops')}
+        </p>
+        <h1 className="mt-1 text-h1">{t('title')}</h1>
+        <AdminNav />
+      </div>
+      <div className="mt-6 space-y-6 print:mt-0">{children}</div>
     </div>
   );
 }

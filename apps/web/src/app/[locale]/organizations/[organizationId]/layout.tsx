@@ -19,14 +19,16 @@ export default async function OrganizationLayout({ children, params }: Organizat
   ]);
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12">
-      <p className="text-label text-primary">{t(`buyerTypes.${organization.buyerType}`)}</p>
-      <div className="mt-1 flex flex-wrap items-center gap-3">
-        <h1 className="text-h1">{organization.name}</h1>
-        <VerificationBadge status={organization.verificationStatus} />
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 md:px-6 md:py-12 print:max-w-none print:p-0">
+      <div className="print:hidden">
+        <p className="text-label text-primary">{t(`buyerTypes.${organization.buyerType}`)}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-3">
+          <h1 className="text-h1">{organization.name}</h1>
+          <VerificationBadge status={organization.verificationStatus} />
+        </div>
+        <OrganizationNav organizationId={organization.id} />
       </div>
-      <OrganizationNav organizationId={organization.id} />
-      <div className="mt-6 space-y-6">{children}</div>
+      <div className="mt-6 space-y-6 print:mt-0">{children}</div>
     </div>
   );
 }

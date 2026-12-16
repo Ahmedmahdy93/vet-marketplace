@@ -4,11 +4,14 @@ import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
 import { OrderCommands } from '../application/order-commands.js';
+import { OrderInvoices } from '../application/order-invoices.js';
 import { OrderReads } from '../application/order-reads.js';
-import { orderBody, pageBody } from './bodies.js';
+import { invoiceBody, orderBody, pageBody } from './bodies.js';
 import { OrderScope } from './order-scope.js';
 import {
+  INVOICE_DESCRIPTION,
   OrderIdParam,
+  OrderInvoiceResponse,
   OrderResponse,
   OrderSummaryPageResponse,
   StaffOrderListQuery,
@@ -26,6 +29,7 @@ export class AdminOrdersController {
   constructor(
     private readonly reads: OrderReads,
     private readonly commands: OrderCommands,
+    private readonly invoices: OrderInvoices,
     private readonly scope: OrderScope,
   ) {}
 
@@ -56,6 +60,17 @@ export class AdminOrdersController {
   ): Promise<z.infer<typeof OrderResponse>> {
     this.scope.asStaff(orderId);
     return orderBody(await this.reads.forStaff(orderId), 'staff', await this.scope.languageOrder());
+  }
+
+  @Get(':orderId/invoice')
+  @Roles('ops')
+  @ApiOperation({ summary: "An order's invoice", description: INVOICE_DESCRIPTION })
+  @ApiOkResponse({ description: 'The invoice.', standardSchema: OrderInvoiceResponse })
+  async invoice(
+    @Param('orderId', { schema: OrderIdParam }) orderId: string,
+  ): Promise<z.infer<typeof OrderInvoiceResponse>> {
+    this.scope.asStaff(orderId);
+    return invoiceBody(await this.invoices.forStaff(orderId));
   }
 
   @Post(':orderId/status')

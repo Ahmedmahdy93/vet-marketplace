@@ -13,10 +13,10 @@ export async function ConsentBanner() {
   return (
     <>
       {/* Keeps the end of the page reachable while the banner floats over it. */}
-      <div aria-hidden="true" className="h-72 sm:h-56 md:h-32" />
+      <div aria-hidden="true" className="h-72 sm:h-56 md:h-32 print:hidden" />
       <section
         aria-labelledby="consent-title"
-        className="fixed inset-x-0 bottom-0 z-(--z-toast) border-t bg-card p-4 shadow-lg md:p-6"
+        className="fixed inset-x-0 bottom-0 z-(--z-toast) border-t bg-card p-4 shadow-lg md:p-6 print:hidden"
       >
         <form
           action={record}

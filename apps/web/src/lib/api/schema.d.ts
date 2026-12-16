@@ -798,6 +798,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/orders/{orderId}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An order's invoice
+         * @description The order's invoice, the same document for the buyer, the store and staff: the store's legal and trade names, registers and address and the buyer's name, tax number and delivery address as the order copied them, the lines with the product and pack names in every language, the totals and the return rule. It carries the order's number and is dated by the delivery. 409 orders.invoice_not_available until the order is delivered, and for an order that ended without a delivery.
+         */
+        get: operations["adminOrders.invoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/orders/{orderId}/payment": {
         parameters: {
             query?: never;
@@ -3158,6 +3178,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/orders/{orderId}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An order's invoice
+         * @description The order's invoice, the same document for the buyer, the store and staff: the store's legal and trade names, registers and address and the buyer's name, tax number and delivery address as the order copied them, the lines with the product and pack names in every language, the totals and the return rule. It carries the order's number and is dated by the delivery. 409 orders.invoice_not_available until the order is delivered, and for an order that ended without a delivery. 404 for another organization's order.
+         */
+        get: operations["buyerOrders.invoice"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/orders/{orderId}/payment": {
         parameters: {
             query?: never;
@@ -3958,6 +3998,26 @@ export interface paths {
          * @description With a reason; the packs come back into the stock count. 409 orders.invalid_status_transition when the order is not in the status this step starts from, 409 common.version_conflict for a stale version.
          */
         post: operations["sellerOrders.failDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders/{orderId}/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An order's invoice
+         * @description The order's invoice, the same document for the buyer, the store and staff: the store's legal and trade names, registers and address and the buyer's name, tax number and delivery address as the order copied them, the lines with the product and pack names in every language, the totals and the return rule. It carries the order's number and is dated by the delivery. 409 orders.invoice_not_available until the order is delivered, and for an order that ended without a delivery. 404 for another store's order.
+         */
+        get: operations["sellerOrders.invoice"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5276,6 +5336,15 @@ export interface components {
             /** @enum {string} */
             role: "owner" | "member";
         };
+        InvoiceAddress: {
+            addressLine: string;
+            city: string;
+            regionCode: string;
+            /** @description The governorate's name in each language. */
+            regionNames: {
+                [key: string]: string;
+            };
+        };
         Language: {
             /** @description The two-letter code, such as ar. */
             code: string;
@@ -5425,6 +5494,98 @@ export interface components {
             statusChanges: components["schemas"]["OrderStatusChange"][];
             totals: components["schemas"]["OrderTotals"];
             version: number;
+        };
+        OrderInvoice: {
+            buyer: {
+                /** @description The buyer's name as it was when the order was placed. */
+                name: string;
+                /** Format: uuid */
+                organizationId: string;
+                taxNumber: string | null;
+            };
+            /** @description How many days after the delivery a defective or expired pack may be claimed: the return rule the invoice states. */
+            claimWindowDays: number;
+            /**
+             * Format: date-time
+             * @description When the order was delivered: the date of the invoice.
+             */
+            deliveredAt: string;
+            /** @description The languages the names are given in, the default (Arabic) first; the invoice prints its labels in all of them. */
+            languages: string[];
+            lines: components["schemas"]["OrderInvoiceLine"][];
+            /** @description The order's number, which numbers its invoice too, such as 1042-1. */
+            number: string;
+            /** Format: uuid */
+            orderId: string;
+            /** @enum {string} */
+            paymentMethod: "cod" | "instapay";
+            /**
+             * Format: date-time
+             * @description When the order was placed: the date of the sale.
+             */
+            placedAt: string;
+            seller: {
+                /** @description The store's registered address, as it was when the order was placed. */
+                address: components["schemas"]["InvoiceAddress"] | null;
+                commercialRegisterNumber: string | null;
+                /** Format: uuid */
+                id: string;
+                isPlatform: boolean;
+                /** @description The registered business name, as it was when the order was placed; null on orders placed before stores were copied onto orders in full. */
+                legalName: string | null;
+                /** @description The trade name the buyer saw. */
+                storeName: string;
+                taxNumber: string | null;
+            };
+            shipTo: {
+                addressLine: string;
+                city: string;
+                contactName: string;
+                phone: string;
+                regionCode: string;
+                /** @description The governorate's name in each language. */
+                regionNames: {
+                    [key: string]: string;
+                };
+            };
+            /** @enum {string} */
+            status: "delivered" | "closed";
+            totals: {
+                deliveryFee: components["schemas"]["Money"];
+                linesTotal: components["schemas"]["Money"];
+                roundingAmount: components["schemas"]["Money"];
+                /** @description lines + delivery fee + rounding. */
+                totalDue: components["schemas"]["Money"];
+                /** @description Zero until VAT is itemized. */
+                vatTotal: components["schemas"]["Money"];
+            };
+        };
+        OrderInvoiceLine: {
+            /** @description The barcode, when the product had one. */
+            itemCode: string | null;
+            lineTotal: components["schemas"]["Money"];
+            packQuantity: number | null;
+            /** @description The pack's unit, such as ml, with its name in each language. */
+            packUnit: {
+                code: string;
+                /** @description Keyed by language code: the name in each language of the invoice that has one, the default (Arabic) first. */
+                names: {
+                    [key: string]: string;
+                };
+            } | null;
+            position: number;
+            /** Format: uuid */
+            productId: string;
+            /** @description The name in each language, as it was when the order was placed. */
+            productNames: {
+                [key: string]: string;
+            };
+            quantity: number;
+            /** @description The price charged per pack, after the tier. */
+            unitPrice: components["schemas"]["Money"];
+            /** @description Empty until VAT is itemized. */
+            vatAmount: components["schemas"]["Money"] | null;
+            vatPercent: components["schemas"]["Percent"] | null;
         };
         OrderLine: {
             commissionAmount?: components["schemas"]["Money"];
@@ -9573,6 +9734,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "adminOrders.invoice": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoice"];
                 };
             };
         };
@@ -17383,6 +17595,58 @@ export interface operations {
             };
         };
     };
+    "buyerOrders.invoice": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoice"];
+                };
+            };
+        };
+    };
     "buyerPayments.get": {
         parameters: {
             query?: {
@@ -20151,6 +20415,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "sellerOrders.invoice": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The invoice. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoice"];
                 };
             };
         };

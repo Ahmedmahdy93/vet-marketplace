@@ -19,13 +19,19 @@ export interface SellerSummary {
 
 /**
  * What the documents of a sale copy from the seller (architecture doc, "Order line snapshot":
- * "the order copies ... both tax numbers"): Orders freezes them when an order is placed, and the
- * invoice view reads them from the order. Never shown to buyers before a sale.
+ * "the order copies ... both tax numbers"; the Consumer Protection Law's invoice names the
+ * supplier's legal name, registers and address): Orders freezes them when an order is placed, and
+ * the invoice view reads them from the order. Never shown to buyers before a sale.
  */
 export interface SellerBillingDetails {
   readonly legalName: string;
   /** Nine digits. */
   readonly taxNumber: string;
+  readonly commercialRegisterNumber: string;
+  /** The registered address: a governorate code, the city and the street address. */
+  readonly regionCode: string;
+  readonly city: string;
+  readonly addressLine: string;
   /** YYYY-MM-DD, or null while not VAT-registered. */
   readonly vatRegisteredFrom: string | null;
 }
@@ -73,6 +79,10 @@ export class SellerDirectory {
     return {
       legalName: seller.legalName,
       taxNumber: seller.taxNumber,
+      commercialRegisterNumber: seller.commercialRegisterNumber,
+      regionCode: seller.regionCode,
+      city: seller.city,
+      addressLine: seller.addressLine,
       vatRegisteredFrom: seller.vatRegisteredFrom,
     };
   }

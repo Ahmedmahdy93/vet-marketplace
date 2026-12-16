@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addressText,
   BADGE_OF_ORDER_STATUS,
   BADGE_OF_PAYMENT_STATUS,
   BADGE_OF_PROOF_STATUS,
@@ -10,6 +11,7 @@ import {
   cartIssues,
   cartPath,
   checkoutBody,
+  deskInvoicePath,
   deskOrderFilterFrom,
   deskOrderPath,
   deskOrderQuery,
@@ -17,7 +19,10 @@ import {
   deskOrdersPath,
   deskPaymentsPath,
   deskProofPath,
+  hasInvoice,
   instapayBody,
+  invoiceLanguages,
+  invoicePath,
   isFiltered,
   isIdempotencyKey,
   isOrderStatus,
@@ -26,6 +31,7 @@ import {
   isProofStatus,
   isStepStatus,
   lineIssues,
+  nameIn,
   ORDER_STATUSES,
   orderFilterFrom,
   orderPath,
@@ -51,6 +57,7 @@ import {
   stepBody,
   stepNeedsReason,
   stepsOf,
+  vatItemized,
   withoutParties,
 } from '../src/lib/orders/forms';
 
@@ -65,6 +72,9 @@ describe('buyer order paths', () => {
     expect(cartPath(ORGANIZATION)).toBe(`/organizations/${ORGANIZATION}/cart`);
     expect(ordersPath(ORGANIZATION)).toBe(`/organizations/${ORGANIZATION}/orders`);
     expect(orderPath(ORGANIZATION, ORDER)).toBe(`/organizations/${ORGANIZATION}/orders/${ORDER}`);
+    expect(invoicePath(ORGANIZATION, ORDER)).toBe(
+      `/organizations/${ORGANIZATION}/orders/${ORDER}/invoice`,
+    );
     expect(CART_ENTRY_PATH).toBe('/cart');
   });
 
@@ -324,5 +334,35 @@ describe('order steps', () => {
     });
     expect(instapayBody('shop@instapay', 2, true)).toEqual({ address: null, version: 2 });
     expect(instapayBody('  ', 2, false)).toEqual({ address: '', version: 2 });
+  });
+});
+
+describe('the invoice', () => {
+  it('exists once the order is delivered, and stays when the order closes', () => {
+    expect(ORDER_STATUSES.filter(hasInvoice)).toEqual(['delivered', 'closed']);
+    expect(deskInvoicePath(ORDER)).toBe(`/admin/orders/${ORDER}/invoice`);
+  });
+
+  it("prints the reader's language first, then the others the API gave that the app speaks", () => {
+    const spoken = ['ar', 'en'] as const;
+    expect(invoiceLanguages('ar', ['ar', 'en'], spoken)).toEqual(['ar', 'en']);
+    expect(invoiceLanguages('en', ['ar', 'en'], spoken)).toEqual(['en', 'ar']);
+    expect(invoiceLanguages('en', ['ar', 'fr', 'en'], spoken)).toEqual(['en', 'ar']);
+    expect(invoiceLanguages('ar', ['ar'], spoken)).toEqual(['ar']);
+  });
+
+  it('takes a name in the language asked, else the first there is', () => {
+    const names = { ar: 'أموكسيسيلين', en: 'Amoxicillin' };
+    expect(nameIn(names, 'en')).toBe('Amoxicillin');
+    expect(nameIn({ ar: 'أموكسيسيلين' }, 'en')).toBe('أموكسيسيلين');
+    expect(nameIn({}, 'ar')).toBeUndefined();
+  });
+
+  it('shows VAT only once a line carries its amount', () => {
+    expect(addressText('5 شارع فؤاد', 'القاهرة')).toBe('5 شارع فؤاد، القاهرة');
+    expect(addressText('5 Fouad Street', 'القاهرة')).toBe('5 Fouad Street، القاهرة');
+    expect(addressText('5 Fouad Street', 'Cairo')).toBe('5 Fouad Street, Cairo');
+    expect(vatItemized([{ vatAmount: null }, { vatAmount: null }])).toBe(false);
+    expect(vatItemized([{ vatAmount: null }, { vatAmount: '14.07' }])).toBe(true);
   });
 });

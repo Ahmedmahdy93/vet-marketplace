@@ -27,7 +27,7 @@ export async function SiteHeader() {
   // The dashboard link shows only to people on a store's team; everyone else finds it in the footer.
   const seller = claims !== undefined && (await onSellerTeam(locale));
   return (
-    <header className="sticky top-0 z-(--z-sticky) border-b bg-background/90 backdrop-blur">
+    <header className="sticky top-0 z-(--z-sticky) border-b bg-background/90 backdrop-blur print:hidden">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 md:px-6">
         <div className="flex min-w-0 items-center gap-1">
           <Link href="/" className="shrink-0 text-title whitespace-nowrap text-primary">

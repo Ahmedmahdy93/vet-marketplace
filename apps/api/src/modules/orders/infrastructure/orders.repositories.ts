@@ -104,6 +104,11 @@ export class KyselyOrdersRepository implements OrdersRepository {
         shipToContactName: order.shipTo.contactName,
         shipToPhone: order.shipTo.phone,
         sellerTaxNumber: order.sellerTaxNumber,
+        sellerLegalName: order.sellerLegalName,
+        sellerCommercialRegisterNumber: order.sellerCommercialRegisterNumber,
+        sellerRegionCode: order.sellerAddress?.regionCode ?? null,
+        sellerCity: order.sellerAddress?.city ?? null,
+        sellerAddressLine: order.sellerAddress?.addressLine ?? null,
         buyerTaxNumber: order.buyerTaxNumber,
         placedBy: order.placedBy,
       })
@@ -488,6 +493,16 @@ function toOrder(row: Selectable<Orders>): Order {
       phone: row.shipToPhone,
     },
     sellerTaxNumber: row.sellerTaxNumber,
+    sellerLegalName: row.sellerLegalName,
+    sellerCommercialRegisterNumber: row.sellerCommercialRegisterNumber,
+    sellerAddress:
+      row.sellerRegionCode === null || row.sellerCity === null || row.sellerAddressLine === null
+        ? null
+        : {
+            regionCode: row.sellerRegionCode,
+            city: row.sellerCity,
+            addressLine: row.sellerAddressLine,
+          },
     buyerTaxNumber: row.buyerTaxNumber,
     placedBy: row.placedBy,
     placedAt: row.placedAt,

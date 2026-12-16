@@ -201,6 +201,8 @@
   "errors.orders.reason_required.detail": "Say why in a few words; the other side of the order reads it.",
   "errors.orders.payment_not_confirmed.title": "Waiting for the payment",
   "errors.orders.payment_not_confirmed.detail": "An InstaPay order ships once its payment is confirmed. Confirm the transfer first.",
+  "errors.orders.invoice_not_available.title": "No invoice yet",
+  "errors.orders.invoice_not_available.detail": "An order has an invoice once it is delivered, and this one is {status, select, placed {waiting for the seller} accepted {accepted and not shipped yet} shipped {on its way} rejected {rejected, so it will have none} cancelled {cancelled, so it will have none} delivery_failed {back with the seller after a failed delivery, so it will have none} other {in another state}}.",
   "errors.checkout.cart_out_of_date.title": "The cart changed",
   "errors.checkout.cart_out_of_date.detail": "{count, plural, one {# thing in the cart changed} other {# things in the cart changed}} since you opened it, such as a price, the stock or a delivery. Review the cart and place the order again.",
   "errors.checkout.cart_empty.title": "The cart is empty",

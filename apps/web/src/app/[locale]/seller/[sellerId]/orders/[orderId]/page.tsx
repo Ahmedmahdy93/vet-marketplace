@@ -21,9 +21,9 @@ import {
   takeOrderStep,
 } from '@/lib/orders/desk-actions';
 import { loadMyOrder, loadMyOrderPayment } from '@/lib/orders/desk-server';
-import { stepNeedsReason, stepsOf } from '@/lib/orders/forms';
+import { hasInvoice, stepNeedsReason, stepsOf } from '@/lib/orders/forms';
 import { loadRegions } from '@/lib/organizations/server';
-import { myOrdersPath, myProofPath } from '@/lib/seller/forms';
+import { myInvoicePath, myOrdersPath, myProofPath } from '@/lib/seller/forms';
 
 interface PageProps {
   params: Promise<{ locale: string; sellerId: string; orderId: string }>;
@@ -66,6 +66,7 @@ export default async function MyOrderPage({ params }: PageProps) {
         order={order}
         backHref={myOrdersPath(sellerId)}
         backLabel={t('back')}
+        invoiceHref={hasInvoice(order.status) ? myInvoicePath(sellerId, order.id) : undefined}
         extra={
           order.overdue !== undefined &&
           order.overdue !== null && (

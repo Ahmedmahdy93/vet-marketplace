@@ -384,6 +384,32 @@ the one way an order moves.
   commission, which Commission's monthly statements bill. A flag counts only while the order is in the status it was raised for; seller and
   staff lists filter with `?overdue=not_accepted|not_shipped|any`.
 
+### The invoice
+
+A `delivered` or `closed` order has an invoice (`domain/invoice.ts`, `application/order-invoices.ts`),
+the same document for every reader: the buyer's members at
+`GET /v1/organizations/{id}/orders/{orderId}/invoice`, the store's team at
+`GET /v1/sellers/{id}/orders/{orderId}/invoice` and ops at `GET /v1/admin/orders/{orderId}/invoice`
+(404 for anyone else's order, 409 `orders.invoice_not_available { status }` before the delivery or
+for an order that will never have one).
+
+- It is built only from what the order froze when it was placed: the lines (product names in
+  every language, barcode, pack, quantity, price, VAT percent), the totals of `orders.order_totals`,
+  the buyer's name and tax number, the delivery address, and the store's trade name, legal name,
+  tax number, commercial register number and address (copied from `SellerDirectory.billingDetails`
+  at placing, so a later change to the store's profile never rewrites an invoice; orders placed
+  before the copy show them as not recorded). Governorate and pack unit names, reference data,
+  come in every active language through `RegionNameSource` (Platform's `Regions`) and
+  `PackUnitSource` (Catalog's `CatalogTerms`, deleted units included).
+- Its number is the order's number and its date the delivery's (the last `delivered` status
+  change); it lists the payment method, the claim window of the day it is read
+  (`claimWindowDays`) and the active languages, so the page labels it in each.
+- Never commission, for any reader. VAT columns appear once lines carry a VAT amount; until VAT
+  is itemized the invoice shows no VAT and claims nothing about it.
+- The web pages print it through the browser (the site's chrome hides on paper); there is no PDF
+  rendering on the server and it is not the Egyptian Tax Authority's e-invoice, which comes later
+  from `orders.OrderDelivered`.
+
 ## Carts, checkout and idempotency keys
 
 A cart is one person's in one organization (`checkout.carts`, one open row per user and organization,

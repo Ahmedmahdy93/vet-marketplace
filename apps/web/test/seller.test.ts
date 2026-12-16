@@ -9,6 +9,7 @@ import {
   latestReason,
   myOffersExportHref,
   myOffersHref,
+  myInvoicePath,
   myOrderPath,
   myPaymentsPath,
   myProofPath,
@@ -61,6 +62,7 @@ describe('seller dashboard paths', () => {
       'team',
     ]);
     expect(myOrderPath(SELLER, OTHER)).toBe(`/seller/${SELLER}/orders/${OTHER}`);
+    expect(myInvoicePath(SELLER, OTHER)).toBe(`/seller/${SELLER}/orders/${OTHER}/invoice`);
     expect(myProofPath(SELLER, OTHER, SELLER)).toBe(
       `/seller/${SELLER}/orders/${OTHER}/proofs/${SELLER}`,
     );

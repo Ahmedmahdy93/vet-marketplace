@@ -17,6 +17,10 @@ export const ordersPath = (organizationId: string): string =>
 export const orderPath = (organizationId: string, orderId: string): string =>
   organizationPath(organizationId, `/orders/${orderId}`);
 
+/** The order's invoice, which exists once the order is delivered (`hasInvoice`). */
+export const invoicePath = (organizationId: string, orderId: string): string =>
+  `${orderPath(organizationId, orderId)}/invoice`;
+
 /** Where a person goes from the cart's door: the only organization's cart, else nowhere yet. */
 export function cartEntry(organizations: readonly { readonly id: string }[]): string | undefined {
   const [only, ...others] = organizations;
@@ -39,6 +43,12 @@ export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const isOrderStatus = (value: unknown): value is OrderStatus =>
   typeof value === 'string' && (ORDER_STATUSES as readonly string[]).includes(value);
+
+/** An order has an invoice once it is delivered, and keeps it when the claim window closes it. */
+export const INVOICED_STATUSES = ['delivered', 'closed'] as const satisfies readonly OrderStatus[];
+
+export const hasInvoice = (status: OrderStatus): boolean =>
+  (INVOICED_STATUSES as readonly string[]).includes(status);
 
 type BadgeVariant = 'neutral' | 'success' | 'warning' | 'destructive' | 'outline';
 
@@ -517,7 +527,47 @@ export function instapayBody(
 
 export const deskOrdersPath = (): string => adminPath('/orders');
 export const deskOrderPath = (orderId: string): string => adminPath(`/orders/${orderId}`);
+export const deskInvoicePath = (orderId: string): string => `${deskOrderPath(orderId)}/invoice`;
 /** Opens a proof's receipt for staff: a route that answers with a short-lived link. */
 export const deskProofPath = (orderId: string, proofId: string): string =>
   adminPath(`/orders/${orderId}/proofs/${proofId}`);
 export const deskPaymentsPath = (): string => adminPath('/payments');
+
+// The invoice
+
+/** A name the invoice prints, keyed by language code. */
+export type InvoiceNames = Readonly<Record<string, string>>;
+
+/** The languages an invoice is printed in: the reader's first, then the others the API gave, of those the app speaks. */
+export function invoiceLanguages<L extends string>(
+  reader: L,
+  given: readonly string[],
+  spoken: readonly L[],
+): L[] {
+  const others = given.filter(
+    (language): language is L =>
+      language !== reader && (spoken as readonly string[]).includes(language),
+  );
+  return [reader, ...others];
+}
+
+/**
+ * The name in `language`, else in the first language that has one: an old product may lack a
+ * language that came later. Undefined only when there is no name at all.
+ */
+export function nameIn(names: InvoiceNames, language: string): string | undefined {
+  return names[language] ?? Object.values(names)[0];
+}
+
+/**
+ * An address's street and city on one line, joined with the comma of the script they are written
+ * in (an Arabic comma when either has Arabic letters), whatever the reader's language.
+ */
+export function addressText(addressLine: string, city: string): string {
+  const arabic = /[\u0600-\u06FF]/u.test(addressLine + city);
+  return [addressLine, city].join(arabic ? '، ' : ', ');
+}
+
+/** Whether the invoice itemizes VAT: once any line carries its VAT amount. Until then it shows none. */
+export const vatItemized = (lines: readonly { readonly vatAmount: string | null }[]): boolean =>
+  lines.some((line) => line.vatAmount !== null);

@@ -1,3 +1,4 @@
+import type { Language } from '@vet/i18n';
 import type { Money, Percent } from '@vet/money';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { PublishInput } from '../../../shared/events/module-outbox.js';
@@ -18,6 +19,7 @@ import type {
   OrderStatus,
   OrderTotals,
   PaymentMethod,
+  SellerAddress,
   ShipTo,
   StatusActorKind,
   StatusChange,
@@ -38,6 +40,9 @@ export interface NewOrder {
   readonly roundingAmount: Money;
   readonly shipTo: ShipTo;
   readonly sellerTaxNumber: string | null;
+  readonly sellerLegalName: string | null;
+  readonly sellerCommercialRegisterNumber: string | null;
+  readonly sellerAddress: SellerAddress | null;
   readonly buyerTaxNumber: string | null;
   readonly placedBy: string;
 }
@@ -198,6 +203,16 @@ export interface CommissionSource {
   commissionOn(lineTotal: Money, percent: Percent): Money;
 }
 
+/** The store's registration as an order copies it for the invoice. */
+export interface SellerBilling {
+  readonly legalName: string;
+  readonly taxNumber: string;
+  readonly commercialRegisterNumber: string;
+  readonly regionCode: string;
+  readonly city: string;
+  readonly addressLine: string;
+}
+
 /** Sellers' directory, bound to `SellerDirectory`: the store as an order copies it. */
 export interface SellerSource {
   find(
@@ -205,7 +220,7 @@ export interface SellerSource {
   ): Promise<
     { readonly id: string; readonly name: string; readonly isPlatform: boolean } | undefined
   >;
-  billingDetails(sellerId: string): Promise<{ readonly taxNumber: string } | undefined>;
+  billingDetails(sellerId: string): Promise<SellerBilling | undefined>;
 }
 
 /** Organizations' directory, bound to `OrganizationDirectory`: the buyer as an order copies it, and the address it ships to. */
@@ -238,9 +253,29 @@ export interface PaymentCheck {
   isConfirmed(orderId: string): Promise<boolean>;
 }
 
-/** Platform's languages: the order to try when picking a name for a response. */
+/** Platform's languages: the order to try when picking a name for a response, and the languages an invoice is printed in. */
 export interface LanguageOrder {
   order(requested: string): Promise<readonly string[]>;
+  /** Active languages in display order, the default first. */
+  active(): Promise<readonly { readonly code: string }[]>;
+}
+
+/** Platform's governorates, bound to `Regions`: the names of the governorates an invoice prints, in one language. */
+export interface RegionNameSource {
+  list(language: Language): Promise<readonly { readonly code: string; readonly name: string }[]>;
+}
+
+/** Catalog's terms, bound to `CatalogTerms`: the pack units' names in every language, deleted ones too. */
+export interface PackUnitSource {
+  list(
+    kind: 'pack_unit',
+    query: { readonly includeDeleted: boolean },
+  ): Promise<
+    readonly {
+      readonly code: string | null;
+      readonly translations: readonly { readonly languageCode: string; readonly name: string }[];
+    }[]
+  >;
 }
 
 export interface EventPublisher {
@@ -256,6 +291,8 @@ export const ORGANIZATION_SOURCE = Symbol('OrganizationSource');
 export const ORGANIZATION_ACCESS = Symbol('OrganizationAccessPort');
 export const SELLER_ACCESS = Symbol('SellerAccessPort');
 export const LANGUAGE_ORDER = Symbol('LanguageOrder');
+export const REGION_NAME_SOURCE = Symbol('RegionNameSource');
+export const PACK_UNIT_SOURCE = Symbol('PackUnitSource');
 export const SETTINGS_SOURCE = Symbol('SettingsSource');
 export const PAYMENT_CHECK = Symbol('PaymentCheck');
 export const EVENT_PUBLISHER = Symbol('EventPublisher');

@@ -201,6 +201,8 @@
   "errors.orders.reason_required.detail": "اكتب السبب في كلمات قليلة؛ سيقرؤه الطرف الآخر في الطلب.",
   "errors.orders.payment_not_confirmed.title": "في انتظار الدفع",
   "errors.orders.payment_not_confirmed.detail": "يُشحن طلب إنستاباي بعد تأكيد دفعه. أكّد التحويل أولًا.",
+  "errors.orders.invoice_not_available.title": "لا توجد فاتورة بعد",
+  "errors.orders.invoice_not_available.detail": "تصدر فاتورة الطلب بعد تسليمه، وهذا الطلب {status, select, placed {في انتظار البائع} accepted {مقبول ولم يُشحن بعد} shipped {في الطريق إليك} rejected {مرفوض، فلن تصدر له فاتورة} cancelled {ملغى، فلن تصدر له فاتورة} delivery_failed {عاد إلى البائع بعد تعذّر التسليم، فلن تصدر له فاتورة} other {في حالة أخرى}}.",
   "errors.checkout.cart_out_of_date.title": "تغيّرت السلة",
   "errors.checkout.cart_out_of_date.detail": "{count, plural, one {تغيّر أمر واحد} two {تغيّر أمران} few {تغيّرت # أمور} many {تغيّر # أمرًا} other {تغيّر # أمر}} في السلة منذ فتحتها، مثل سعر أو مخزون أو توصيل. راجع السلة وأكمل الطلب مرة أخرى.",
   "errors.checkout.cart_empty.title": "السلة فارغة",

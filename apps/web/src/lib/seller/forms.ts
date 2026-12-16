@@ -54,6 +54,9 @@ export const myOrdersPath = (sellerId: string, sub = ''): string =>
   sellerAreaPath(sellerId, `${SELLER_AREA_SECTIONS.orders}${sub}`);
 export const myOrderPath = (sellerId: string, orderId: string): string =>
   myOrdersPath(sellerId, `/${orderId}`);
+/** The order's invoice, once it is delivered. */
+export const myInvoicePath = (sellerId: string, orderId: string): string =>
+  myOrdersPath(sellerId, `/${orderId}/invoice`);
 /** Opens a proof's receipt for the store's team: a route that answers with a short-lived link. */
 export const myProofPath = (sellerId: string, orderId: string, proofId: string): string =>
   myOrdersPath(sellerId, `/${orderId}/proofs/${proofId}`);

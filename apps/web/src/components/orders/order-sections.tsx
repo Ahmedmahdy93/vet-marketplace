@@ -2,6 +2,7 @@ import { Banknote, FileText, Smartphone } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { DetailItem } from '@/components/detail-item';
+import { buttonVariants } from '@/components/ui/button';
 import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { isZeroAmount, percent, price } from '@/lib/money';
@@ -305,20 +306,24 @@ export function PaymentOverview({
   );
 }
 
-/** The back link and heading of an order page. */
+/** The back link and heading of an order page, with the way to its invoice once it has one. */
 export function OrderHeading({
   order,
   backHref,
   backLabel,
   extra,
+  invoiceHref,
 }: {
   order: Order;
   backHref: string;
   backLabel: string;
   /** Flags beside the status, such as a late order. */
   extra?: ReactNode;
+  /** The order's invoice page, for an order that has one (`hasInvoice`). */
+  invoiceHref?: string | undefined;
 }) {
   const t = useTranslations('orderParts');
+  const invoice = useTranslations('invoice');
   const format = useFormatter();
   return (
     <div className="space-y-1">
@@ -331,6 +336,15 @@ export function OrderHeading({
         <h2 className="text-h2">{t('title', { number: order.number })}</h2>
         <OrderStatusBadge status={order.status} />
         {extra}
+        {invoiceHref !== undefined && (
+          <Link
+            href={invoiceHref}
+            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'ms-auto' })}
+          >
+            <FileText aria-hidden="true" />
+            {invoice('open')}
+          </Link>
+        )}
       </div>
       <p className="text-body-sm text-muted-foreground">
         {order.sellerName} ·{' '}

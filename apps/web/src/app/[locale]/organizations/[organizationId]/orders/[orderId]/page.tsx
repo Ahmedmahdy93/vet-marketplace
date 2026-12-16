@@ -14,7 +14,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 import { resolveLocale } from '@/i18n/server';
 import { price } from '@/lib/money';
 import { cancelOrder, reorder, requestProofUpload, sendProof } from '@/lib/orders/actions';
-import { buyerProofPath, ordersPath } from '@/lib/orders/forms';
+import { buyerProofPath, hasInvoice, invoicePath, ordersPath } from '@/lib/orders/forms';
 import { loadOrder, loadOrderPayment } from '@/lib/orders/server';
 import { loadRegions } from '@/lib/organizations/server';
 
@@ -53,7 +53,12 @@ export default async function OrderPage({ params }: PageProps) {
 
   return (
     <>
-      <OrderHeading order={order} backHref={ordersPath(organizationId)} backLabel={t('back')} />
+      <OrderHeading
+        order={order}
+        backHref={ordersPath(organizationId)}
+        backLabel={t('back')}
+        invoiceHref={hasInvoice(order.status) ? invoicePath(organizationId, order.id) : undefined}
+      />
       <OrderLines order={order} locale={locale} />
 
       <PaymentOverview

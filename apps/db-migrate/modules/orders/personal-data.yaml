@@ -12,6 +12,15 @@ columns:
   orders.seller_tax_number:
     erasure: keep
     note: The seller's tax registration on the day of the sale, kept as long as tax law requires.
+  orders.seller_legal_name:
+    erasure: keep
+    note: The seller's registered business name on the day of the sale, printed on the invoice.
+  orders.seller_city:
+    erasure: keep
+    note: The seller's registered address on the day of the sale, printed on the invoice.
+  orders.seller_address_line:
+    erasure: keep
+    note: As seller_city.
   orders.buyer_tax_number:
     erasure: keep
     note: The buyer's tax registration on the day of the sale, kept as long as tax law requires.
