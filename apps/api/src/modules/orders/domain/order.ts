@@ -59,6 +59,14 @@ export interface ShipTo {
   readonly phone: string;
 }
 
+/** The store's registered address as the order copied it. */
+export interface SellerAddress {
+  /** A governorate code from Platform, such as EG-C. */
+  readonly regionCode: string;
+  readonly city: string;
+  readonly addressLine: string;
+}
+
 export interface Order {
   readonly id: string;
   /** The checkout number and the order's position in it, such as 1042-1. */
@@ -80,6 +88,11 @@ export interface Order {
   readonly roundingAmount: Money;
   readonly shipTo: ShipTo;
   readonly sellerTaxNumber: string | null;
+  /** The store's registered business name, which its invoice prints; null on orders placed before it was copied. */
+  readonly sellerLegalName: string | null;
+  readonly sellerCommercialRegisterNumber: string | null;
+  /** The store's registered address, which its invoice prints; null on orders placed before it was copied. */
+  readonly sellerAddress: SellerAddress | null;
   readonly buyerTaxNumber: string | null;
   /** The user who checked out. */
   readonly placedBy: string;

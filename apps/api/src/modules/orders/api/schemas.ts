@@ -1,5 +1,6 @@
 import { MoneyAmount, PercentAmount } from '@vet/contracts';
 import { z } from 'zod';
+import { INVOICED_STATUSES } from '../domain/invoice.js';
 import {
   MANUAL_STATUSES,
   MAX_COURIER_NAME_LENGTH,
@@ -225,6 +226,102 @@ export const OrderSummaryPageResponse = z
     nextCursor: z.uuid().nullable(),
   })
   .meta({ id: 'OrderSummaryPage' });
+
+/** What the three invoice routes (buyer, store, staff) say about the document they answer. */
+export const INVOICE_DESCRIPTION =
+  "The order's invoice, the same document for the buyer, the store and staff: the store's legal and trade names, registers and address and the buyer's name, tax number and delivery address as the order copied them, the lines with the product and pack names in every language, the totals and the return rule. It carries the order's number and is dated by the delivery. 409 orders.invoice_not_available until the order is delivered, and for an order that ended without a delivery.";
+
+const InvoiceNames = z.record(z.string(), z.string()).meta({
+  description:
+    'Keyed by language code: the name in each language of the invoice that has one, the default (Arabic) first.',
+});
+
+export const InvoiceAddressResponse = z
+  .strictObject({
+    regionCode: z.string(),
+    regionNames: InvoiceNames.meta({ description: "The governorate's name in each language." }),
+    city: z.string(),
+    addressLine: z.string(),
+  })
+  .meta({ id: 'InvoiceAddress' });
+
+export const OrderInvoiceLineResponse = z
+  .strictObject({
+    position: z.int().min(1),
+    productId: z.uuid(),
+    itemCode: z.string().nullable().meta({ description: 'The barcode, when the product had one.' }),
+    productNames: InvoiceNames.meta({
+      description: 'The name in each language, as it was when the order was placed.',
+    }),
+    packQuantity: z.int().min(1).nullable(),
+    packUnit: z
+      .strictObject({ code: z.string(), names: InvoiceNames })
+      .nullable()
+      .meta({ description: "The pack's unit, such as ml, with its name in each language." }),
+    quantity: z.int().min(1),
+    unitPrice: MoneyAmount.meta({ description: 'The price charged per pack, after the tier.' }),
+    lineTotal: MoneyAmount,
+    vatPercent: PercentAmount.nullable(),
+    vatAmount: MoneyAmount.nullable().meta({ description: 'Empty until VAT is itemized.' }),
+  })
+  .meta({ id: 'OrderInvoiceLine' });
+
+export const OrderInvoiceResponse = z
+  .strictObject({
+    orderId: z.uuid(),
+    number: z.string().meta({
+      description: "The order's number, which numbers its invoice too, such as 1042-1.",
+    }),
+    status: z.enum(INVOICED_STATUSES),
+    placedAt: moment.meta({ description: 'When the order was placed: the date of the sale.' }),
+    deliveredAt: moment.meta({
+      description: 'When the order was delivered: the date of the invoice.',
+    }),
+    paymentMethod: z.enum(PAYMENT_METHODS),
+    languages: z.array(z.string()).meta({
+      description:
+        'The languages the names are given in, the default (Arabic) first; the invoice prints its labels in all of them.',
+    }),
+    seller: z.strictObject({
+      id: z.uuid(),
+      storeName: z.string().meta({ description: 'The trade name the buyer saw.' }),
+      legalName: z.string().nullable().meta({
+        description:
+          'The registered business name, as it was when the order was placed; null on orders placed before stores were copied onto orders in full.',
+      }),
+      taxNumber: z.string().nullable(),
+      commercialRegisterNumber: z.string().nullable(),
+      address: InvoiceAddressResponse.nullable().meta({
+        description: "The store's registered address, as it was when the order was placed.",
+      }),
+      isPlatform: z.boolean(),
+    }),
+    buyer: z.strictObject({
+      organizationId: z.uuid(),
+      name: z
+        .string()
+        .meta({ description: "The buyer's name as it was when the order was placed." }),
+      taxNumber: z.string().nullable(),
+    }),
+    shipTo: z.strictObject({
+      ...InvoiceAddressResponse.shape,
+      contactName: z.string(),
+      phone: z.string(),
+    }),
+    lines: z.array(OrderInvoiceLineResponse),
+    totals: z.strictObject({
+      linesTotal: MoneyAmount,
+      vatTotal: MoneyAmount.meta({ description: 'Zero until VAT is itemized.' }),
+      deliveryFee: MoneyAmount,
+      roundingAmount: MoneyAmount,
+      totalDue: MoneyAmount.meta({ description: 'lines + delivery fee + rounding.' }),
+    }),
+    claimWindowDays: z.int().min(0).meta({
+      description:
+        'How many days after the delivery a defective or expired pack may be claimed: the return rule the invoice states.',
+    }),
+  })
+  .meta({ id: 'OrderInvoice' });
 
 export const OrderResponse = z
   .strictObject({

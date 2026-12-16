@@ -199,6 +199,16 @@ export class OrderPlacement {
           phone: shipTo.phone,
         },
         sellerTaxNumber: billing?.taxNumber ?? null,
+        sellerLegalName: billing?.legalName ?? null,
+        sellerCommercialRegisterNumber: billing?.commercialRegisterNumber ?? null,
+        sellerAddress:
+          billing === undefined
+            ? null
+            : {
+                regionCode: billing.regionCode,
+                city: billing.city,
+                addressLine: billing.addressLine,
+              },
         buyerTaxNumber: organization.taxNumber,
         placedBy: input.placedBy,
       });

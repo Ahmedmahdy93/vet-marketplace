@@ -5,7 +5,9 @@ import { SalesNav } from '@/components/admin/sales-nav';
 export default function SalesLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <SalesNav />
+      <div className="print:hidden">
+        <SalesNav />
+      </div>
       <div className="space-y-6">{children}</div>
     </>
   );

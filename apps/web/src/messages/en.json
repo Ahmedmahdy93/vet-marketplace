@@ -2161,6 +2161,46 @@
       "rejected": "Rejected: {reason}"
     }
   },
+  "invoice": {
+    "pageTitle": "Invoice {number}",
+    "back": "Back to order {number}",
+    "print": "Print or save as PDF",
+    "open": "Invoice",
+    "screenNote": "The invoice is in Arabic and English. Print it to keep a copy, or choose Save as PDF in the print window.",
+    "title": "Invoice",
+    "number": "Invoice number",
+    "date": "Invoice date",
+    "orderDate": "Order date",
+    "paymentMethod": "Payment",
+    "paymentMethods": {
+      "cod": "Cash on delivery",
+      "instapay": "InstaPay transfer"
+    },
+    "seller": "Seller",
+    "legalName": "Registered name",
+    "tradeName": "Trade name",
+    "commercialRegister": "Commercial register no.",
+    "taxNumber": "Tax registration no.",
+    "address": "Address",
+    "notRecorded": "Not recorded",
+    "buyer": "Buyer",
+    "deliveredTo": "Delivered to",
+    "receivedBy": "Contact",
+    "item": "Item",
+    "barcode": "Barcode",
+    "pack": "Pack",
+    "quantity": "Qty",
+    "unitPrice": "Unit price",
+    "vatPercent": "VAT rate",
+    "vatAmount": "VAT",
+    "amount": "Amount",
+    "linesTotal": "Subtotal",
+    "vatTotal": "VAT",
+    "deliveryFee": "Delivery",
+    "rounding": "Rounding",
+    "totalDue": "Total due",
+    "returns": "Returns: defective or expired packs only, through a claim on the platform within {count, plural, one {{n} day} other {{n} days}} of the delivery."
+  },
   "orderDesk": {
     "steps": {
       "accepted": {

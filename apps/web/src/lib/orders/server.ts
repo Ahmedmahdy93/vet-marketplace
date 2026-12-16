@@ -7,11 +7,20 @@ import { isApiError, unwrap } from '@/lib/api/problem';
 import type { components } from '@/lib/api/schema';
 import { serverApi } from '@/lib/api/server';
 import type { Organization } from '@/lib/organizations/server';
-import { CART_ENTRY_PATH, cartPath, type OrderFilter, orderPath, ordersPath } from './forms';
+import {
+  CART_ENTRY_PATH,
+  cartPath,
+  invoicePath,
+  type OrderFilter,
+  orderPath,
+  ordersPath,
+} from './forms';
 
 export type Cart = components['schemas']['Cart'];
 export type CartGroup = components['schemas']['CartGroup'];
 export type CartLine = components['schemas']['CartLine'];
+export type Invoice = components['schemas']['OrderInvoice'];
+export type InvoiceLine = components['schemas']['OrderInvoiceLine'];
 export type Order = components['schemas']['Order'];
 export type OrderSummary = components['schemas']['OrderSummary'];
 export type Payment = components['schemas']['Payment'];
@@ -53,6 +62,24 @@ async function orNotFound<T>(call: Promise<T>): Promise<T> {
     return await call;
   } catch (error) {
     if (isApiError(error) && error.problem.status === 404) notFound();
+    throw error;
+  }
+}
+
+/**
+ * For an invoice page: the API's 404 (another organization's or store's order, or none) and its
+ * 409 for an order that has no invoice (not delivered yet, or never) both show the not-found page.
+ */
+export async function invoiceOrNotFound<T>(call: Promise<T>): Promise<T> {
+  try {
+    return await call;
+  } catch (error) {
+    if (
+      isApiError(error) &&
+      (error.problem.status === 404 || error.problem.code === 'orders.invoice_not_available')
+    ) {
+      notFound();
+    }
     throw error;
   }
 }
@@ -132,3 +159,23 @@ export async function loadOrderPayment(
     ),
   );
 }
+
+/** The order's invoice, once it is delivered. */
+export const loadInvoice = cache(
+  async (locale: Locale, organizationId: string, orderId: string): Promise<Invoice> => {
+    const path = invoicePath(organizationId, orderId);
+    const api = await signedInApi(locale, path);
+    return orSignIn(
+      locale,
+      path,
+      invoiceOrNotFound(
+        unwrap(
+          api.GET(
+            '/v1/organizations/{organizationId}/orders/{orderId}/invoice',
+            orderParams(organizationId, orderId),
+          ),
+        ),
+      ),
+    );
+  },
+);

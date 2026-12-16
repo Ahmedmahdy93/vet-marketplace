@@ -20,4 +20,6 @@ export const orders = {
   reason_required: def(422),
   /** An InstaPay order ships once its payment is confirmed. */
   payment_not_confirmed: def(409),
+  /** An order has an invoice once it is delivered; `status` is the order's. */
+  invoice_not_available: def<{ status: string }>(409),
 } as const;

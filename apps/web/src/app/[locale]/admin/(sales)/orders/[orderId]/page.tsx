@@ -22,7 +22,14 @@ import {
   rejectDeskProof,
 } from '@/lib/orders/desk-actions';
 import { loadDeskOrder, loadDeskOrderPayment } from '@/lib/orders/desk-server';
-import { deskOrdersHref, deskOrdersPath, deskProofPath, stepsOf } from '@/lib/orders/forms';
+import {
+  deskInvoicePath,
+  deskOrdersHref,
+  deskOrdersPath,
+  deskProofPath,
+  hasInvoice,
+  stepsOf,
+} from '@/lib/orders/forms';
 import { loadRegions } from '@/lib/region/server';
 import { sellerPath } from '@/lib/sellers/forms';
 
@@ -67,6 +74,7 @@ export default async function DeskOrderPage({ params }: PageProps) {
         order={order}
         backHref={deskOrdersPath()}
         backLabel={t('back')}
+        invoiceHref={hasInvoice(order.status) ? deskInvoicePath(order.id) : undefined}
         extra={
           order.overdue !== undefined &&
           order.overdue !== null && (

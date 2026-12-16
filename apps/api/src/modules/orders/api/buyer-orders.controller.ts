@@ -4,12 +4,15 @@ import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
 import { OrderCommands } from '../application/order-commands.js';
+import { OrderInvoices } from '../application/order-invoices.js';
 import { OrderReads } from '../application/order-reads.js';
-import { orderBody, pageBody } from './bodies.js';
+import { invoiceBody, orderBody, pageBody } from './bodies.js';
 import { OrderScope } from './order-scope.js';
 import {
   BuyerCancelOrderRequest,
+  INVOICE_DESCRIPTION,
   OrderIdParam,
+  OrderInvoiceResponse,
   OrderListQuery,
   OrderResponse,
   OrderSummaryPageResponse,
@@ -23,6 +26,7 @@ export class BuyerOrdersController {
   constructor(
     private readonly reads: OrderReads,
     private readonly commands: OrderCommands,
+    private readonly invoices: OrderInvoices,
     private readonly scope: OrderScope,
   ) {}
 
@@ -57,6 +61,21 @@ export class BuyerOrdersController {
     await this.scope.enterOrganization(principal, organizationId);
     const view = await this.reads.forOrganization(organizationId, orderId);
     return orderBody(view, 'buyer', await this.scope.languageOrder());
+  }
+
+  @Get(':orderId/invoice')
+  @ApiOperation({
+    summary: "An order's invoice",
+    description: `${INVOICE_DESCRIPTION} 404 for another organization's order.`,
+  })
+  @ApiOkResponse({ description: 'The invoice.', standardSchema: OrderInvoiceResponse })
+  async invoice(
+    @Param('organizationId', { schema: OrganizationIdParam }) organizationId: string,
+    @Param('orderId', { schema: OrderIdParam }) orderId: string,
+    @CurrentUser() principal: Principal,
+  ): Promise<z.infer<typeof OrderInvoiceResponse>> {
+    await this.scope.enterOrganization(principal, organizationId);
+    return invoiceBody(await this.invoices.forOrganization(organizationId, orderId));
   }
 
   @Post(':orderId/cancel')

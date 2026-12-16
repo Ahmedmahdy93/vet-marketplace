@@ -20723,6 +20723,112 @@
         "tags": ["BuyerOrders"]
       }
     },
+    "/v1/organizations/{organizationId}/orders/{orderId}/invoice": {
+      "get": {
+        "description": "The order's invoice, the same document for the buyer, the store and staff: the store's legal and trade names, registers and address and the buyer's name, tax number and delivery address as the order copied them, the lines with the product and pack names in every language, the totals and the return rule. It carries the order's number and is dated by the delivery. 409 orders.invoice_not_available until the order is delivered, and for an order that ended without a delivery. 404 for another organization's order.",
+        "operationId": "buyerOrders.invoice",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderInvoice"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An order's invoice",
+        "tags": ["BuyerOrders"]
+      }
+    },
     "/v1/organizations/{organizationId}/orders/{orderId}/cancel": {
       "post": {
         "description": "While the seller has not shipped it: the held stock is freed and the seller is told, with the reason if one is given. 409 orders.invalid_status_transition once it shipped or ended, 409 common.version_conflict for a stale version.",
@@ -21106,6 +21212,112 @@
           }
         ],
         "summary": "One order",
+        "tags": ["SellerOrders"]
+      }
+    },
+    "/v1/sellers/{sellerId}/orders/{orderId}/invoice": {
+      "get": {
+        "description": "The order's invoice, the same document for the buyer, the store and staff: the store's legal and trade names, registers and address and the buyer's name, tax number and delivery address as the order copied them, the lines with the product and pack names in every language, the totals and the return rule. It carries the order's number and is dated by the delivery. 409 orders.invoice_not_available until the order is delivered, and for an order that ended without a delivery. 404 for another store's order.",
+        "operationId": "sellerOrders.invoice",
+        "parameters": [
+          {
+            "name": "sellerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderInvoice"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An order's invoice",
         "tags": ["SellerOrders"]
       }
     },
@@ -22180,6 +22392,102 @@
           }
         ],
         "summary": "One order",
+        "tags": ["AdminOrders"]
+      }
+    },
+    "/v1/admin/orders/{orderId}/invoice": {
+      "get": {
+        "description": "The order's invoice, the same document for the buyer, the store and staff: the store's legal and trade names, registers and address and the buyer's name, tax number and delivery address as the order copied them, the lines with the product and pack names in every language, the totals and the return rule. It carries the order's number and is dated by the delivery. 409 orders.invoice_not_available until the order is delivered, and for an order that ended without a delivery.",
+        "operationId": "adminOrders.invoice",
+        "parameters": [
+          {
+            "name": "orderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The invoice.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderInvoice"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "An order's invoice",
         "tags": ["AdminOrders"]
       }
     },
@@ -34476,6 +34784,32 @@
         "required": ["id", "role", "createdAt", "expiresAt", "code"],
         "additionalProperties": false
       },
+      "InvoiceAddress": {
+        "type": "object",
+        "properties": {
+          "regionCode": {
+            "type": "string"
+          },
+          "regionNames": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The governorate's name in each language."
+          },
+          "city": {
+            "type": "string"
+          },
+          "addressLine": {
+            "type": "string"
+          }
+        },
+        "required": ["regionCode", "regionNames", "city", "addressLine"],
+        "additionalProperties": false
+      },
       "Language": {
         "type": "object",
         "properties": {
@@ -35060,6 +35394,321 @@
           "shipment",
           "awaitingPayment",
           "nextStatuses"
+        ],
+        "additionalProperties": false
+      },
+      "OrderInvoice": {
+        "type": "object",
+        "properties": {
+          "orderId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "number": {
+            "type": "string",
+            "description": "The order's number, which numbers its invoice too, such as 1042-1."
+          },
+          "status": {
+            "type": "string",
+            "enum": ["delivered", "closed"]
+          },
+          "placedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "description": "When the order was placed: the date of the sale."
+          },
+          "deliveredAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "description": "When the order was delivered: the date of the invoice."
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": ["cod", "instapay"]
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The languages the names are given in, the default (Arabic) first; the invoice prints its labels in all of them."
+          },
+          "seller": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "storeName": {
+                "type": "string",
+                "description": "The trade name the buyer saw."
+              },
+              "legalName": {
+                "description": "The registered business name, as it was when the order was placed; null on orders placed before stores were copied onto orders in full.",
+                "type": ["string", "null"]
+              },
+              "taxNumber": {
+                "type": ["string", "null"]
+              },
+              "commercialRegisterNumber": {
+                "type": ["string", "null"]
+              },
+              "address": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/InvoiceAddress"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The store's registered address, as it was when the order was placed."
+              },
+              "isPlatform": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "storeName",
+              "legalName",
+              "taxNumber",
+              "commercialRegisterNumber",
+              "address",
+              "isPlatform"
+            ],
+            "additionalProperties": false
+          },
+          "buyer": {
+            "type": "object",
+            "properties": {
+              "organizationId": {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              "name": {
+                "type": "string",
+                "description": "The buyer's name as it was when the order was placed."
+              },
+              "taxNumber": {
+                "type": ["string", "null"]
+              }
+            },
+            "required": ["organizationId", "name", "taxNumber"],
+            "additionalProperties": false
+          },
+          "shipTo": {
+            "type": "object",
+            "properties": {
+              "regionCode": {
+                "type": "string"
+              },
+              "regionNames": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string"
+                },
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "description": "The governorate's name in each language."
+              },
+              "city": {
+                "type": "string"
+              },
+              "addressLine": {
+                "type": "string"
+              },
+              "contactName": {
+                "type": "string"
+              },
+              "phone": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "regionCode",
+              "regionNames",
+              "city",
+              "addressLine",
+              "contactName",
+              "phone"
+            ],
+            "additionalProperties": false
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderInvoiceLine"
+            }
+          },
+          "totals": {
+            "type": "object",
+            "properties": {
+              "linesTotal": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "vatTotal": {
+                "description": "Zero until VAT is itemized.",
+                "$ref": "#/components/schemas/Money"
+              },
+              "deliveryFee": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "roundingAmount": {
+                "$ref": "#/components/schemas/Money"
+              },
+              "totalDue": {
+                "description": "lines + delivery fee + rounding.",
+                "$ref": "#/components/schemas/Money"
+              }
+            },
+            "required": ["linesTotal", "vatTotal", "deliveryFee", "roundingAmount", "totalDue"],
+            "additionalProperties": false
+          },
+          "claimWindowDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "How many days after the delivery a defective or expired pack may be claimed: the return rule the invoice states."
+          }
+        },
+        "required": [
+          "orderId",
+          "number",
+          "status",
+          "placedAt",
+          "deliveredAt",
+          "paymentMethod",
+          "languages",
+          "seller",
+          "buyer",
+          "shipTo",
+          "lines",
+          "totals",
+          "claimWindowDays"
+        ],
+        "additionalProperties": false
+      },
+      "OrderInvoiceLine": {
+        "type": "object",
+        "properties": {
+          "position": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "itemCode": {
+            "description": "The barcode, when the product had one.",
+            "type": ["string", "null"]
+          },
+          "productNames": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The name in each language, as it was when the order was placed."
+          },
+          "packQuantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "packUnit": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "names": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "description": "Keyed by language code: the name in each language of the invoice that has one, the default (Arabic) first."
+                  }
+                },
+                "required": ["code", "names"],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pack's unit, such as ml, with its name in each language."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
+          "unitPrice": {
+            "description": "The price charged per pack, after the tier.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "lineTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "vatPercent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Percent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vatAmount": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Empty until VAT is itemized."
+          }
+        },
+        "required": [
+          "position",
+          "productId",
+          "itemCode",
+          "productNames",
+          "packQuantity",
+          "packUnit",
+          "quantity",
+          "unitPrice",
+          "lineTotal",
+          "vatPercent",
+          "vatAmount"
         ],
         "additionalProperties": false
       },

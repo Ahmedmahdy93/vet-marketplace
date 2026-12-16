@@ -83,9 +83,14 @@ export interface Orders {
   placedAt: Generated<Timestamp>;
   placedBy: string;
   roundingAmount: Generated<DecimalString>;
+  sellerAddressLine: string | null;
+  sellerCity: string | null;
+  sellerCommercialRegisterNumber: string | null;
   sellerId: string;
   sellerIsPlatform: Generated<boolean>;
+  sellerLegalName: string | null;
   sellerName: string;
+  sellerRegionCode: string | null;
   sellerTaxNumber: string | null;
   shipToAddressLine: string;
   shipToCity: string;

@@ -8,9 +8,10 @@ import type { ApiClient } from '@/lib/api/client';
 import { isApiError, unwrap } from '@/lib/api/problem';
 import type { components } from '@/lib/api/schema';
 import { serverApi } from '@/lib/api/server';
-import { myOrderPath, myOrdersPath, myPaymentsPath } from '@/lib/seller/forms';
+import { myInvoicePath, myOrderPath, myOrdersPath, myPaymentsPath } from '@/lib/seller/forms';
 import { sellerPath } from '@/lib/sellers/forms';
 import {
+  deskInvoicePath,
   type DeskOrderFilter,
   deskOrderPath,
   deskOrderQuery,
@@ -19,7 +20,13 @@ import {
   type PaymentFilter,
   paymentQuery,
 } from './forms';
-import type { Order, OrderSummary, Payment } from './server';
+import {
+  type Invoice,
+  invoiceOrNotFound,
+  type Order,
+  type OrderSummary,
+  type Payment,
+} from './server';
 
 export type PaymentMethods = components['schemas']['PaymentMethods'];
 
@@ -86,6 +93,25 @@ export const loadMyOrder = cache(
       orNotFound(
         unwrap(
           api.GET('/v1/sellers/{sellerId}/orders/{orderId}', {
+            params: { path: { sellerId, orderId } },
+          }),
+        ),
+      ),
+    );
+  },
+);
+
+/** The order's invoice as the store's team prints it, once the order is delivered. */
+export const loadMyInvoice = cache(
+  async (locale: Locale, sellerId: string, orderId: string): Promise<Invoice> => {
+    const path = myInvoicePath(sellerId, orderId);
+    const api = await signedInApi(locale, path);
+    return orSignIn(
+      locale,
+      path,
+      invoiceOrNotFound(
+        unwrap(
+          api.GET('/v1/sellers/{sellerId}/orders/{orderId}/invoice', {
             params: { path: { sellerId, orderId } },
           }),
         ),
@@ -175,6 +201,19 @@ export const loadDeskOrder = cache(async (locale: Locale, orderId: string): Prom
     locale,
     path,
     orNotFound(unwrap(api.GET('/v1/admin/orders/{orderId}', { params: { path: { orderId } } }))),
+  );
+});
+
+/** The order's invoice for staff, once the order is delivered. */
+export const loadDeskInvoice = cache(async (locale: Locale, orderId: string): Promise<Invoice> => {
+  const path = deskInvoicePath(orderId);
+  const api = await staffApi(locale, path);
+  return orSignIn(
+    locale,
+    path,
+    invoiceOrNotFound(
+      unwrap(api.GET('/v1/admin/orders/{orderId}/invoice', { params: { path: { orderId } } })),
+    ),
   );
 });
 

@@ -2161,6 +2161,46 @@
       "rejected": "مرفوض: {reason}"
     }
   },
+  "invoice": {
+    "pageTitle": "فاتورة {number}",
+    "back": "العودة إلى الطلب {number}",
+    "print": "اطبع أو احفظ PDF",
+    "open": "الفاتورة",
+    "screenNote": "الفاتورة بالعربية والإنجليزية. اطبعها لتحتفظ بنسخة، أو اختر الحفظ بصيغة PDF من نافذة الطباعة.",
+    "title": "فاتورة",
+    "number": "رقم الفاتورة",
+    "date": "تاريخ الفاتورة",
+    "orderDate": "تاريخ الطلب",
+    "paymentMethod": "طريقة الدفع",
+    "paymentMethods": {
+      "cod": "الدفع عند الاستلام",
+      "instapay": "تحويل إنستاباي"
+    },
+    "seller": "البائع",
+    "legalName": "الاسم المسجل",
+    "tradeName": "الاسم التجاري",
+    "commercialRegister": "رقم السجل التجاري",
+    "taxNumber": "رقم التسجيل الضريبي",
+    "address": "العنوان",
+    "notRecorded": "غير مسجل",
+    "buyer": "المشتري",
+    "deliveredTo": "عنوان التسليم",
+    "receivedBy": "المستلم",
+    "item": "الصنف",
+    "barcode": "الباركود",
+    "pack": "العبوة",
+    "quantity": "الكمية",
+    "unitPrice": "سعر الوحدة",
+    "vatPercent": "نسبة الضريبة",
+    "vatAmount": "الضريبة",
+    "amount": "القيمة",
+    "linesTotal": "إجمالي الأصناف",
+    "vatTotal": "ضريبة القيمة المضافة",
+    "deliveryFee": "التوصيل",
+    "rounding": "التقريب",
+    "totalDue": "الإجمالي المستحق",
+    "returns": "الاسترجاع: للعبوات التالفة أو منتهية الصلاحية فقط، بشكوى على المنصة خلال {count, plural, one {يوم واحد} two {يومين} few {{n} أيام} many {{n} يومًا} other {{n} يوم}} من التسليم."
+  },
   "orderDesk": {
     "steps": {
       "accepted": {

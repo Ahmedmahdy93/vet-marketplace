@@ -4,7 +4,7 @@ import { ModuleDatabase } from '../../shared/database/module-database.js';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/database/unit-of-work.js';
 import { EventsModule } from '../../shared/events/events.module.js';
 import { ModuleOutbox } from '../../shared/events/module-outbox.js';
-import { CatalogModule, CatalogProducts } from '../catalog/index.js';
+import { CatalogModule, CatalogProducts, CatalogTerms } from '../catalog/index.js';
 import { CommissionModule, CommissionRates } from '../commission/index.js';
 import {
   OrganizationAccess,
@@ -12,7 +12,7 @@ import {
   OrganizationsModule,
 } from '../organizations/index.js';
 import { OrderPayments, PaymentsModule } from '../payments/index.js';
-import { Languages, PlatformModule, Settings, TaxRates } from '../platform/index.js';
+import { Languages, PlatformModule, Regions, Settings, TaxRates } from '../platform/index.js';
 import { SellerAccess, SellerDirectory, SellersModule } from '../sellers/index.js';
 import { AdminOrdersController } from './api/admin-orders.controller.js';
 import { BuyerOrdersController } from './api/buyer-orders.controller.js';
@@ -21,6 +21,7 @@ import { SellerOrdersController } from './api/seller-orders.controller.js';
 import { OrderCommands } from './application/order-commands.js';
 import { OrderDeadlines } from './application/order-deadlines.js';
 import { OrderDirectory } from './application/order-directory.js';
+import { OrderInvoices } from './application/order-invoices.js';
 import { OrderLineDirectory } from './application/order-lines.js';
 import { OrderPlacement } from './application/order-placement.js';
 import { OrderReads } from './application/order-reads.js';
@@ -30,15 +31,20 @@ import {
   EVENT_PUBLISHER,
   type EventPublisher,
   LANGUAGE_ORDER,
+  type LanguageOrder,
   ORDERS_REPOSITORY,
   type OrdersRepository,
   ORGANIZATION_ACCESS,
   ORGANIZATION_SOURCE,
   type OrganizationSource,
+  PACK_UNIT_SOURCE,
+  type PackUnitSource,
   PAYMENT_CHECK,
   type PaymentCheck,
   PRODUCT_SNAPSHOTS,
   type ProductSnapshots,
+  REGION_NAME_SOURCE,
+  type RegionNameSource,
   SELLER_ACCESS,
   SELLER_SOURCE,
   type SellerSource,
@@ -59,10 +65,12 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
  * OrderDeliveryFailed, OrderCancelled, OrderClosed, OrderOverdue and AuditRecorded. Asks Catalog
  * for the products a line copies (`CatalogProducts`), Platform for the VAT percent of the day,
  * the language order and the order settings (`TaxRates`, `Languages`, `Settings`), Commission for
- * the percent in effect (`CommissionRates`), Sellers for the store's name and tax number and who
- * may act for it (`SellerDirectory`, `SellerAccess`), Organizations for the buyer's name, tax
+ * the percent in effect (`CommissionRates`), Sellers for the store's names, registers and address
+ * and who may act for it (`SellerDirectory`, `SellerAccess`), Organizations for the buyer's name, tax
  * number and address and who may act for it (`OrganizationDirectory`, `OrganizationAccess`), and
- * Payments whether an InstaPay order's payment is in before it ships (`OrderPayments`). Checkout
+ * Payments whether an InstaPay order's payment is in before it ships (`OrderPayments`); an
+ * invoice prints the governorates' names from Platform (`Regions`) and the pack units' from Catalog
+ * (`CatalogTerms`) in every language. Checkout
  * places orders through `OrderPlacement`; Notifications asks `OrderDirectory` who an order
  * concerns; Claims reads an order's lines and its delivery through `OrderLineDirectory`.
  */
@@ -92,6 +100,8 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     { provide: ORGANIZATION_ACCESS, useExisting: OrganizationAccess },
     { provide: SELLER_ACCESS, useExisting: SellerAccess },
     { provide: LANGUAGE_ORDER, useExisting: Languages },
+    { provide: REGION_NAME_SOURCE, useExisting: Regions },
+    { provide: PACK_UNIT_SOURCE, useExisting: CatalogTerms },
     { provide: SETTINGS_SOURCE, useExisting: Settings },
     { provide: PAYMENT_CHECK, useExisting: OrderPayments },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
@@ -133,6 +143,23 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
       useFactory: (orders: OrdersRepository, payments: PaymentCheck) =>
         new OrderReads(orders, payments),
       inject: [ORDERS_REPOSITORY, PAYMENT_CHECK],
+    },
+    {
+      provide: OrderInvoices,
+      useFactory: (
+        orders: OrdersRepository,
+        languages: LanguageOrder,
+        regions: RegionNameSource,
+        packUnits: PackUnitSource,
+        settings: SettingsSource,
+      ) => new OrderInvoices(orders, languages, regions, packUnits, settings),
+      inject: [
+        ORDERS_REPOSITORY,
+        LANGUAGE_ORDER,
+        REGION_NAME_SOURCE,
+        PACK_UNIT_SOURCE,
+        SETTINGS_SOURCE,
+      ],
     },
     {
       provide: OrderDirectory,
