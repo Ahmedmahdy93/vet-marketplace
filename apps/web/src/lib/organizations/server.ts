@@ -5,14 +5,12 @@ import type { Locale } from '@/i18n/routing';
 import { orSignIn, signedInApi } from '@/lib/account/server';
 import { isApiError, unwrap } from '@/lib/api/problem';
 import type { components } from '@/lib/api/schema';
-import { serverApi } from '@/lib/api/server';
 import { organizationPath } from './forms';
 
 export type Organization = components['schemas']['Organization'];
 export type Address = components['schemas']['Address'];
 export type Member = components['schemas']['Member'];
 export type Invite = components['schemas']['Invite'];
-export type Region = components['schemas']['Region'];
 
 const pathParams = (organizationId: string) => ({ params: { path: { organizationId } } });
 
@@ -71,9 +69,4 @@ export async function loadInvites(locale: Locale, organizationId: string): Promi
   return invites;
 }
 
-/** The 27 governorates in the page's language, as the API orders them. */
-export const loadRegions = cache(async (locale: Locale): Promise<Region[]> => {
-  const api = await serverApi({ lang: locale });
-  const { regions } = await unwrap(api.GET('/v1/regions'));
-  return regions;
-});
+export { loadRegions, type Region } from '@/lib/region/server';

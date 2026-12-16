@@ -373,6 +373,9 @@ importers:
       '@vet/design-tokens':
         specifier: workspace:*
         version: link:../../packages/design-tokens
+      '@vet/money':
+        specifier: workspace:*
+        version: link:../../packages/money
       class-variance-authority:
         specifier: ^0.7.1
         version: 0.7.1

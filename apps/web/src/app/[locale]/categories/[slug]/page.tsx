@@ -2,21 +2,22 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/storefront/breadcrumbs';
 import { CategoryChips } from '@/components/storefront/category-grid';
-import { ProductGrid } from '@/components/storefront/product-grid';
+import { ProductListing } from '@/components/storefront/product-listing';
 import { permanentRedirect } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import {
   alternatesFor,
   breadcrumbJsonLd,
-  cursorParam,
   jsonLdScript,
   localizedUrlPath,
   metaDescription,
   publicCategoryPath,
   slugParam,
-  withCursor,
 } from '@/lib/catalog/public';
-import { loadCategory, loadPublicProducts } from '@/lib/catalog/public-server';
+import { loadCategory } from '@/lib/catalog/public-server';
+import { currentRegion } from '@/lib/region/server';
+import { apiQuery } from '@/lib/search/params';
+import { listingParams, searchProducts } from '@/lib/search/server';
 import { webUrl } from '@/lib/web-url';
 
 interface PageProps {
@@ -38,8 +39,9 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 }
 
 /**
- * One category and its published products. An old address (a renamed slug) redirects for good
- * to the current one, so links and search results keep working.
+ * One category and its published products (sub-categories included), with the offers in the
+ * buyer's governorate and the filters. An old address (a renamed slug) redirects for good to
+ * the current one, so links and search results keep working.
  */
 export default async function CategoryPage({ params, searchParams }: PageProps) {
   const locale = await resolveLocale(params);
@@ -48,28 +50,29 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
   if (category.slug !== slug) {
     permanentRedirect({ href: publicCategoryPath(category.slug), locale });
   }
-  const cursor = cursorParam(await searchParams);
-  const [{ products, nextCursor }, t] = await Promise.all([
-    loadPublicProducts(locale, {
-      categoryId: category.id,
-      ...(cursor !== undefined && { cursor }),
-    }),
-    getTranslations('catalog'),
+  const path = publicCategoryPath(category.slug);
+  const listing = listingParams(locale, path, await searchParams);
+  const region = await currentRegion(locale);
+  const [result, t] = await Promise.all([
+    searchProducts(
+      locale,
+      apiQuery(listing, { categoryId: category.id, regionCode: region?.code }),
+    ),
+    getTranslations(),
   ]);
   const crumbs: BreadcrumbItem[] = [
-    { name: t('breadcrumbs.home'), href: '/' },
-    { name: t('categories.title'), href: publicCategoryPath() },
+    { name: t('catalog.breadcrumbs.home'), href: '/' },
+    { name: t('catalog.categories.title'), href: publicCategoryPath() },
     ...(category.parent === null
       ? []
       : [{ name: category.parent.name, href: publicCategoryPath(category.parent.slug) }]),
     { name: category.name },
   ];
   const base = webUrl();
-  const path = publicCategoryPath(category.slug);
 
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
-      <Breadcrumbs label={t('breadcrumbs.label')} items={crumbs} />
+      <Breadcrumbs label={t('catalog.breadcrumbs.label')} items={crumbs} />
       <h1 className="mt-4 text-h1" lang={category.language}>
         {category.name}
       </h1>
@@ -80,13 +83,19 @@ export default async function CategoryPage({ params, searchParams }: PageProps) 
       )}
       {category.children.length > 0 && (
         <div className="mt-6">
-          <CategoryChips categories={category.children} label={t('categories.subcategories')} />
+          <CategoryChips
+            categories={category.children}
+            label={t('catalog.categories.subcategories')}
+          />
         </div>
       )}
       <div className="mt-8">
-        <ProductGrid
-          products={products}
-          nextHref={nextCursor === null ? undefined : withCursor(path, nextCursor)}
+        <ProductListing
+          path={path}
+          params={listing}
+          result={result}
+          region={region}
+          categoryLabel={t('search.filters.subcategory')}
         />
       </div>
       {base !== undefined && (

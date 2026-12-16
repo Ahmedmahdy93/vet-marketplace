@@ -4,6 +4,7 @@ import { apiBaseUrl } from '@/lib/api/base-url';
 import { createApiClient } from '@/lib/api/client';
 import { unwrap } from '@/lib/api/problem';
 import {
+  publicBrandPath,
   publicCategoryPath,
   publicProductPath,
   sitemapEntries,
@@ -33,10 +34,17 @@ const remember = (addresses: Addresses, id: string, locale: Locale, path: string
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = webUrl() ?? 'http://localhost:3001';
   const categories: Addresses = new Map();
+  const brands: Addresses = new Map();
   const products: Addresses = new Map();
 
   for (const locale of routing.locales) {
     const api = createApiClient({ baseUrl: apiBaseUrl(), lang: locale });
+    const brandList = await unwrap(api.GET('/v1/catalog/brands'));
+    for (const brand of brandList.brands) {
+      if (brand.language === locale) {
+        remember(brands, brand.id, locale, publicBrandPath(brand.slug));
+      }
+    }
     const tree = await unwrap(api.GET('/v1/catalog/categories'));
     for (const category of tree.categories) {
       // A category shown in a fallback language has no address in this one.
@@ -67,18 +75,24 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     } while (cursor !== undefined && seen < MAX_PRODUCTS);
   }
 
-  const fixed = ['/', publicCategoryPath(), publicProductPath()].flatMap((path) =>
-    routing.locales.map((locale) => {
-      const alternates = staticAlternates(locale, path);
-      return {
-        url: `${base}${alternates.canonical ?? `/${locale}${path}`}`,
-        alternates: {
-          languages: Object.fromEntries(
-            Object.entries(alternates.languages).map(([code, href]) => [code, `${base}${href}`]),
-          ),
-        },
-      };
-    }),
+  const fixed = ['/', publicCategoryPath(), publicProductPath(), publicBrandPath()].flatMap(
+    (path) =>
+      routing.locales.map((locale) => {
+        const alternates = staticAlternates(locale, path);
+        return {
+          url: `${base}${alternates.canonical ?? `/${locale}${path}`}`,
+          alternates: {
+            languages: Object.fromEntries(
+              Object.entries(alternates.languages).map(([code, href]) => [code, `${base}${href}`]),
+            ),
+          },
+        };
+      }),
   );
-  return [...fixed, ...sitemapEntries(base, categories), ...sitemapEntries(base, products)];
+  return [
+    ...fixed,
+    ...sitemapEntries(base, categories),
+    ...sitemapEntries(base, brands),
+    ...sitemapEntries(base, products),
+  ];
 }

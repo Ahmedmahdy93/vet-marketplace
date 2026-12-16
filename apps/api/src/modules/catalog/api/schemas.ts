@@ -187,6 +187,16 @@ export const BrandListResponse = z.object({
   brands: z.array(BrandResponse).meta({ description: 'Sorted by name in the response language.' }),
 });
 
+export const BrandSlugParam = z.string().min(1).max(MAX_SLUG_LENGTH);
+
+export const BrandDetailsResponse = BrandResponse.extend({
+  description: z.string().nullable(),
+  slugs: z.record(LanguageCode, z.string()).meta({
+    description:
+      'The current address in every language the brand has text in, for hreflang alternates.',
+  }),
+}).meta({ id: 'BrandDetails' });
+
 export const SpeciesResponse = z
   .object({ ...resolvedFields, code: z.string().meta({ description: 'Such as dog or poultry.' }) })
   .meta({ id: 'Species' });

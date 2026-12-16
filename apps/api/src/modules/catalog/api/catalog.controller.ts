@@ -8,7 +8,9 @@ import { CatalogProducts } from '../application/products.js';
 import { CatalogTerms, type ResolvedTerm } from '../application/terms.js';
 import { type ProductBody, type ProductSummaryBody, ProductViews } from './product-views.js';
 import {
+  BrandDetailsResponse,
   BrandListResponse,
+  BrandSlugParam,
   CategoryChildResponse,
   CategoryDetailsResponse,
   CategorySlugParam,
@@ -107,6 +109,29 @@ export class CatalogController {
           language: term.language,
           slug: term.slug ?? '',
         })),
+    };
+  }
+
+  @Public()
+  @Get('brands/:slug')
+  @ApiOperation({
+    summary: 'One brand by its address',
+    description:
+      'The slug in the response language, current or old: `slug` in the answer is the current address, so a page fetched by an old one redirects there. `slugs` lists the current address of every language the brand has text in.',
+  })
+  @ApiOkResponse({ description: 'The brand.', standardSchema: BrandDetailsResponse })
+  async brand(
+    @Param('slug', { schema: BrandSlugParam }) slug: string,
+  ): Promise<z.infer<typeof BrandDetailsResponse>> {
+    const found = await this.terms.findBySlug('brand', this.language(), slug);
+    if (found === undefined) throw new DomainError('common.not_found');
+    return {
+      id: found.term.id,
+      name: found.term.name,
+      language: found.term.language,
+      slug: found.term.slug ?? '',
+      description: found.term.description,
+      slugs: found.term.slugs,
     };
   }
 
