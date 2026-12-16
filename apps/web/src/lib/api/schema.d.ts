@@ -615,6 +615,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sellers/{sellerId}/delivery-zones": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set the governorates a seller delivers to
+         * @description For a seller whose team is not on the platform yet, such as the first supplier: the whole list at once, as its owner would send it to PUT /v1/sellers/{sellerId}/delivery-zones. Send the version you read; 409 common.version_conflict when it changed since.
+         */
+        put: operations["adminSellers.replaceDeliveryZones"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sellers/{sellerId}/invites": {
         parameters: {
             query?: never;
@@ -3408,6 +3428,8 @@ export interface operations {
                 brandId?: string;
                 categoryId?: string;
                 cursor?: string;
+                /** @description Up to 100 product ids, comma-separated: the products another screen points at, such as offers. */
+                ids?: string;
                 includeDeleted?: string;
                 /** @description The response language. Without it, Accept-Language decides, then Arabic. */
                 lang?: "ar" | "en";
@@ -5392,6 +5414,76 @@ export interface operations {
                 };
             };
             /** @description The seller as it is now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminSellers.replaceDeliveryZones": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                    /** @description The whole list; a governorate left out is no longer served. */
+                    zones: {
+                        /** @default 0 */
+                        fee?: components["schemas"]["Money"];
+                        /**
+                         * @description How the seller ships there: a courier company, or its own vehicles.
+                         * @enum {string}
+                         */
+                        mode: "courier" | "self";
+                        /** @description A governorate code from GET /v1/regions. */
+                        regionCode: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The seller with its zones. */
             200: {
                 headers: {
                     [name: string]: unknown;

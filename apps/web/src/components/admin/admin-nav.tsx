@@ -10,6 +10,8 @@ const ITEMS = [
   { sub: '/features', key: 'features' },
   { sub: '/verifications', key: 'verifications' },
   { sub: '/catalog', key: 'catalog' },
+  { sub: '/sellers', key: 'sellers', also: '/offers' },
+  { sub: '/search', key: 'search' },
   { sub: '/audit-log', key: 'auditLog' },
 ] as const;
 
@@ -19,9 +21,12 @@ export function AdminNav() {
   return (
     <nav aria-label={t('label')} className="mt-4 -mx-4 overflow-x-auto px-4">
       <ul className="flex gap-1 border-b">
-        {ITEMS.map(({ sub, key }) => {
+        {ITEMS.map((item) => {
+          const { sub, key } = item;
           const href = adminPath(sub);
-          const current = pathname.startsWith(href);
+          const current =
+            pathname.startsWith(href) ||
+            ('also' in item && pathname.startsWith(adminPath(item.also)));
           return (
             <li key={key}>
               <Link

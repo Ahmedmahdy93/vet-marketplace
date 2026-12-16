@@ -69,6 +69,7 @@ export class AdminProductsController {
       speciesCode: query.speciesCode,
       missingLanguage: query.missingLanguage,
       q: query.q,
+      ids: query.ids,
       cursor: query.cursor,
       limit: query.limit,
     });

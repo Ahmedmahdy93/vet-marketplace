@@ -401,6 +401,15 @@ export const AdminProductListQuery = z.strictObject({
     description: 'A piece of a name in any language, or a whole barcode.',
   }),
   includeDeleted: z.stringbool().optional(),
+  ids: z
+    .string()
+    .meta({
+      description:
+        'Up to 100 product ids, comma-separated: the products another screen points at, such as offers.',
+    })
+    .transform((value) => value.split(','))
+    .pipe(z.array(z.uuid()).min(1).max(100))
+    .optional(),
   cursor: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(200).default(50),
 });

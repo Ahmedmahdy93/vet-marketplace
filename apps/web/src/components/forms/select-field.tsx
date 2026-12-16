@@ -25,6 +25,15 @@ export function SelectField({
   ...select
 }: SelectFieldProps) {
   const id = useId();
+  // React applies a select's `defaultValue` only when it mounts, and a form action resets the
+  // form's uncontrolled fields when it ends: after a failed submit the select would show its
+  // first option again while the inputs keep what was typed. A new `defaultValue` (the values
+  // the action answered) mounts the select again with it.
+  const { defaultValue } = select;
+  const mountKey =
+    typeof defaultValue === 'string' || typeof defaultValue === 'number'
+      ? defaultValue
+      : defaultValue?.join(',');
   const describedBy = [
     description !== undefined ? `${id}-description` : undefined,
     error !== undefined ? `${id}-error` : undefined,
@@ -35,6 +44,7 @@ export function SelectField({
         {label}
       </label>
       <NativeSelect
+        key={mountKey}
         id={id}
         name={name}
         aria-invalid={error !== undefined || undefined}

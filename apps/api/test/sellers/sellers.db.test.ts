@@ -522,6 +522,26 @@ describe('sellers: applying, delivery zones and the staff commands', () => {
     expect(approved.status).toBe(200);
     expect((approved.body as SellerBody).status).toBe('active');
 
+    // Staff set the zones of a seller whose team is not on the platform yet (the first supplier).
+    const zones = (who: SessionBody, body: Record<string, unknown>) =>
+      request(server())
+        .put(`/v1/admin/sellers/${store.id}/delivery-zones`)
+        .set(bearer(who))
+        .send(body);
+    expect((await zones(ops, { zones: [], version: 4 })).status).toBe(403);
+    const zoned = await zones(admin, {
+      zones: [
+        { regionCode: 'EG-GZ', mode: 'courier', fee: '25' },
+        { regionCode: 'EG-C', mode: 'self' },
+      ],
+      version: (approved.body as SellerBody).version,
+    });
+    expect(zoned.status).toBe(200);
+    expect((zoned.body as SellerBody).deliveryZones).toEqual([
+      { regionCode: 'EG-C', mode: 'self', fee: '0.00' },
+      { regionCode: 'EG-GZ', mode: 'courier', fee: '25.00' },
+    ]);
+
     const scoreEvents = await master<{ event_type: string; payload: { score: number } }>(
       "select event_type, payload from sellers.outbox_events where aggregate_id = $1 and aggregate_type = 'seller' order by sequence_number",
       [store.id],
@@ -531,6 +551,7 @@ describe('sellers: applying, delivery zones and the staff commands', () => {
       ['sellers.MemberJoined', undefined],
       ['sellers.SellerUpdated', 80],
       ['sellers.SellerApproved', 80],
+      ['sellers.SellerUpdated', 80],
     ]);
   });
 

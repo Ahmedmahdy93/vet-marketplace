@@ -160,6 +160,8 @@ export interface ProductListFilter {
   readonly missingLanguage?: string | undefined;
   /** A piece of a name in any language, case ignored, or the whole barcode. */
   readonly q?: string | undefined;
+  /** Only these products, for a screen that points at them (offers name their product). */
+  readonly ids?: readonly string[] | undefined;
   /** The id the previous page ended with. */
   readonly cursor?: string | undefined;
   readonly limit: number;

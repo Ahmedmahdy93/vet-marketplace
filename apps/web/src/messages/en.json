@@ -285,7 +285,9 @@
       "features": "Features",
       "verifications": "Verifications",
       "auditLog": "Audit log",
-      "catalog": "Catalog"
+      "catalog": "Catalog",
+      "sellers": "Sellers",
+      "search": "Search"
     },
     "readOnly": "Only administrators can change these values. You can read them.",
     "unknownUser": "Unknown user",
@@ -407,7 +409,10 @@
         "manufacturer": "Manufacturer",
         "species": "Species",
         "activeIngredient": "Active ingredient",
-        "packUnit": "Pack unit"
+        "packUnit": "Pack unit",
+        "seller": "Seller",
+        "stopWords": "Stop words",
+        "synonymGroup": "Synonym group"
       },
       "actions": {
         "settingsUpdated": "Settings changed",
@@ -418,7 +423,21 @@
         "productPublished": "Product published",
         "productUnpublished": "Product taken off the storefront",
         "productDeleted": "Product deleted",
-        "term": "{verb, select, created {{kind} added} updated {{kind} changed} other {{kind} deleted}}"
+        "term": "{verb, select, created {{kind} added} updated {{kind} changed} other {{kind} deleted}}",
+        "sellerCreated": "Seller created",
+        "sellerUpdated": "Seller changed",
+        "sellerZonesReplaced": "Delivery zones replaced",
+        "sellerApproved": "Seller approved",
+        "sellerSuspended": "Seller suspended",
+        "sellerReinstated": "Seller reinstated",
+        "sellerClosed": "Seller closed",
+        "sellerScored": "Seller scored",
+        "sellerMemberJoined": "Member joined a seller's team",
+        "sellerMemberRoleChanged": "Member's role changed on a seller's team",
+        "sellerMemberRemoved": "Member removed from a seller's team",
+        "stopWordsReplaced": "Stop words replaced",
+        "synonymsCreated": "Synonym group added",
+        "synonymsDeleted": "Synonym group deleted"
       },
       "fields": {
         "enabled": "Enabled",
@@ -442,7 +461,23 @@
         "images": "Images",
         "code": "Code",
         "parentId": "Parent category",
-        "position": "Position"
+        "position": "Position",
+        "name": "Store name",
+        "legalName": "Legal name (fingerprint)",
+        "commercialRegisterNumber": "Commercial register (fingerprint)",
+        "taxNumber": "Tax number (fingerprint)",
+        "vatRegisteredFrom": "VAT-registered since",
+        "regionCode": "Governorate",
+        "city": "City",
+        "addressLine": "Address (fingerprint)",
+        "about": "About (fingerprint)",
+        "minOrderValue": "Minimum order",
+        "score": "Score",
+        "isPlatform": "Platform store",
+        "deliveryZones": "Delivery zones",
+        "members": "Team",
+        "language": "Language",
+        "words": "Words"
       },
       "on": "On",
       "off": "Off",
@@ -726,6 +761,266 @@
           "wholeFile": "File"
         }
       }
+    },
+    "sellers": {
+      "nav": {
+        "label": "Seller sections",
+        "sellers": "Sellers",
+        "offers": "All offers"
+      },
+      "title": "Sellers",
+      "intro": "Sellers that applied or that staff created, newest first. Open one to approve or suspend it and to change its details.",
+      "new": "New seller",
+      "newIntro": "For a business that signed the seller agreement, or the platform's own store. It starts pending with no team: invite its owner, then approve it.",
+      "empty": "No sellers match.",
+      "more": "More sellers",
+      "open": "Open",
+      "platform": "Platform store",
+      "seller": "Seller",
+      "scoreOf": "Score {n}",
+      "minOrderOf": "Minimum order {amount}",
+      "createdOn": "Created on {date}",
+      "offers": "Seller's offers",
+      "filters": {
+        "q": "Store or legal name",
+        "status": "Status",
+        "anyStatus": "Any status",
+        "apply": "Apply",
+        "clear": "Clear"
+      },
+      "statuses": {
+        "pending": "Pending",
+        "active": "Active",
+        "suspended": "Suspended",
+        "closed": "Closed"
+      },
+      "form": {
+        "name": "Store name",
+        "nameHint": "The name buyers see.",
+        "legalName": "Legal name",
+        "commercialRegisterNumber": "Commercial register number",
+        "taxNumber": "Tax registration number",
+        "taxNumberHint": "Nine digits, with or without dashes.",
+        "vatRegisteredFrom": "VAT-registered since",
+        "vatRegisteredFromHint": "Leave it empty while the seller is not registered.",
+        "minOrderValue": "Minimum order value",
+        "minOrderValueHint": "In pounds; 0 means none.",
+        "region": "Governorate",
+        "regionPlaceholder": "Choose a governorate",
+        "city": "City",
+        "addressLine": "Address",
+        "about": "About the seller",
+        "aboutHint": "Shown to buyers as written, in whichever language.",
+        "isPlatform": "The platform's own store",
+        "isPlatformHint": "Sells the platform's own stock; there can be only one.",
+        "create": "Create the seller",
+        "save": "Save the profile",
+        "saved": "Saved. The change is in the audit log."
+      },
+      "commands": {
+        "none": "No next step: the seller is closed.",
+        "missing": "Choose the step first.",
+        "done": "Done. The new status shows above and the change is in the audit log.",
+        "question": "Next step",
+        "approve": "Approve",
+        "approveHint": "The seller becomes active and may list offers.",
+        "suspend": "Suspend",
+        "suspendHint": "Its offers stop showing until it is reinstated. A reason is required and the seller reads it.",
+        "reinstate": "Reinstate",
+        "reinstateHint": "Its offers show again.",
+        "close": "Close",
+        "closeHint": "Final: a closed seller cannot be changed or reinstated.",
+        "reason": "Reason",
+        "reasonHint": "Required for a suspension, up to 500 characters. The seller reads it and it stays in the history.",
+        "submit": "Apply"
+      },
+      "status": {
+        "title": "Status",
+        "intro": "Approval, suspension, reinstatement and closure, with the history of every change.",
+        "readOnly": "Only administrators change the status. You can read the history."
+      },
+      "history": {
+        "title": "History",
+        "empty": "The status has not changed yet.",
+        "change": "From {from} to {to}",
+        "sources": {
+          "staff": "By staff",
+          "settlement": "By a settlement rule"
+        }
+      },
+      "score": {
+        "title": "Ranking score",
+        "intro": "From 0 to 100. Among offers in stock at the same price, the higher score shows first. A new seller starts at 50.",
+        "label": "Score",
+        "submit": "Save the score",
+        "saved": "Score saved."
+      },
+      "zones": {
+        "title": "Delivery zones",
+        "intro": "The governorates the seller delivers to, with how it ships there and the fee the buyer pays. The whole list is replaced: buyers in a governorate left out do not see its offers.",
+        "saved": "Delivery zones saved.",
+        "empty": "No delivery zones: no buyer sees this seller's offers.",
+        "region": "Governorate",
+        "regionPlaceholder": "Choose a governorate",
+        "mode": "Shipping",
+        "modes": {
+          "courier": "Courier",
+          "self": "The seller delivers"
+        },
+        "fee": "Fee",
+        "remove": "Remove zone",
+        "add": "Add a governorate",
+        "submit": "Save the zones"
+      },
+      "profile": {
+        "title": "Profile",
+        "intro": "The store name, the registration, the address and the minimum order."
+      },
+      "team": {
+        "title": "Team",
+        "intro": "Who runs this seller on the platform.",
+        "empty": "Nobody is on the team yet. Invite the owner with a code.",
+        "joined": "Joined on {date}"
+      },
+      "invites": {
+        "title": "Invite a person",
+        "intro": "Create a code and pass it on. It can be used once within 7 days: the person signs in and enters it on the seller join page (/sellers/join).",
+        "created": "Pass this code on. It will not be shown again:",
+        "expires": "Valid until {date}",
+        "role": "Role for the new person",
+        "submit": "Create an invite code"
+      }
+    },
+    "offers": {
+      "title": "Offers",
+      "intro": "What this seller lists, newest first.",
+      "ofSeller": "Offers of {name}",
+      "new": "New offer",
+      "newIntro": "Choose a published product, then set the price, the quantities and the stock.",
+      "all": "All offers",
+      "allIntro": "Every seller's offers in one list.",
+      "empty": "No offers match.",
+      "more": "More offers",
+      "open": "Open",
+      "openProduct": "Open the product in the catalog",
+      "createdOn": "Created on {date}",
+      "unknownProduct": "Unknown product",
+      "unknownSeller": "Unknown seller",
+      "sellerNotActive": "Only an active seller lists offers.",
+      "available": "{n} available",
+      "tiersCount": "{count, plural, =0 {No price tiers} one {{n} price tier} other {{n} price tiers}}",
+      "details": "Offer details",
+      "detailsIntro": "The price, the tiers, the minimum, the lead time, the expiry window and the note.",
+      "withdrawnIntro": "A withdrawn offer cannot change; list the product again with a new offer.",
+      "priceNow": "Current price per pack: {price}",
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status",
+        "seller": "Seller",
+        "anySeller": "Any seller",
+        "productId": "Product id",
+        "apply": "Apply",
+        "clear": "Clear"
+      },
+      "statuses": {
+        "active": "Active",
+        "paused": "Paused",
+        "withdrawn": "Withdrawn"
+      },
+      "form": {
+        "product": "Product",
+        "productHint": "Pick one product from the results.",
+        "noProducts": "No results. Try another part of the name, or the whole barcode.",
+        "findProduct": "Find the product",
+        "findProductHint": "Published products only; the newest 20 results show.",
+        "productQuery": "Part of the name, or the barcode",
+        "findProductSubmit": "Search",
+        "pricing": "Pricing",
+        "unitPrice": "Price per pack",
+        "unitPriceHint": "In pounds, with at most two decimals.",
+        "minOrderQuantity": "Minimum quantity (packs)",
+        "tiers": "Price tiers",
+        "tiersHint": "A lower price from a quantity up. Each tier is cheaper than the offer price and than every smaller tier, up to 10 tiers.",
+        "tierQuantity": "From quantity",
+        "tierPrice": "Price per pack",
+        "removeTier": "Remove tier",
+        "addTier": "Add a tier",
+        "delivery": "Lead time and stock",
+        "leadTimeDays": "Lead time (days)",
+        "leadTimeHint": "From the order to the shipment; 0 means the same day.",
+        "lowStockThreshold": "Low-stock threshold",
+        "lowStockHint": "The seller is alerted when the available count drops to this number.",
+        "onHand": "Packs on the shelf",
+        "onHandHint": "The stock when the offer is created; later from the stock card.",
+        "expiryFrom": "Earliest expiry",
+        "expiryTo": "Latest expiry",
+        "expiryHint": "The expiry window of the stock on offer; buyers see it.",
+        "note": "Note to buyers",
+        "noteHint": "Up to 500 characters, in whichever language; shown as written.",
+        "create": "Create the offer",
+        "save": "Save the offer",
+        "saved": "Saved."
+      },
+      "visibility": {
+        "title": "Visibility",
+        "intro": "Buyers see the offer in the governorates the seller delivers to, while both the offer and the seller are active.",
+        "sellerStatus": "Seller status",
+        "sellerUnknown": "Not known yet",
+        "regions": "Shown in",
+        "hidden": "Not shown to any buyer right now.",
+        "separator": ", "
+      },
+      "commands": {
+        "pause": "Pause",
+        "resume": "Resume",
+        "withdraw": "Withdraw",
+        "confirmWithdraw": "Withdraw this offer? It cannot be undone; listing the product again needs a new offer."
+      },
+      "stock": {
+        "title": "Stock",
+        "intro": "Packs on the shelf, what checkouts hold, and what buyers can order.",
+        "onHand": "On the shelf",
+        "reserved": "Reserved",
+        "availableLabel": "Available",
+        "threshold": "Low-stock threshold",
+        "seen": "The current count is {n}. If someone else counts at the same time, the new count shows and you count again.",
+        "submit": "Save the count",
+        "saved": "Stock saved."
+      }
+    },
+    "search": {
+      "title": "Search",
+      "intro": "The words search treats specially in each language, and the rebuild of the search index.",
+      "languageLabel": "Lexicon language",
+      "stopWords": {
+        "title": "Stop words",
+        "intro": "Words search ignores unless the query is made of them alone, such as “for” and “the”. One word per line.",
+        "label": "Words",
+        "hint": "One word per line or comma-separated, up to 500. Words that reduce to the same stem count once.",
+        "submit": "Save the stop words",
+        "saved": "Saved. Searches pick it up within a minute."
+      },
+      "synonyms": {
+        "title": "Synonyms",
+        "intro": "Words buyers use for one another: a query with any of them matches products named with the others. One word per entry, never a phrase.",
+        "empty": "No synonym groups in this language.",
+        "separator": " · ",
+        "addedOn": "Added on {date}",
+        "confirmDelete": "Delete this synonym group?",
+        "delete": "Delete group",
+        "language": "Language",
+        "words": "Words",
+        "wordsHint": "At least two words, comma-separated, such as: cat, cats, kitten",
+        "submit": "Add the group",
+        "added": "Group added. Searches pick it up within a minute."
+      },
+      "rebuild": {
+        "title": "Rebuild the index",
+        "intro": "Re-reads every product, term and offer and builds the search documents again. Use it after a large change or when the index looks incomplete.",
+        "confirm": "Rebuild the search index now?",
+        "button": "Rebuild the index",
+        "queued": "Runs in the background; search stays available meanwhile."
+      }
     }
   },
   "catalog": {
@@ -864,5 +1159,15 @@
     "intro": "Every brand in the catalog, with its products and offers.",
     "empty": "No brands yet.",
     "products": "Products by {brand}"
+  },
+  "sellers": {
+    "join": {
+      "title": "Join a seller's team",
+      "intro": "Enter the code staff or the store's owner sent you. It works once.",
+      "code": "Invite code",
+      "submit": "Join",
+      "joined": "You joined {name} as {role}.",
+      "next": "Your seller pages are on their way; until then staff manage the offers with you."
+    }
   }
 }
