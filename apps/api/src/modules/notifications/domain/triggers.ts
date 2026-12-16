@@ -25,6 +25,8 @@ export const NOTIFIED_EVENTS = [
   'payments.PaymentRefundDue',
   'payments.PaymentRefunded',
   'commission.SettlementIssued',
+  'commission.SettlementOverdue',
+  'commission.SettlementPaymentRecorded',
   'quotes.QuoteRequested',
   'quotes.QuoteSubmitted',
   'quotes.QuoteDeclined',
@@ -118,10 +120,25 @@ const StatementPayload = z.object({
   month: z.string().regex(/^\d{4}-\d{2}$/),
   lineCount: z.int().min(0),
   commissionTotal: decimal,
+  adjustmentsTotal: decimal,
   vatAmount: decimal,
   totalDue: decimal,
   dueDate: z.iso.date(),
   status: z.enum(['open', 'settled']),
+});
+const SettlementFacts = z.object({
+  statementId: z.uuid(),
+  sellerId: z.uuid(),
+  sellerName: z.string().min(1),
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  balance: decimal,
+  dueDate: z.iso.date(),
+  status: z.enum(['open', 'settled']),
+});
+const SettlementPaymentPayload = SettlementFacts.extend({
+  kind: z.enum(['payment', 'reversal']),
+  amount: decimal,
+  reason: z.string().nullable(),
 });
 
 const QuoteFacts = z.object({
@@ -270,12 +287,55 @@ function triggerOf(event: Event): Trigger | undefined {
         month: statement.month,
         lineCount: statement.lineCount,
         commissionTotal: statement.commissionTotal,
+        adjustmentsTotal: statement.adjustmentsTotal,
+        hasAdjustments: /^-?0+(\.0+)?$/.test(statement.adjustmentsTotal) ? 'no' : 'yes',
         vatAmount: statement.vatAmount,
         totalDue: statement.totalDue,
         dueDate: statement.dueDate,
         hasAmountDue: statement.status === 'open' ? 'yes' : 'no',
       },
     };
+  }
+  if (event.type === 'commission.SettlementOverdue') {
+    const parsed = SettlementFacts.safeParse(event.payload);
+    if (!parsed.success) return undefined;
+    const statement = parsed.data;
+    return {
+      templateKey: 'settlement_overdue',
+      audience: 'seller_team',
+      sellerId: statement.sellerId,
+      values: {
+        storeName: statement.sellerName,
+        month: statement.month,
+        balance: statement.balance,
+        dueDate: statement.dueDate,
+      },
+    };
+  }
+  if (event.type === 'commission.SettlementPaymentRecorded') {
+    const parsed = SettlementPaymentPayload.safeParse(event.payload);
+    if (!parsed.success) return undefined;
+    const payment = parsed.data;
+    const facts = {
+      storeName: payment.sellerName,
+      month: payment.month,
+      // A reversal carries a negative amount; the message names what was taken back.
+      amount: payment.amount.replace(/^-/, ''),
+      balance: payment.balance,
+    };
+    return payment.kind === 'payment'
+      ? {
+          templateKey: 'settlement_payment_recorded',
+          audience: 'seller_team',
+          sellerId: payment.sellerId,
+          values: { ...facts, settled: payment.status === 'settled' ? 'yes' : 'no' },
+        }
+      : {
+          templateKey: 'settlement_payment_reversed',
+          audience: 'seller_team',
+          sellerId: payment.sellerId,
+          values: { ...facts, reason: payment.reason ?? '' },
+        };
   }
   if (event.type === 'offers.StockLow') {
     const parsed = StockLowPayload.safeParse(event.payload);

@@ -1078,11 +1078,17 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
     );
     expect(Number(saved[0]?.n)).toBeGreaterThan(0);
     const early = await app.get(IdempotencyCleanup).deleteExpired(new Date());
-    // Every module with keyed operations: checkout's, payments' proof uploads, quote acceptances.
-    expect(early).toEqual({ checkout: 0, payments: 0, quotes: 0 });
+    // Every module with keyed operations: checkout's, statement payments, payments' proof uploads,
+    // quote acceptances.
+    expect(early).toEqual({ checkout: 0, commission: 0, payments: 0, quotes: 0 });
     const later = await app
       .get(IdempotencyCleanup)
       .deleteExpired(new Date(Date.now() + 25 * 60 * 60 * 1000));
-    expect(later).toEqual({ checkout: Number(saved[0]?.n), payments: 0, quotes: 0 });
+    expect(later).toEqual({
+      checkout: Number(saved[0]?.n),
+      commission: 0,
+      payments: 0,
+      quotes: 0,
+    });
   });
 });

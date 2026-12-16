@@ -85,7 +85,7 @@ export function addDays(day: string, days: number): string {
  */
 export const COMMISSION_TAX_CATEGORY = 'standard';
 
-/** open: money is due; settled: nothing is (payments that settle an open one come with Phase 8). */
+/** open: money is due; settled: nothing is, because nothing was or the payments cover it. */
 export const STATEMENT_STATUSES = ['open', 'settled'] as const;
 export type StatementStatus = (typeof STATEMENT_STATUSES)[number];
 
@@ -126,19 +126,33 @@ export interface Statement {
   /** What the seller sold on these lines. */
   readonly salesTotal: Money;
   readonly commissionTotal: Money;
-  /** Claims and corrections; zero until Phase 8 brings them. */
+  /** Claim refunds' commission credited back, staff corrections and credit carried in or out (signed). */
   readonly adjustmentsTotal: Money;
   /** The VAT percent of the issue day; null while no rate was on record, and the VAT is then zero. */
   readonly vatPercent: Percent | null;
   readonly vatAmount: Money;
-  /** commission + adjustments + VAT. */
+  /** commission + adjustments + VAT, never below zero. */
   readonly totalDue: Money;
   /** `yyyy-mm-dd`. */
   readonly dueDate: string;
   readonly status: StatementStatus;
   readonly issuedAt: Date;
-  /** 1 when issued; grows with each later change (payments, Phase 8): the sequence of its events. */
+  /** 1 when issued; grows with each later change (payments, reversals, overdue): the sequence of its events. */
   readonly version: number;
+  /** The payments recorded against it, less their reversals: summed from the rows, never stored. */
+  readonly paidTotal: Money;
+  /** What is still due: total due less the paid total. */
+  readonly balance: Money;
+  /** When the worker found it unpaid past its due date and the grace days; kept once it is paid. */
+  readonly overdueAt: Date | null;
+}
+
+/** What `commission.SettlementIssued` tells about each adjustment a statement took. */
+export interface AdjustmentFacts {
+  readonly id: string;
+  readonly kind: string;
+  readonly amount: Money;
+  readonly claimId: string | null;
 }
 
 export interface StatementDraft {
@@ -155,6 +169,11 @@ export interface StatementDraft {
   readonly dueDate: string;
   readonly status: StatementStatus;
   readonly issuedAt: Date;
+  /**
+   * The credit the statement could not use (its credits passed its commission): it ends at zero
+   * and carries this much to the next statement. Zero when nothing is carried.
+   */
+  readonly carriedCredit: Money;
 }
 
 export interface DraftInput {
@@ -162,6 +181,8 @@ export interface DraftInput {
   readonly sellerName: string;
   readonly month: string;
   readonly lines: readonly Pick<StatementLine, 'lineTotal' | 'commissionAmount'>[];
+  /** The adjustments waiting for this statement, signed: credits are negative. */
+  readonly adjustments: readonly { readonly amount: Money }[];
   readonly vatPercent: Percent | null;
   readonly issuedAt: Date;
   /** Platform's `settlementDueDays`. */
@@ -173,15 +194,20 @@ function sum(amounts: readonly Money[]): Money {
 }
 
 /**
- * The statement of a seller's lines (architecture doc, "Money": statements sum the stored line
- * commissions without rounding again; totals are whole piastres). VAT is taken once, on the
- * commission and adjustments together, and rounded to the piastre half away from zero; the due
- * date is `dueDays` after the Cairo day of issue.
+ * The statement of a seller's lines and waiting adjustments (architecture doc, "Money": statements
+ * sum the stored line commissions without rounding again; totals are whole piastres). VAT is taken
+ * once, on the commission and adjustments together, and rounded to the piastre half away from
+ * zero; the due date is `dueDays` after the Cairo day of issue. Credits never take a statement
+ * below zero: what they leave over is carried to the next statement (`carriedCredit`), as a
+ * positive adjustment on this one and a negative one that waits.
  */
 export function draftStatement(input: DraftInput): StatementDraft {
   const salesTotal = sum(input.lines.map((line) => line.lineTotal));
   const commissionTotal = sum(input.lines.map((line) => line.commissionAmount));
-  const adjustmentsTotal = Money.zero();
+  const pending = sum(input.adjustments.map((adjustment) => adjustment.amount));
+  const net = commissionTotal.plus(pending);
+  const carriedCredit = net.isNegative() ? net.negated() : Money.zero();
+  const adjustmentsTotal = pending.plus(carriedCredit);
   const taxable = commissionTotal.plus(adjustmentsTotal);
   const vatAmount =
     input.vatPercent === null ? Money.zero() : taxable.percent(input.vatPercent).round();
@@ -200,14 +226,19 @@ export function draftStatement(input: DraftInput): StatementDraft {
     dueDate: addDays(cairoDay(input.issuedAt), input.dueDays),
     status: totalDue.gt(Money.zero()) ? 'open' : 'settled',
     issuedAt: input.issuedAt,
+    carriedCredit,
   };
 }
 
 /**
- * The payload of `commission.SettlementIssued`: ids, the store name, the month and the amounts.
- * The lines stay in the module; readers fetch the statement.
+ * The payload of `commission.SettlementIssued`: ids, the store name, the month, the amounts and
+ * each adjustment it took (Analytics adds them to the commission of the closed lines). The lines
+ * stay in the module; readers fetch the statement.
  */
-export function issuedPayload(statement: Statement): Record<string, unknown> {
+export function issuedPayload(
+  statement: Statement,
+  adjustments: readonly AdjustmentFacts[],
+): Record<string, unknown> {
   return {
     statementId: statement.id,
     sellerId: statement.sellerId,
@@ -223,5 +254,11 @@ export function issuedPayload(statement: Statement): Record<string, unknown> {
     dueDate: statement.dueDate,
     status: statement.status,
     issuedAt: statement.issuedAt.toISOString(),
+    adjustments: adjustments.map((adjustment) => ({
+      adjustmentId: adjustment.id,
+      kind: adjustment.kind,
+      amount: adjustment.amount.toJSON(),
+      claimId: adjustment.claimId,
+    })),
   };
 }

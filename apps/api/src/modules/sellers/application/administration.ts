@@ -1,13 +1,7 @@
 import { DomainError } from '@vet/contracts';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
-import {
-  nextStatus,
-  type Seller,
-  type SellerCommand,
-  type StatusChange,
-  TRANSITIONS,
-} from '../domain/seller.js';
+import type { Seller, SellerCommand, StatusChange } from '../domain/seller.js';
 import type {
   DeliveryZonesRepository,
   SellerFilter,
@@ -16,6 +10,7 @@ import type {
 } from './ports.js';
 import type { SellerEvents } from './seller-events.js';
 import type { SellerState } from './sellers.js';
+import { moveStatus } from './status-move.js';
 
 export interface SellerCommandInput {
   /** The version the client read. */
@@ -89,42 +84,20 @@ export class SellerAdministration {
     if (command === 'suspend' && reason === '') {
       throw new DomainError('sellers.suspension_needs_reason');
     }
-    return this.uow.run(async () => {
-      const current = await this.get(sellerId);
-      const to = nextStatus(current.status, command);
-      if (to === undefined) {
-        throw new DomainError('sellers.invalid_status_change', { command, status: current.status });
-      }
-      const updated = await this.sellers.setStatus(
-        current.id,
-        current.status,
-        to,
-        input.version,
-        now,
-      );
-      if (updated === undefined) throw new DomainError('common.version_conflict');
-      await this.changes.insert({
-        sellerId: updated.id,
-        fromStatus: current.status,
-        toStatus: to,
-        source: 'staff',
-        changedBy: principal.userId,
-        reason: reason === '' ? null : reason,
-      });
-      const transition = TRANSITIONS[command];
-      const deliveryZones = await this.events.state(
-        transition.event,
-        updated,
-        undefined,
-        command === 'suspend' ? { reason } : {},
-      );
-      await this.events.audit(updated, transition.action, {
-        changedFields: ['status'],
-        before: { status: current.status },
-        after: { status: to },
-      });
-      return { seller: updated, deliveryZones };
-    });
+    return this.uow.run(async () =>
+      moveStatus(
+        { sellers: this.sellers, changes: this.changes, events: this.events },
+        await this.get(sellerId),
+        {
+          command,
+          version: input.version,
+          source: 'staff',
+          changedBy: principal.userId,
+          reason: reason === '' ? null : reason,
+          now,
+        },
+      ),
+    );
   }
 
   /** The staff-set score, 0 to 100 (the route checks the range). 409 `sellers.seller_closed` once closed. */

@@ -420,6 +420,8 @@ describe('triggersOf', () => {
           month: '2027-01',
           lineCount: 12,
           commissionTotal: '459.00',
+          adjustmentsTotal: '0.00',
+          hasAdjustments: 'no',
           vatAmount: '64.26',
           totalDue: '523.26',
           dueDate: '2027-02-11',
@@ -428,8 +430,98 @@ describe('triggersOf', () => {
       },
     ] satisfies Trigger[]);
     expect(triggersOf(statement('settled'))?.[0]?.values.hasAmountDue).toBe('no');
+    const adjusted = statement('open');
+    expect(
+      triggersOf({ ...adjusted, payload: { ...adjusted.payload, adjustmentsTotal: '-12.50' } })?.[0]
+        ?.values,
+    ).toMatchObject({ adjustmentsTotal: '-12.50', hasAdjustments: 'yes' });
     expect(
       triggersOf({ type: 'commission.SettlementIssued', payload: { sellerId } }),
+    ).toBeUndefined();
+  });
+
+  it("tells the store's team of an overdue statement, a payment and a reversal", () => {
+    const facts = {
+      statementId: paymentId,
+      sellerId,
+      sellerName: 'Nile Vet',
+      month: '2027-01',
+      totalDue: '523.26',
+      dueDate: '2027-02-11',
+      overdue: true,
+      overdueCount: 1,
+      standingVersion: 2,
+    };
+    const store = { audience: 'seller_team', sellerId } as const;
+    expect(
+      triggersOf({
+        type: 'commission.SettlementOverdue',
+        payload: {
+          ...facts,
+          paidTotal: '0.00',
+          balance: '523.26',
+          status: 'open',
+          overdueAt: '2027-02-12T01:30:00.000Z',
+        },
+      }),
+    ).toEqual([
+      {
+        ...store,
+        templateKey: 'settlement_overdue',
+        values: {
+          storeName: 'Nile Vet',
+          month: '2027-01',
+          balance: '523.26',
+          dueDate: '2027-02-11',
+        },
+      },
+    ] satisfies Trigger[]);
+    const recorded = (kind: string, amount: string, balance: string, status: string) => ({
+      type: 'commission.SettlementPaymentRecorded',
+      payload: {
+        ...facts,
+        balance,
+        status,
+        paymentId: sellerId,
+        kind,
+        amount,
+        method: kind === 'payment' ? 'instapay' : null,
+        receivedOn: kind === 'payment' ? '2027-02-14' : null,
+        reversesPaymentId: kind === 'payment' ? null : paymentId,
+        reason: kind === 'payment' ? null : 'Recorded twice',
+      },
+    });
+    expect(triggersOf(recorded('payment', '523.26', '0.00', 'settled'))).toEqual([
+      {
+        ...store,
+        templateKey: 'settlement_payment_recorded',
+        values: {
+          storeName: 'Nile Vet',
+          month: '2027-01',
+          amount: '523.26',
+          balance: '0.00',
+          settled: 'yes',
+        },
+      },
+    ] satisfies Trigger[]);
+    expect(triggersOf(recorded('payment', '23.26', '500.00', 'open'))?.[0]?.values.settled).toBe(
+      'no',
+    );
+    expect(triggersOf(recorded('reversal', '-523.26', '523.26', 'open'))).toEqual([
+      {
+        ...store,
+        templateKey: 'settlement_payment_reversed',
+        values: {
+          storeName: 'Nile Vet',
+          month: '2027-01',
+          amount: '523.26',
+          balance: '523.26',
+          reason: 'Recorded twice',
+        },
+      },
+    ] satisfies Trigger[]);
+    expect(
+      triggersOf({ type: 'commission.SettlementPaymentRecorded', payload: { sellerId } }),
     ).toBeUndefined();
   });
 
@@ -718,10 +810,38 @@ describe('triggersOf', () => {
           month: '2027-01',
           lineCount: 1,
           commissionTotal: '5.00',
+          adjustmentsTotal: '0.00',
           vatAmount: '0.70',
           totalDue: '5.70',
           dueDate: '2027-02-11',
           status: 'open',
+        },
+      },
+      'commission.SettlementOverdue': {
+        type: 'commission.SettlementOverdue',
+        payload: {
+          statementId: paymentId,
+          sellerId,
+          sellerName: 'Nile',
+          month: '2027-01',
+          balance: '5.70',
+          dueDate: '2027-02-11',
+          status: 'open',
+        },
+      },
+      'commission.SettlementPaymentRecorded': {
+        type: 'commission.SettlementPaymentRecorded',
+        payload: {
+          statementId: paymentId,
+          sellerId,
+          sellerName: 'Nile',
+          month: '2027-01',
+          balance: '0.00',
+          dueDate: '2027-02-11',
+          status: 'settled',
+          kind: 'payment',
+          amount: '5.70',
+          reason: null,
         },
       },
     };
