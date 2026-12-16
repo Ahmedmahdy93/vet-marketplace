@@ -1,13 +1,15 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
-import { AgreementForm, PromoForm } from '@/components/commission/commission-forms';
+import { AgreementForm, CorrectionForm, PromoForm } from '@/components/commission/commission-forms';
 import {
   AgreementList,
   CommissionInEffect,
   PromoList,
 } from '@/components/commission/commission-terms';
+import { AdjustmentRows } from '@/components/commission/statement-sections';
 import { ActionButton } from '@/components/forms/action-button';
 import { SellerStatusBadge } from '@/components/sellers/status-badges';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/forms';
@@ -15,14 +17,23 @@ import { requireStaff } from '@/lib/admin/server';
 import { languageOrder } from '@/lib/catalog/forms';
 import { categoryOptions, namesById } from '@/lib/catalog/options';
 import { loadLanguages, loadTerms } from '@/lib/catalog/server';
+import { deskClaimPath } from '@/lib/claims/forms';
 import {
   addPromoPeriod,
   endAgreement,
   endPromoPeriod,
+  recordCorrection,
   setAgreement,
 } from '@/lib/commission/actions';
-import { commissionPath, type PeriodState } from '@/lib/commission/forms';
-import { loadCommissionTerms } from '@/lib/commission/server';
+import {
+  commissionPath,
+  deskAdjustmentsPath,
+  deskStatementPath,
+  deskStatementsPath,
+  type PeriodState,
+  statementsHref,
+} from '@/lib/commission/forms';
+import { loadCommissionTerms, loadDeskAdjustments } from '@/lib/commission/server';
 import type { FormStatus } from '@/lib/forms';
 import { sellerPath } from '@/lib/sellers/forms';
 import { loadSeller } from '@/lib/sellers/server';
@@ -49,10 +60,11 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SellerCommissionPage({ params }: PageProps) {
   const locale = await resolveLocale(params);
   const { sellerId } = await params;
-  const [claims, seller, terms, languages, categories, t, tAdmin] = await Promise.all([
+  const [claims, seller, terms, adjustments, languages, categories, t, tAdmin] = await Promise.all([
     requireStaff(locale, commissionPath(sellerId)),
     loadSeller(locale, sellerId),
     loadCommissionTerms(locale, sellerId),
+    loadDeskAdjustments(locale, { sellerId }, commissionPath(sellerId)),
     loadLanguages(locale),
     loadTerms(locale, 'categories'),
     getTranslations('admin.commission'),
@@ -122,6 +134,44 @@ export default async function SellerCommissionPage({ params }: PageProps) {
       >
         {editable && <PromoForm action={addPromoPeriod.bind(null, locale, seller.id)} />}
       </PromoList>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('adjustments.title')}</CardTitle>
+          <CardDescription>
+            {seller.isPlatform ? t('adjustments.ownStore') : t('adjustments.intro')}
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {adjustments.items.length === 0 ? (
+            <p className="text-body-sm text-muted-foreground">{t('adjustments.none')}</p>
+          ) : (
+            <AdjustmentRows
+              adjustments={adjustments.items}
+              locale={locale}
+              claimHref={deskClaimPath}
+              statementHref={deskStatementPath}
+            />
+          )}
+          <p className="flex flex-wrap gap-x-4 gap-y-1 text-body-sm">
+            <Link
+              href={statementsHref(deskAdjustmentsPath(), { sellerId: seller.id })}
+              className="text-primary hover:underline"
+            >
+              {t('adjustments.all')}
+            </Link>
+            <Link
+              href={statementsHref(deskStatementsPath(), { sellerId: seller.id })}
+              className="text-primary hover:underline"
+            >
+              {t('adjustments.statements')}
+            </Link>
+          </p>
+          {editable && !seller.isPlatform && (
+            <CorrectionForm action={recordCorrection.bind(null, locale, seller.id)} />
+          )}
+        </CardContent>
+      </Card>
     </>
   );
 }

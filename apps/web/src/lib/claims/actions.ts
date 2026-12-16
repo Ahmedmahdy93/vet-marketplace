@@ -4,6 +4,7 @@ import { hasLocale } from 'next-intl';
 import { revalidatePath } from 'next/cache';
 import { redirect } from '@/i18n/navigation';
 import { type Locale, routing } from '@/i18n/routing';
+import { adminPath } from '@/lib/admin/forms';
 import { unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
 import { failed, type FormStatus, renameFieldErrors, text, textValues } from '@/lib/forms';
@@ -16,6 +17,7 @@ import {
   type AnswerValues,
   CLAIM_PHOTO_TYPES,
   claimPath,
+  decisionBody,
   disputeBody,
   MAX_CLAIM_PHOTO_BYTES,
   openClaimBody,
@@ -34,6 +36,19 @@ const refreshOrganization = (lang: Locale, organizationId: string) => {
 const refreshSellerArea = (lang: Locale) => {
   revalidatePath(`/${lang}${SELLER_AREA_PATH}`, 'layout');
 };
+
+const refreshStaffArea = (lang: Locale) => {
+  revalidatePath(`/${lang}${adminPath()}`, 'layout');
+};
+
+/** A form sent without a resolution (only possible by hand): no answer is a safe default. */
+const missingResolution = (values: Partial<AnswerValues>): FormStatus<AnswerValues> => ({
+  status: 'error',
+  problem: { status: 422, code: 'web.resolution_missing' },
+  fields: {},
+  values,
+  messageKey: 'missing',
+});
 
 // The buyer
 
@@ -154,15 +169,7 @@ export async function resolveClaim(
   const lang = asLocale(locale);
   const values = textValues(formData, ['resolution', 'refundAmount', 'note']);
   const body = answerBody(values, version);
-  if (body === undefined) {
-    return {
-      status: 'error',
-      problem: { status: 422, code: 'web.resolution_missing' },
-      fields: {},
-      values,
-      messageKey: 'missing',
-    };
-  }
+  if (body === undefined) return missingResolution(values);
   try {
     const api = await serverApi({ lang });
     await unwrap(
@@ -175,5 +182,36 @@ export async function resolveClaim(
     return failed(error, values);
   }
   refreshSellerArea(lang);
+  return { status: 'success' };
+}
+
+// Staff
+
+/**
+ * Staff's final word on a claim (disputed, unanswered, or still open): a refund of an amount, a
+ * replacement or a refusal, always with a note both sides read. A refund that stands credits the
+ * store's commission on its next statement.
+ */
+export async function decideClaim(
+  locale: string,
+  claimId: string,
+  version: number,
+  _previous: FormStatus<AnswerValues>,
+  formData: FormData,
+): Promise<FormStatus<AnswerValues>> {
+  const lang = asLocale(locale);
+  const values = textValues(formData, ['resolution', 'refundAmount', 'note']);
+  const body = decisionBody(values, version);
+  if (body === undefined) return missingResolution(values);
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.POST('/v1/admin/claims/{claimId}/decide', { params: { path: { claimId } }, body }),
+    );
+  } catch (error) {
+    refreshStaffArea(lang);
+    return failed(error, values);
+  }
+  refreshStaffArea(lang);
   return { status: 'success' };
 }

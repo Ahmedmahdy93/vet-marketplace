@@ -123,28 +123,42 @@ export function OpenClaimForm({ maxQuantity, requestUpload, action }: OpenClaimF
   );
 }
 
-interface ResolveClaimFormProps {
-  /** The most a refund may be (packs × the price paid), written as a price. */
-  ceiling: string;
-  /** The answer sent before, when the store answers again while the claim is in progress. */
-  current?: {
-    readonly resolution: Resolution;
-    readonly refundAmount: string;
-    readonly note: string;
-  };
-  /** `resolveClaim` with the locale, the store, the claim and its version bound. */
-  action: (
-    state: FormStatus<AnswerValues>,
-    formData: FormData,
-  ) => Promise<FormStatus<AnswerValues>>;
+/** An answer given before, which a form to change it starts from. */
+interface AnswerCurrent {
+  readonly resolution: Resolution;
+  readonly refundAmount: string;
+  readonly note: string;
 }
 
-/**
- * The store's answer: refund an amount, replace the packs, or refuse with the reason. The buyer
- * reads the note, may dispute the answer for a week, and staff decide a dispute.
- */
-export function ResolveClaimForm({ ceiling, current, action }: ResolveClaimFormProps) {
-  const t = useTranslations('seller.claims.answer');
+/** What a form that answers a claim says: the store's answer and staff's decision word it apart. */
+interface AnswerLabels {
+  readonly resolution: string;
+  readonly refundAmount: string;
+  readonly refundAmountHint: string;
+  readonly note: string;
+  /** The note's hint for each answer: a refusal and staff's decision always need one. */
+  readonly noteHint: (resolution: Resolution | undefined) => string;
+  readonly missing: string;
+  readonly submit: string;
+  readonly sent: string;
+}
+
+type AnswerAction = (
+  state: FormStatus<AnswerValues>,
+  formData: FormData,
+) => Promise<FormStatus<AnswerValues>>;
+
+interface AnswerFormProps {
+  labels: AnswerLabels;
+  /** The answer given before, which the form starts from. */
+  current?: AnswerCurrent | undefined;
+  /** Whether every answer needs a note, not only a refusal. */
+  noteAlwaysRequired: boolean;
+  action: AnswerAction;
+}
+
+/** A refund of an amount, a replacement, or a refusal, with the note the other side reads. */
+function AnswerForm({ labels, current, noteAlwaysRequired, action }: AnswerFormProps) {
   const resolutions = useTranslations('claims.resolutions');
   const [state, formAction] = useActionState(action, IDLE);
   const values = state.status === 'error' ? state.values : {};
@@ -153,11 +167,11 @@ export function ResolveClaimForm({ ceiling, current, action }: ResolveClaimFormP
     const kept = values.resolution ?? current?.resolution;
     return isResolution(kept) ? kept : undefined;
   });
-  if (state.status === 'success') return <FormSuccess>{t('sent')}</FormSuccess>;
+  if (state.status === 'success') return <FormSuccess>{labels.sent}</FormSuccess>;
   return (
     <form action={formAction} className="space-y-4">
       <fieldset className="space-y-1">
-        <legend className="text-label">{t('resolution')}</legend>
+        <legend className="text-label">{labels.resolution}</legend>
         <div className="flex flex-wrap gap-x-6 gap-y-1">
           {RESOLUTIONS.map((option) => (
             <label key={option} className="flex min-h-11 items-center gap-2 text-body">
@@ -185,8 +199,8 @@ export function ResolveClaimForm({ ceiling, current, action }: ResolveClaimFormP
       {resolution === 'refund' && (
         <TextField
           name="refundAmount"
-          label={t('refundAmount')}
-          description={t('refundAmountHint', { ceiling })}
+          label={labels.refundAmount}
+          description={labels.refundAmountHint}
           error={fields.refundAmount}
           defaultValue={values.refundAmount ?? current?.refundAmount ?? ''}
           inputMode="decimal"
@@ -199,22 +213,90 @@ export function ResolveClaimForm({ ceiling, current, action }: ResolveClaimFormP
       )}
       <TextareaField
         name="note"
-        label={t('note')}
-        description={resolution === 'rejected' ? t('noteRequired') : t('noteHint')}
+        label={labels.note}
+        description={labels.noteHint(resolution)}
         error={fields.note}
         defaultValue={values.note ?? current?.note ?? ''}
         dir="auto"
         rows={3}
         maxLength={MAX_ANSWER_NOTE_LENGTH}
-        required={resolution === 'rejected'}
+        required={noteAlwaysRequired || resolution === 'rejected'}
       />
       <FormError
         state={state}
         message={
-          state.status === 'error' && state.messageKey === 'missing' ? t('missing') : undefined
+          state.status === 'error' && state.messageKey === 'missing' ? labels.missing : undefined
         }
       />
-      <SubmitButton disabled={resolution === undefined}>{t('submit')}</SubmitButton>
+      <SubmitButton disabled={resolution === undefined}>{labels.submit}</SubmitButton>
     </form>
+  );
+}
+
+interface ResolveClaimFormProps {
+  /** The most a refund may be (packs × the price paid), written as a price. */
+  ceiling: string;
+  /** The answer sent before, when the store answers again while the claim is in progress. */
+  current?: AnswerCurrent | undefined;
+  /** `resolveClaim` with the locale, the store, the claim and its version bound. */
+  action: AnswerAction;
+}
+
+/**
+ * The store's answer: refund an amount, replace the packs, or refuse with the reason. The buyer
+ * reads the note, may dispute the answer for a week, and staff decide a dispute.
+ */
+export function ResolveClaimForm({ ceiling, current, action }: ResolveClaimFormProps) {
+  const t = useTranslations('seller.claims.answer');
+  return (
+    <AnswerForm
+      labels={{
+        resolution: t('resolution'),
+        refundAmount: t('refundAmount'),
+        refundAmountHint: t('refundAmountHint', { ceiling }),
+        note: t('note'),
+        noteHint: (resolution) => (resolution === 'rejected' ? t('noteRequired') : t('noteHint')),
+        missing: t('missing'),
+        submit: t('submit'),
+        sent: t('sent'),
+      }}
+      current={current}
+      noteAlwaysRequired={false}
+      action={action}
+    />
+  );
+}
+
+interface DecideClaimFormProps {
+  /** The most a refund may be (packs × the price paid), written as a price. */
+  ceiling: string;
+  /** The store's answer, which the decision starts from. */
+  current?: AnswerCurrent | undefined;
+  /** `decideClaim` with the locale, the claim and its version bound. */
+  action: AnswerAction;
+}
+
+/**
+ * Staff's final decision on a claim: the same three answers, always with a note that the buyer
+ * and the store's team both read. Nobody can dispute it.
+ */
+export function DecideClaimForm({ ceiling, current, action }: DecideClaimFormProps) {
+  const t = useTranslations('admin.claims.decide');
+  return (
+    <AnswerForm
+      labels={{
+        resolution: t('resolution'),
+        refundAmount: t('refundAmount'),
+        refundAmountHint: t('refundAmountHint', { ceiling }),
+        note: t('note'),
+        noteHint: () => t('noteHint'),
+        missing: t('missing'),
+        submit: t('submit'),
+        sent: t('sent'),
+      }}
+      current={current}
+      noteAlwaysRequired
+      action={action}
+    />
   );
 }

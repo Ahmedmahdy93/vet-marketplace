@@ -11,6 +11,7 @@ import { isAdmin } from '@/lib/admin/forms';
 import { requireStaff } from '@/lib/admin/server';
 import { queueStatementRun } from '@/lib/commission/actions';
 import {
+  deskAdjustmentsPath,
   deskStatementPath,
   deskStatementsPath,
   MONTH_PATTERN,
@@ -54,6 +55,17 @@ export default async function DeskStatementsPage({ params, searchParams }: PageP
       <div>
         <h2 className="text-h2">{t('title')}</h2>
         <p className="mt-1 max-w-prose text-body-sm text-muted-foreground">{t('intro')}</p>
+        <p className="mt-2 text-body-sm">
+          <Link
+            href={statementsHref(
+              deskAdjustmentsPath(),
+              filter.sellerId === undefined ? {} : { sellerId: filter.sellerId },
+            )}
+            className="text-primary hover:underline"
+          >
+            {t('adjustmentsLink')}
+          </Link>
+        </p>
       </div>
       {isAdmin(claims.roles) && (
         <Card>
@@ -93,6 +105,14 @@ export default async function DeskStatementsPage({ params, searchParams }: PageP
               value: status,
               label: statuses(status),
             })),
+          },
+          {
+            kind: 'select',
+            name: 'overdue',
+            label: tf('overdue'),
+            value: filter.overdue ?? '',
+            anyLabel: tf('anyStatement'),
+            options: [{ value: 'true', label: tf('onlyOverdue') }],
           },
         ]}
       />

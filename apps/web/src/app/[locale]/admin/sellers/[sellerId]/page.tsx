@@ -15,11 +15,13 @@ import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/forms';
 import { requireStaff } from '@/lib/admin/server';
+import { deskClaimsHref } from '@/lib/claims/forms';
 import { commissionPath, deskStatementsPath, statementsHref } from '@/lib/commission/forms';
 import { setSellerInstapay } from '@/lib/orders/desk-actions';
 import { loadSellerPaymentMethods } from '@/lib/orders/desk-server';
 import { deskOrdersHref, deskOrdersPath } from '@/lib/orders/forms';
 import { loadRegions } from '@/lib/region/server';
+import { deskReportsPath } from '@/lib/reports/forms';
 import {
   inviteSellerMember,
   replaceDeliveryZones,
@@ -89,6 +91,18 @@ export default async function SellerPage({ params }: PageProps) {
           </Link>
           <Link href={commissionPath(seller.id)} className={buttonVariants({ variant: 'outline' })}>
             {t('commission')}
+          </Link>
+          <Link
+            href={deskClaimsHref({ sellerId: seller.id })}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            {t('claims')}
+          </Link>
+          <Link
+            href={deskReportsPath(seller.id)}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            {t('reports')}
           </Link>
           <Link href={sellerPath(seller.id, '/offers')} className={buttonVariants()}>
             {t('offers')}

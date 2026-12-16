@@ -1,11 +1,14 @@
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import {
+  StatementAdjustments,
   StatementHeading,
   StatementLines,
+  StatementPayments,
   StatementTotals,
 } from '@/components/commission/statement-sections';
 import { resolveLocale } from '@/i18n/server';
+import { myClaimPath } from '@/lib/claims/forms';
 import { monthDate } from '@/lib/commission/forms';
 import { loadMyStatement } from '@/lib/commission/server';
 import { myOrderPath, myStatementsPath } from '@/lib/seller/forms';
@@ -26,7 +29,10 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   return { title: t('title', { month: format.dateTime(monthDate(statement.month), 'month') }) };
 }
 
-/** One month's statement: what the store owes and every order line it bills. */
+/**
+ * One month's statement: what the store owes, the money it paid towards it, the adjustments it
+ * carries and every order line it bills.
+ */
 export default async function MyStatementPage({ params }: PageProps) {
   const locale = await resolveLocale(params);
   const { sellerId, statementId } = await params;
@@ -49,6 +55,12 @@ export default async function MyStatementPage({ params }: PageProps) {
         backLabel={t('back')}
       />
       <StatementTotals statement={statement} locale={locale} />
+      <StatementPayments payments={statement.payments} locale={locale} />
+      <StatementAdjustments
+        adjustments={statement.adjustments}
+        locale={locale}
+        claimHref={(claimId) => myClaimPath(seller.id, claimId)}
+      />
       <StatementLines
         statement={statement}
         locale={locale}

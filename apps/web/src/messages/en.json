@@ -246,6 +246,11 @@
       "intro": "Enter the invite code you received from its owner.",
       "code": "Invite code",
       "submit": "Join"
+    },
+    "blocked": {
+      "title": "This organization is blocked",
+      "reason": "Reason:",
+      "text": "Its members cannot place orders or ask for quotes until the platform team lifts the block. You can still read your orders, pay for them and open claims."
     }
   },
   "errors": {
@@ -294,10 +299,12 @@
       "auditLog": "Audit log",
       "catalog": "Catalog",
       "sellers": "Sellers",
-      "orders": "Orders",
+      "orders": "Sales",
       "search": "Search",
       "stock": "Own stock",
-      "notifications": "Notifications"
+      "notifications": "Notifications",
+      "buyers": "Buyers",
+      "analytics": "Analytics"
     },
     "readOnly": "Only administrators can change these values. You can read them.",
     "unknownUser": "Unknown user",
@@ -437,7 +444,12 @@
         "paymentProof": "Payment proof",
         "instapayAccount": "InstaPay address",
         "commissionAgreement": "Commission agreement",
-        "promoPeriod": "Promo period"
+        "promoPeriod": "Promo period",
+        "claim": "Claim",
+        "statement": "Statement",
+        "adjustment": "Statement adjustment",
+        "user": "Account",
+        "taxRate": "VAT rate"
       },
       "actions": {
         "settingsUpdated": "Settings changed",
@@ -479,7 +491,21 @@
         "promoSet": "Promo period added",
         "promoEnded": "Promo period ended",
         "orderStep": "Order moved to {status}",
-        "paymentStep": "Payment moved to {status}"
+        "paymentStep": "Payment moved to {status}",
+        "claimResolved": "Claim answered by the store",
+        "claimDisputed": "Claim disputed by the buyer",
+        "claimDecided": "Claim decided by the platform team",
+        "claimWithdrawn": "Claim withdrawn by the buyer",
+        "claimClosed": "Claim closed",
+        "settlementPaymentRecorded": "Statement payment recorded",
+        "settlementPaymentReversed": "Statement payment reversed",
+        "settlementOverdue": "Statement overdue",
+        "adjustmentRecorded": "Correction recorded",
+        "organizationBlocked": "Buyer blocked",
+        "organizationUnblocked": "Buyer block lifted",
+        "userSuspended": "Account suspended",
+        "userReinstated": "Account reinstated",
+        "taxRateAdded": "VAT rate added"
       },
       "fields": {
         "enabled": "Enabled",
@@ -541,7 +567,22 @@
         "address": "Address",
         "commissionPercent": "Commission",
         "startsAt": "Starts",
-        "endsAt": "Ends"
+        "endsAt": "Ends",
+        "resolution": "Outcome",
+        "refundAmount": "Refund",
+        "note": "Note",
+        "paidTotal": "Paid",
+        "balance": "Left to pay",
+        "paymentId": "Payment",
+        "amount": "Amount",
+        "method": "Paid by",
+        "reference": "Reference",
+        "receivedOn": "Received on",
+        "overdueAt": "Overdue since",
+        "dueDate": "Due by",
+        "sellerId": "Store",
+        "kind": "Kind",
+        "vatPercent": "VAT"
       },
       "on": "On",
       "off": "Off",
@@ -935,7 +976,9 @@
         "intro": "Buyers pay this store in cash on delivery, or by InstaPay once it has an address. Every change of the address is in the audit log, masked.",
         "instapayOff": "InstaPay: off. Buyers pay this store in cash on delivery only.",
         "instapayOn": "InstaPay: on, to"
-      }
+      },
+      "claims": "Claims",
+      "reports": "Sales reports"
     },
     "offers": {
       "title": "Offers",
@@ -1440,7 +1483,9 @@
         "label": "Sales sections",
         "orders": "Orders",
         "payments": "Payments",
-        "statements": "Statements"
+        "statements": "Statements",
+        "claims": "Claims",
+        "quotes": "Quotes"
       }
     },
     "orders": {
@@ -1482,6 +1527,47 @@
         "submit": "Queue the statements",
         "confirm": "Queue the missing statements of this month?",
         "queued": "{count, plural, =0 {No store has lines waiting for this month.} one {Queued the statement of {n} store.} other {Queued the statements of {n} stores.}}"
+      },
+      "adjustmentsLink": "Statement adjustments",
+      "storeStatements": "The store's statements",
+      "storeAdjustments": "The store's adjustments",
+      "payment": {
+        "title": "Record a payment",
+        "amount": "Amount (EGP)",
+        "amountHint": "At most the balance left to pay.",
+        "method": "Paid by",
+        "methods": {
+          "bank_transfer": "Bank transfer",
+          "instapay": "InstaPay transfer",
+          "cash": "Cash"
+        },
+        "receivedOn": "Received on",
+        "receivedOnHint": "The day the money arrived, in Cairo.",
+        "reference": "Reference (optional)",
+        "referenceHint": "The transfer or receipt number.",
+        "missing": "Choose how the store paid.",
+        "submit": "Record the payment",
+        "confirm": "Record this payment? A payment recorded by mistake can only be taken back by a reversal.",
+        "recorded": "The payment is recorded."
+      },
+      "correction": {
+        "title": "Record a correction",
+        "intro": "Goes on the store's next statement with your reason, which the store reads. A negative amount credits the store; a positive one charges it.",
+        "amount": "Amount (EGP)",
+        "amountHint": "Such as 75.50 to charge, or -75.50 to credit; at most two decimals.",
+        "reason": "Reason",
+        "reasonHint": "The store reads this on its statement.",
+        "submit": "Record the correction",
+        "confirm": "Record this correction for the store's next statement?",
+        "recorded": "The correction waits for the store's next statement."
+      },
+      "reverse": {
+        "title": "Reverse this payment",
+        "reason": "Reason",
+        "reasonHint": "Why the payment is taken back, such as a transfer that bounced.",
+        "submit": "Reverse the payment",
+        "done": "The payment is reversed.",
+        "confirm": "Reverse this payment? The statement's balance grows by its amount."
       }
     },
     "commission": {
@@ -1522,6 +1608,274 @@
         "withdraw": "Withdraw",
         "endConfirm": "End this now? The next percent that applies takes over from now.",
         "withdrawConfirm": "Withdraw this before it starts?"
+      },
+      "adjustments": {
+        "title": "Adjustments",
+        "intro": "The store's latest adjustments: commission given back on claim refunds, corrections and credit carried over. Each waits for its next statement.",
+        "ownStore": "The platform's own store gets no statements, so it has no adjustments.",
+        "none": "No adjustments yet.",
+        "all": "All its adjustments",
+        "statements": "Its statements"
+      }
+    },
+    "claims": {
+      "title": "Claims",
+      "intro": "Every claim on every store, newest first. A disputed claim, or one the store left unanswered for 3 days, waits for your decision. A decision is final.",
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status",
+        "unanswered": "Store's answer",
+        "allClaims": "Any",
+        "onlyUnanswered": "Unanswered after 3 days"
+      },
+      "narrowed": "Showing one store's or one buyer's claims.",
+      "showAll": "Show every claim",
+      "empty": "No claims yet.",
+      "emptyFiltered": "No claims match these filters.",
+      "more": "Older claims",
+      "back": "All claims",
+      "parties": "From {buyer} to {store}",
+      "buyer": "The buyer",
+      "store": "The store",
+      "storeClaims": "The store's claims",
+      "decide": {
+        "title": "Decide the claim",
+        "intro": "Your decision closes the claim for good, and both sides read your note. When a refund stands, the store gets the commission on it back on its next statement.",
+        "resolution": "Decision",
+        "refundAmount": "Refund (EGP)",
+        "refundAmountHint": "At most {ceiling}: the packs claimed at the price paid.",
+        "note": "Note to both sides",
+        "noteHint": "Required: why you decided this way.",
+        "missing": "Choose a decision.",
+        "submit": "Decide and close",
+        "sent": "The claim is closed with your decision."
+      }
+    },
+    "quotes": {
+      "title": "Quotes",
+      "intro": "Every request for prices, newest first, with each store's answer. Buyers and stores take every step; this desk only reads.",
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status"
+      },
+      "narrowed": "Showing one store's or one buyer's requests.",
+      "showAll": "Show every request",
+      "empty": "No requests yet.",
+      "emptyFiltered": "No requests match these filters.",
+      "number": "Request {number}",
+      "products": "{count, plural, one {{n} product} other {{n} products}}",
+      "stores": "{count, plural, one {{n} store asked} other {{n} stores asked}}",
+      "answered": "{count, plural, =0 {no prices yet} one {{n} sent prices} other {{n} sent prices}}",
+      "sentOn": "Sent {date}",
+      "answerBy": "Stores answer by {date}",
+      "open": "Open",
+      "more": "Older requests",
+      "back": "All requests",
+      "deliversTo": "Delivery to {region}",
+      "items": "Products asked for",
+      "packs": "{count, plural, one {{n} pack} other {{n} packs}}",
+      "closedOn": "Closed {date}",
+      "quotes": "The stores' answers",
+      "openStore": "Open the store",
+      "openOrder": "Open the order"
+    },
+    "buyers": {
+      "title": "Buyers",
+      "intro": "Every buyer organization, newest first. Open one to see its team, addresses and history, or to block it from ordering.",
+      "filters": {
+        "q": "Name or tax number",
+        "qPlaceholder": "Part of the name, or the whole tax number",
+        "buyerType": "Type",
+        "anyType": "Any type",
+        "verification": "Verification",
+        "anyVerification": "Any",
+        "status": "Standing",
+        "anyStatus": "Any"
+      },
+      "taxNumber": "Tax number",
+      "memberCount": "{count, plural, =0 {no members} one {{n} member} other {{n} members}}",
+      "createdOn": "created {date}",
+      "open": "Open",
+      "more": "More buyers",
+      "empty": "No buyers yet.",
+      "emptyFiltered": "No buyers match these filters.",
+      "statuses": {
+        "active": "Active",
+        "blocked": "Blocked"
+      },
+      "back": "All buyers",
+      "links": {
+        "orders": "Orders",
+        "quotes": "Quote requests",
+        "claims": "Claims",
+        "verification": "Verification request"
+      },
+      "details": "Details",
+      "none": "None",
+      "createdAt": "Created",
+      "verification": "Verification",
+      "documents": "Verification documents",
+      "documentCount": "{count, plural, =0 {No documents} one {{n} document} other {{n} documents}}",
+      "standing": {
+        "title": "Standing",
+        "blockedIntro": "Blocked: its members cannot place orders or ask for quotes. They can still read, pay and open claims.",
+        "activeIntro": "Active. Blocking stops its members from placing orders and asking for quotes; orders already placed go on.",
+        "reason": "Reason given:",
+        "unblockReason": "Note (optional)",
+        "unblockReasonHint": "Kept in the history with the lifting of the block.",
+        "unblock": "Lift the block",
+        "unblocked": "The block is lifted.",
+        "blockReason": "Reason",
+        "blockReasonHint": "The organization's members read this reason.",
+        "block": "Block the buyer",
+        "blocked": "The buyer is blocked.",
+        "blockConfirm": "Block {name}? Its members will not be able to place orders until the block is lifted.",
+        "adminsOnly": "Only administrators can block a buyer or lift the block."
+      },
+      "members": {
+        "title": "Team",
+        "intro": "Display names only; contact details stay private. Open a person to see their account.",
+        "unnamed": "Unnamed person",
+        "joinedOn": "joined {date}"
+      },
+      "addresses": {
+        "title": "Delivery addresses",
+        "none": "No addresses yet.",
+        "default": "Default",
+        "line": "{line}, {city}, {region}"
+      },
+      "history": {
+        "title": "History",
+        "none": "No changes yet.",
+        "verification": "Verification: {status}",
+        "sources": {
+          "buyer": "by the buyer",
+          "staff": "by the platform team"
+        },
+        "active": "Block lifted",
+        "blocked": "Blocked",
+        "unknownStaff": "A staff member"
+      }
+    },
+    "accounts": {
+      "unnamed": "Unnamed person",
+      "back": "All buyers",
+      "staffRoles": {
+        "ops": "Operations staff",
+        "admin": "Administrator"
+      },
+      "details": "Account",
+      "privacy": "Staff see no email address or phone number here.",
+      "status": "Status",
+      "statuses": {
+        "active": "Active",
+        "suspended": "Suspended",
+        "erased": "Erased"
+      },
+      "lastSeen": "Last active",
+      "neverSeen": "Never",
+      "standing": {
+        "title": "Standing",
+        "suspendedIntro": "Suspended: this person cannot sign in, and their sessions were ended.",
+        "activeIntro": "Suspending ends this person's sessions and stops them from signing in, in every organization and store they belong to.",
+        "adminsOnly": "Only administrators can suspend or reinstate an account.",
+        "reinstateReason": "Note (optional)",
+        "reasonHint": "Kept in the account's history.",
+        "reinstate": "Reinstate the account",
+        "reinstated": "The account is active again.",
+        "self": "You cannot suspend your own account.",
+        "suspendReason": "Reason",
+        "suspend": "Suspend the account",
+        "suspended": "The account is suspended.",
+        "suspendConfirm": "Suspend this account? The person is signed out everywhere and cannot sign in until reinstated."
+      },
+      "history": {
+        "title": "History",
+        "none": "No changes yet.",
+        "active": "Reinstated",
+        "suspended": "Suspended",
+        "unknownStaff": "A staff member"
+      }
+    },
+    "adjustments": {
+      "title": "Statement adjustments",
+      "back": "All statements",
+      "intro": "What changes a store's commission outside its order lines: the commission given back on claim refunds, corrections staff recorded and credit carried from one statement to the next. Each waits for the store's next statement.",
+      "filters": {
+        "kind": "Kind",
+        "anyKind": "Any kind",
+        "waiting": "Statement",
+        "anyState": "Any",
+        "waitingOnly": "Waiting for the next statement",
+        "onStatementOnly": "On a statement"
+      },
+      "narrowed": "Showing the adjustments of {name}.",
+      "correct": "Record a correction",
+      "showAll": "Show every store",
+      "empty": "No adjustments yet.",
+      "emptyFiltered": "No adjustments match these filters.",
+      "unknownStore": "A store",
+      "more": "Older adjustments"
+    },
+    "analytics": {
+      "title": "Analytics",
+      "intro": "Whether the reports are up to date: events waiting to be counted, those that failed, the nightly check against orders and statements, and the events sent to PostHog.",
+      "backlog": {
+        "title": "Events",
+        "intro": "Every step on orders, claims and statements is counted into the reports within about a minute.",
+        "waiting": "Waiting",
+        "failed": "Failed",
+        "oldest": "Oldest waiting",
+        "none": "None"
+      },
+      "failures": {
+        "title": "Failed events",
+        "occurred": "From {date}",
+        "attempts": "{count, plural, one {{n} try} other {{n} tries}}"
+      },
+      "replay": {
+        "intro": "Once the cause is fixed, try the failed events again. An event already counted is not counted twice.",
+        "adminsOnly": "Only administrators can try failed events again.",
+        "submit": "Try the failed events again",
+        "confirm": "Try every failed event again?",
+        "done": "{count, plural, =0 {No event to try again.} one {{n} event queued again.} other {{n} events queued again.}}"
+      },
+      "checks": {
+        "title": "Nightly check",
+        "intro": "Every night at 04:25 Cairo time the reports are compared with the orders of the day before and the statements of the month before.",
+        "none": "No check has run yet.",
+        "kinds": {
+          "placed_orders": "Orders placed",
+          "closed_orders": "Orders closed",
+          "statements": "Statements"
+        },
+        "match": "Match",
+        "gaps": "{count, plural, one {{n} difference} other {{n} differences}}",
+        "period": "Period:",
+        "checked": "{kind, select, statements {{count, plural, =0 {no statements to compare} one {{n} statement compared} other {{n} statements compared}}} other {{count, plural, =0 {no stores to compare} one {{n} store compared} other {{n} stores compared}}}}",
+        "ranAt": "Checked {date}",
+        "unknownStore": "A store",
+        "fields": {
+          "orders": "Orders",
+          "linesTotal": "Lines total",
+          "commissionTotal": "Commission",
+          "statement": "Statement",
+          "lineCount": "Lines",
+          "adjustmentsTotal": "Adjustments"
+        },
+        "gap": "the source has {expected}, the reports {found}",
+        "statementStates": {
+          "none": "none",
+          "issued": "issued"
+        }
+      },
+      "server": {
+        "title": "Events sent to PostHog",
+        "enabledIntro": "Sign-ups, checkouts and accepted quotes go to PostHog, without amounts, for people who accepted analytics.",
+        "disabledIntro": "Off here: events go to PostHog in production only.",
+        "pending": "Waiting to send",
+        "failed": "Failed for good",
+        "oldest": "Oldest waiting"
       }
     }
   },
@@ -1768,7 +2122,8 @@
       "statements": "Statements",
       "profile": "Profile",
       "zones": "Delivery zones",
-      "team": "Team"
+      "team": "Team",
+      "reports": "Reports"
     },
     "apply": {
       "title": "Apply to sell",
@@ -2045,7 +2400,11 @@
       "statementsIntro": "Issued on the 1st for the orders that closed the month before, each line with the commission frozen when its order was placed.",
       "empty": "No statements yet.",
       "emptyFiltered": "No statements match these filters.",
-      "back": "All statements"
+      "back": "All statements",
+      "waiting": {
+        "title": "Waiting for your next statement",
+        "intro": "Adjustments recorded since your last statement. They go on the next one."
+      }
     }
   },
   "buyer": {
@@ -2548,7 +2907,8 @@
   "statements": {
     "statuses": {
       "open": "Due",
-      "settled": "Settled"
+      "settled": "Settled",
+      "overdue": "Overdue"
     },
     "title": "Statement for {month}",
     "lineCount": "{count, plural, =0 {No lines} one {{n} line} other {{n} lines}}",
@@ -2557,15 +2917,18 @@
     "issuedOn": "Issued {date}",
     "totals": {
       "title": "What the store pays",
-      "openIntro": "The commission on the sales below and the VAT on it, due by the date at the end.",
-      "settledIntro": "Nothing is due for this month.",
+      "openIntro": "The commission on the sales below, the adjustments and the VAT on both, due by the date at the end.",
+      "settledIntro": "Paid in full, or nothing was due for this month.",
       "sales": "Sales on these lines",
       "commission": "Commission",
       "adjustments": "Adjustments",
-      "vat": "VAT ({percent}) on the commission",
-      "vatNoRate": "VAT on the commission (no rate on record)",
+      "vat": "VAT ({percent}) on commission and adjustments",
+      "vatNoRate": "VAT on commission and adjustments (no rate on record)",
       "totalDue": "Total due",
-      "dueDate": "Due by"
+      "dueDate": "Due by",
+      "paid": "Paid so far",
+      "balance": "Left to pay",
+      "overdueSince": "Overdue since {date}. A store with an overdue statement is suspended until it is paid."
     },
     "lines": {
       "title": "Lines",
@@ -2583,7 +2946,46 @@
       "month": "Month",
       "status": "Status",
       "anyStatus": "Any status",
-      "more": "Older statements"
+      "more": "Older statements",
+      "overdue": "Overdue",
+      "anyStatement": "All statements",
+      "onlyOverdue": "Overdue only"
+    },
+    "balanceLeft": "{amount} left to pay",
+    "adjustments": {
+      "title": "Adjustments",
+      "intro": "Commission given back on claim refunds, corrections from the platform team and credit carried over, added to or taken off this statement.",
+      "kinds": {
+        "claim_refund": "Commission on a claim refund",
+        "correction": "Correction",
+        "carried_credit": "Credit carried over"
+      },
+      "claim": "Claim {number}",
+      "claimCredit": "{percent} of the {refund} refund",
+      "reason": "Reason:",
+      "recordedOn": "Recorded {date}",
+      "waiting": "Waits for the next statement",
+      "onStatement": "On a statement"
+    },
+    "payments": {
+      "title": "Payments",
+      "intro": "What the store paid towards this statement, oldest first. A payment recorded by mistake is taken back by a reversal.",
+      "none": "No payments yet.",
+      "reversal": "Reversal",
+      "payment": "Payment",
+      "methods": {
+        "bank_transfer": "Bank transfer",
+        "instapay": "InstaPay transfer",
+        "cash": "Cash"
+      },
+      "reversed": "Reversed",
+      "receivedOn": "Received {date}",
+      "reverses": "Takes back the {amount} payment",
+      "reference": "Reference:",
+      "reason": "Reason:",
+      "recordedOn": "Recorded {date}",
+      "recordedBy": "Recorded by {name}, {date}",
+      "unknownStaff": "a staff member"
     }
   },
   "commissionTerms": {
@@ -2643,7 +3045,8 @@
       "revised": "Prices revised",
       "waiting": {
         "buyer": "The seller has not sent prices yet.",
-        "seller": "The buyer is waiting for your prices."
+        "seller": "The buyer is waiting for your prices.",
+        "staff": "The store has not sent prices yet."
       },
       "cancelledBecause": {
         "buyer": {
@@ -2653,6 +3056,10 @@
         "seller": {
           "request_cancelled": "The buyer cancelled the request.",
           "another_quote_accepted": "The buyer accepted another store's quote."
+        },
+        "staff": {
+          "request_cancelled": "Closed when the buyer cancelled the request.",
+          "another_quote_accepted": "Closed when the buyer accepted another store's quote."
         }
       },
       "expired": {
@@ -2663,6 +3070,10 @@
         "seller": {
           "prices": "Your prices ran out before the buyer accepted them.",
           "unanswered": "The time to answer ran out."
+        },
+        "staff": {
+          "prices": "The prices ran out before the buyer accepted them.",
+          "unanswered": "The store did not answer in time."
         }
       },
       "reason": {
@@ -2673,6 +3084,10 @@
         "seller": {
           "buyer": "The buyer's reason:",
           "store": "Your reason:"
+        },
+        "staff": {
+          "buyer": "The buyer's reason:",
+          "store": "The store's reason:"
         }
       },
       "unknownProduct": "A product no longer in the catalog",
@@ -2794,6 +3209,60 @@
       },
       "disputeBy": "Open to dispute until {date}",
       "open": "Open"
+    }
+  },
+  "reports": {
+    "title": "Sales reports",
+    "intro": "Your store's orders, sales and commission by Cairo day, and your best-selling products.",
+    "staffIntro": "This store's orders, sales and commission by Cairo day, as its team reads them.",
+    "period": {
+      "presets": "Period",
+      "last": {
+        "7": "Last 7 days",
+        "30": "Last 30 days",
+        "90": "Last 90 days",
+        "365": "Last 365 days"
+      },
+      "from": "From",
+      "to": "To"
+    },
+    "totals": {
+      "title": "{from} to {to}",
+      "orders": "Orders placed",
+      "gmv": "Ordered value",
+      "averageOrderValue": "Average order",
+      "closedOrders": "Orders closed",
+      "netSales": "Net sales",
+      "commission": "Commission",
+      "note": "Ordered value counts the lines of every order placed, whatever became of it, without delivery fees. Net sales and commission count orders on the day they closed, after the claim window."
+    },
+    "chart": {
+      "title": "Per day",
+      "intro": "Ordered value each day. Move along the chart, or use the arrow keys, to read a day.",
+      "label": "Ordered value per day",
+      "orders": "{count, plural, =0 {no orders} one {{n} order} other {{n} orders}}",
+      "table": "Show the figures per day",
+      "columns": {
+        "day": "Day",
+        "orders": "Orders",
+        "gmv": "Ordered value",
+        "closedOrders": "Closed",
+        "netSales": "Net sales",
+        "commission": "Commission"
+      }
+    },
+    "products": {
+      "title": "Top products",
+      "intro": "By ordered value in the period. A merged duplicate counts under the product it joined.",
+      "none": "No orders in this period.",
+      "unknownProduct": "A product no longer listed",
+      "columns": {
+        "product": "Product",
+        "gmv": "Ordered value",
+        "quantity": "Packs",
+        "orders": "Orders",
+        "views": "Page views"
+      }
     }
   }
 }

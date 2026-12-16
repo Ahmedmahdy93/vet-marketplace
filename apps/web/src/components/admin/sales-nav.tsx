@@ -2,17 +2,21 @@
 
 import { useTranslations } from 'next-intl';
 import { Link, usePathname } from '@/i18n/navigation';
+import { deskClaimsPath } from '@/lib/claims/forms';
 import { deskStatementsPath } from '@/lib/commission/forms';
 import { deskOrdersPath, deskPaymentsPath } from '@/lib/orders/forms';
+import { deskQuotesPath } from '@/lib/quotes/forms';
 import { cn } from '@/lib/utils';
 
 const ITEMS = [
   { href: deskOrdersPath(), key: 'orders' },
   { href: deskPaymentsPath(), key: 'payments' },
+  { href: deskClaimsPath(), key: 'claims' },
+  { href: deskQuotesPath(), key: 'quotes' },
   { href: deskStatementsPath(), key: 'statements' },
 ] as const;
 
-/** The orders desk, the payments desk and the monthly statements. */
+/** The orders, payments, claims and quotes desks and the monthly statements. */
 export function SalesNav() {
   const t = useTranslations('admin.sales.nav');
   const pathname = usePathname();

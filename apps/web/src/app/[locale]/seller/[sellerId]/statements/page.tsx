@@ -5,12 +5,14 @@ import {
   CommissionInEffect,
   PromoList,
 } from '@/components/commission/commission-terms';
-import { StatementList } from '@/components/commission/statement-sections';
+import { AdjustmentRows, StatementList } from '@/components/commission/statement-sections';
 import { FilterForm } from '@/components/forms/filter-form';
 import { buttonVariants } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { loadCategoryTree } from '@/lib/catalog/public-server';
+import { myClaimPath } from '@/lib/claims/forms';
 import {
   categoryNamesOf,
   MONTH_PATTERN,
@@ -18,7 +20,11 @@ import {
   statementFilterFrom,
   statementsHref,
 } from '@/lib/commission/forms';
-import { loadMyCommissionTerms, loadMyStatements } from '@/lib/commission/server';
+import {
+  loadMyCommissionTerms,
+  loadMyStatements,
+  loadMyWaitingAdjustments,
+} from '@/lib/commission/server';
 import { myStatementPath, myStatementsPath } from '@/lib/seller/forms';
 import { loadMySeller } from '@/lib/seller/server';
 
@@ -45,13 +51,15 @@ export default async function MyStatementsPage({ params, searchParams }: PagePro
   const filter = {
     ...(query.month !== undefined && { month: query.month }),
     ...(query.status !== undefined && { status: query.status }),
+    ...(query.overdue !== undefined && { overdue: query.overdue }),
     ...(query.cursor !== undefined && { cursor: query.cursor }),
   };
   const path = myStatementsPath(sellerId);
   const seller = await loadMySeller(locale, sellerId);
-  const [terms, { items, nextCursor }, categories, t, tf, statuses] = await Promise.all([
+  const [terms, { items, nextCursor }, waiting, categories, t, tf, statuses] = await Promise.all([
     loadMyCommissionTerms(locale, seller.id),
     loadMyStatements(locale, seller.id, filter),
+    loadMyWaitingAdjustments(locale, seller.id),
     loadCategoryTree(locale),
     getTranslations('seller.statements'),
     getTranslations('statements.filters'),
@@ -75,6 +83,22 @@ export default async function MyStatementsPage({ params, searchParams }: PagePro
       />
       {terms.promoPeriods.length > 0 && (
         <PromoList promoPeriods={terms.promoPeriods} locale={locale} now={now} />
+      )}
+
+      {waiting.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t('waiting.title')}</CardTitle>
+            <CardDescription>{t('waiting.intro')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <AdjustmentRows
+              adjustments={waiting}
+              locale={locale}
+              claimHref={(claimId) => myClaimPath(seller.id, claimId)}
+            />
+          </CardContent>
+        </Card>
       )}
 
       <section className="space-y-4">
@@ -108,11 +132,21 @@ export default async function MyStatementsPage({ params, searchParams }: PagePro
                 label: statuses(status),
               })),
             },
+            {
+              kind: 'select',
+              name: 'overdue',
+              label: tf('overdue'),
+              value: filter.overdue ?? '',
+              anyLabel: tf('anyStatement'),
+              options: [{ value: 'true', label: tf('onlyOverdue') }],
+            },
           ]}
         />
         {items.length === 0 ? (
           <p className="rounded-lg border border-dashed p-6 text-center text-body-sm text-muted-foreground">
-            {filter.month === undefined && filter.status === undefined
+            {filter.month === undefined &&
+            filter.status === undefined &&
+            filter.overdue === undefined
               ? t('empty')
               : t('emptyFiltered')}
           </p>

@@ -9,8 +9,11 @@ import { isApiError, unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
 import { myStatementPath, myStatementsPath } from '@/lib/seller/forms';
 import {
+  type Adjustment,
+  type AdjustmentFilter,
   type CommissionTerms,
   commissionPath,
+  deskAdjustmentsPath,
   deskStatementPath,
   deskStatementsPath,
   type Statement,
@@ -21,6 +24,11 @@ import {
 
 export interface StatementPage {
   readonly items: Statement[];
+  readonly nextCursor: string | null;
+}
+
+export interface AdjustmentPage {
+  readonly items: Adjustment[];
   readonly nextCursor: string | null;
 }
 
@@ -87,6 +95,23 @@ export const loadDeskStatement = cache(
   },
 );
 
+/** Every store's adjustments, newest first: by kind, waiting or on a statement, or one store's. */
+export async function loadDeskAdjustments(
+  locale: Locale,
+  filter: AdjustmentFilter,
+  /** The page the list is on, for the sign-in redirect: the adjustments page or a store's. */
+  path: string = deskAdjustmentsPath(),
+): Promise<AdjustmentPage> {
+  const api = await staffApi(locale, path);
+  return orSignIn(
+    locale,
+    path,
+    unwrap(
+      api.GET('/v1/admin/statement-adjustments', { params: { query: statementQuery(filter) } }),
+    ),
+  );
+}
+
 // The store's team
 
 export async function loadMyCommissionTerms(
@@ -119,12 +144,32 @@ export async function loadMyStatements(
           query: {
             ...(filter.month !== undefined && { month: filter.month }),
             ...(filter.status !== undefined && { status: filter.status }),
+            ...(filter.overdue !== undefined && { overdue: filter.overdue }),
             ...(filter.cursor !== undefined && { cursor: filter.cursor }),
           },
         },
       }),
     ),
   );
+}
+
+/** The store's adjustments waiting for its next statement: claim credits and corrections. */
+export async function loadMyWaitingAdjustments(
+  locale: Locale,
+  sellerId: string,
+): Promise<Adjustment[]> {
+  const path = myStatementsPath(sellerId);
+  const api = await signedInApi(locale, path);
+  const { items } = await orSignIn(
+    locale,
+    path,
+    unwrap(
+      api.GET('/v1/sellers/{sellerId}/statement-adjustments', {
+        params: { path: { sellerId }, query: { waiting: 'true', limit: 100 } },
+      }),
+    ),
+  );
+  return items;
 }
 
 export const loadMyStatement = cache(

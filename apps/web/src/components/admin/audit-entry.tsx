@@ -45,6 +45,20 @@ const ACTION_KEYS: Record<
   | 'agreementEnded'
   | 'promoSet'
   | 'promoEnded'
+  | 'claimResolved'
+  | 'claimDisputed'
+  | 'claimDecided'
+  | 'claimWithdrawn'
+  | 'claimClosed'
+  | 'settlementPaymentRecorded'
+  | 'settlementPaymentReversed'
+  | 'settlementOverdue'
+  | 'adjustmentRecorded'
+  | 'organizationBlocked'
+  | 'organizationUnblocked'
+  | 'userSuspended'
+  | 'userReinstated'
+  | 'taxRateAdded'
 > = {
   'settings.updated': 'settingsUpdated',
   'feature_switch.toggled': 'featureToggled',
@@ -83,6 +97,20 @@ const ACTION_KEYS: Record<
   'agreement.ended': 'agreementEnded',
   'promo_period.set': 'promoSet',
   'promo_period.ended': 'promoEnded',
+  'claim.resolved': 'claimResolved',
+  'claim.disputed': 'claimDisputed',
+  'claim.decided': 'claimDecided',
+  'claim.withdrawn': 'claimWithdrawn',
+  'claim.closed': 'claimClosed',
+  'settlement.payment_recorded': 'settlementPaymentRecorded',
+  'settlement.payment_reversed': 'settlementPaymentReversed',
+  'settlement.overdue': 'settlementOverdue',
+  'adjustment.recorded': 'adjustmentRecorded',
+  'organization.blocked': 'organizationBlocked',
+  'organization.unblocked': 'organizationUnblocked',
+  'user.suspended': 'userSuspended',
+  'user.reinstated': 'userReinstated',
+  'tax_rate.added': 'taxRateAdded',
 };
 
 type EntityKey =
@@ -108,7 +136,12 @@ type EntityKey =
   | 'paymentProof'
   | 'instapayAccount'
   | 'commissionAgreement'
-  | 'promoPeriod';
+  | 'promoPeriod'
+  | 'claim'
+  | 'statement'
+  | 'adjustment'
+  | 'user'
+  | 'taxRate';
 
 const ENTITY_KEYS: Record<string, EntityKey> = {
   'platform.settings': 'settings',
@@ -134,6 +167,11 @@ const ENTITY_KEYS: Record<string, EntityKey> = {
   'payments.instapay_account': 'instapayAccount',
   'commission.agreement': 'commissionAgreement',
   'commission.promo_period': 'promoPeriod',
+  'claims.claim': 'claim',
+  'commission.settlement_statement': 'statement',
+  'commission.statement_adjustment': 'adjustment',
+  'identity.user': 'user',
+  'platform.tax_rate': 'taxRate',
 };
 
 /** A catalog term's action: `<term>.created|updated|deleted`, worded with the term's kind. */
@@ -206,6 +244,21 @@ const FIELD_KEYS = [
   'commissionPercent',
   'startsAt',
   'endsAt',
+  'resolution',
+  'refundAmount',
+  'note',
+  'paidTotal',
+  'balance',
+  'paymentId',
+  'amount',
+  'method',
+  'reference',
+  'receivedOn',
+  'overdueAt',
+  'dueDate',
+  'sellerId',
+  'kind',
+  'vatPercent',
 ] as const;
 type FieldKey = (typeof FIELD_KEYS)[number];
 const isFieldKey = (field: string): field is FieldKey =>
@@ -226,8 +279,65 @@ type RequestStatus = (typeof REQUEST_STATUSES)[number];
 const isRequestStatus = (value: unknown): value is RequestStatus =>
   typeof value === 'string' && (REQUEST_STATUSES as readonly string[]).includes(value);
 
-/** Values an entry keeps beside its changed fields: why, and the courier's details. */
-const NOTE_FIELDS = ['reason', 'courierName', 'trackingNumber', 'categoryId'] as const;
+const CLAIM_STATUSES = ['open', 'resolved', 'disputed', 'closed', 'withdrawn'] as const;
+type ClaimStatus = (typeof CLAIM_STATUSES)[number];
+const isClaimStatus = (value: unknown): value is ClaimStatus =>
+  typeof value === 'string' && (CLAIM_STATUSES as readonly string[]).includes(value);
+
+const RESOLUTIONS = ['refund', 'replace', 'rejected'] as const;
+type Resolution = (typeof RESOLUTIONS)[number];
+const isResolution = (value: unknown): value is Resolution =>
+  typeof value === 'string' && (RESOLUTIONS as readonly string[]).includes(value);
+
+const STATEMENT_STATUSES = ['open', 'settled'] as const;
+type StatementStatus = (typeof STATEMENT_STATUSES)[number];
+const isStatementStatus = (value: unknown): value is StatementStatus =>
+  typeof value === 'string' && (STATEMENT_STATUSES as readonly string[]).includes(value);
+
+const BUYER_STATUSES = ['active', 'blocked'] as const;
+type BuyerStatus = (typeof BUYER_STATUSES)[number];
+const isBuyerStatus = (value: unknown): value is BuyerStatus =>
+  typeof value === 'string' && (BUYER_STATUSES as readonly string[]).includes(value);
+
+const ACCOUNT_STATUSES = ['active', 'suspended', 'erased'] as const;
+type AccountStatus = (typeof ACCOUNT_STATUSES)[number];
+const isAccountStatus = (value: unknown): value is AccountStatus =>
+  typeof value === 'string' && (ACCOUNT_STATUSES as readonly string[]).includes(value);
+
+const SETTLEMENT_METHODS = ['bank_transfer', 'instapay', 'cash'] as const;
+type SettlementMethod = (typeof SETTLEMENT_METHODS)[number];
+const isSettlementMethod = (value: unknown): value is SettlementMethod =>
+  typeof value === 'string' && (SETTLEMENT_METHODS as readonly string[]).includes(value);
+
+const ADJUSTMENT_KINDS = ['claim_refund', 'correction', 'carried_credit'] as const;
+type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number];
+const isAdjustmentKind = (value: unknown): value is AdjustmentKind =>
+  typeof value === 'string' && (ADJUSTMENT_KINDS as readonly string[]).includes(value);
+
+const TAX_CATEGORIES = ['standard', 'exempt', 'reduced'] as const;
+type TaxCategory = (typeof TAX_CATEGORIES)[number];
+const isTaxCategory = (value: unknown): value is TaxCategory =>
+  typeof value === 'string' && (TAX_CATEGORIES as readonly string[]).includes(value);
+
+/**
+ * Values an entry keeps beside its changed fields: why, the courier's details, a claim's answer,
+ * the payment behind a statement's new balance and what a correction was.
+ */
+const NOTE_FIELDS = [
+  'reason',
+  'note',
+  'courierName',
+  'trackingNumber',
+  'categoryId',
+  'amount',
+  'method',
+  'reference',
+  'receivedOn',
+  'balance',
+  'dueDate',
+  'kind',
+  'sellerId',
+] as const;
 
 const valueOf = (record: AuditEntry['before'], field: string): unknown => record?.[field];
 
@@ -235,8 +345,66 @@ const valueOf = (record: AuditEntry['before'], field: string): unknown => record
 const isRecorded = (entry: AuditEntry, field: string): boolean =>
   valueOf(entry.before, field) !== undefined || valueOf(entry.after, field) !== undefined;
 
-const TIME_FIELDS: readonly string[] = ['startsAt', 'endsAt', 'requestedAt'];
+const TIME_FIELDS: readonly string[] = [
+  'startsAt',
+  'endsAt',
+  'requestedAt',
+  'overdueAt',
+  'dueDate',
+  'receivedOn',
+];
 const ISO_TIME = /^\d{4}-\d{2}-\d{2}T/;
+/** A calendar day (`yyyy-mm-dd`), such as a due date or the day a payment came in. */
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MONEY_FIELDS: readonly string[] = [
+  'averageCost',
+  'refundAmount',
+  'paidTotal',
+  'balance',
+  'amount',
+];
+const PERCENT_FIELDS: readonly string[] = [
+  'defaultCommissionPercent',
+  'commissionPercent',
+  'vatPercent',
+];
+const TEXT_FIELDS: readonly string[] = ['reason', 'note', 'reference'];
+
+/** A status in the words of the entity it belongs to; undefined for one without words. */
+function useStatusWords(): (entityType: string, value: unknown) => string | undefined {
+  const statuses = useTranslations('organizations.statuses');
+  const sellerStatuses = useTranslations('admin.sellers.statuses');
+  const requestStatuses = useTranslations('seller.requests.statuses');
+  const orderStatuses = useTranslations('buyer.orderStatuses');
+  const paymentStatuses = useTranslations('buyer.paymentStatuses');
+  const proofStatuses = useTranslations('buyer.proofStatuses');
+  const claimStatuses = useTranslations('claims.statuses');
+  const statementStatuses = useTranslations('statements.statuses');
+  const buyerStatuses = useTranslations('admin.buyers.statuses');
+  const accountStatuses = useTranslations('admin.accounts.statuses');
+  return (entityType, value) => {
+    switch (entityType) {
+      case 'orders.order':
+        return isOrderStatus(value) ? orderStatuses(value) : undefined;
+      case 'payments.payment':
+        return isPaymentStatus(value) ? paymentStatuses(value) : undefined;
+      case 'payments.payment_proof':
+        return isProofStatus(value) ? proofStatuses(value) : undefined;
+      case 'claims.claim':
+        return isClaimStatus(value) ? claimStatuses(value) : undefined;
+      case 'commission.settlement_statement':
+        return isStatementStatus(value) ? statementStatuses(value) : undefined;
+      case 'organizations.organization':
+        if (isBuyerStatus(value)) return buyerStatuses(value);
+        return isStatus(value) ? statuses(value) : undefined;
+      case 'identity.user':
+        return isAccountStatus(value) ? accountStatuses(value) : undefined;
+      default:
+        if (isSellerStatus(value)) return sellerStatuses(value);
+        return isRequestStatus(value) ? requestStatuses(value) : undefined;
+    }
+  };
+}
 
 /** One value of a change, in words where the field has them; statuses by the entity they belong to. */
 function Value({
@@ -249,12 +417,12 @@ function Value({
   entityType: string;
 }) {
   const t = useTranslations('admin.auditLog');
-  const statuses = useTranslations('organizations.statuses');
-  const sellerStatuses = useTranslations('admin.sellers.statuses');
-  const requestStatuses = useTranslations('seller.requests.statuses');
-  const orderStatuses = useTranslations('buyer.orderStatuses');
-  const paymentStatuses = useTranslations('buyer.paymentStatuses');
-  const proofStatuses = useTranslations('buyer.proofStatuses');
+  const statusWords = useStatusWords();
+  const verificationStatuses = useTranslations('organizations.statuses');
+  const resolutions = useTranslations('claims.resolutions');
+  const methods = useTranslations('statements.payments.methods');
+  const adjustmentKinds = useTranslations('statements.adjustments.kinds');
+  const taxCategories = useTranslations('admin.catalog.products.form.tax');
   const format = useFormatter();
   if (field === 'categoryId' && value === null && entityType === 'commission.agreement') {
     return <>{t('allCategories')}</>;
@@ -270,30 +438,29 @@ function Value({
     return <span dir="auto">{value.map((item) => String(item)).join(', ')}</span>;
   }
   if (field === 'status') {
-    if (entityType === 'orders.order' && isOrderStatus(value)) return <>{orderStatuses(value)}</>;
-    if (entityType === 'payments.payment' && isPaymentStatus(value)) {
-      return <>{paymentStatuses(value)}</>;
-    }
-    if (entityType === 'payments.payment_proof' && isProofStatus(value)) {
-      return <>{proofStatuses(value)}</>;
-    }
-    if (isSellerStatus(value)) return <>{sellerStatuses(value)}</>;
-    if (isRequestStatus(value)) return <>{requestStatuses(value)}</>;
+    const words = statusWords(entityType, value);
+    if (words !== undefined) return <>{words}</>;
   }
-  if (field === 'verificationStatus' && isStatus(value)) return <>{statuses(value)}</>;
-  if (field === 'averageCost' && typeof value === 'string') {
+  if (field === 'verificationStatus' && isStatus(value)) {
+    return <>{verificationStatuses(value)}</>;
+  }
+  if (field === 'resolution' && isResolution(value)) return <>{resolutions(value)}</>;
+  if (field === 'method' && isSettlementMethod(value)) return <>{methods(value)}</>;
+  if (field === 'kind' && isAdjustmentKind(value)) return <>{adjustmentKinds(value)}</>;
+  if (field === 'taxCategory' && isTaxCategory(value)) return <>{taxCategories(value)}</>;
+  if (MONEY_FIELDS.includes(field) && typeof value === 'string') {
     return <span dir="ltr">{t('amount', { value })}</span>;
   }
-  if (
-    (field === 'defaultCommissionPercent' || field === 'commissionPercent') &&
-    typeof value === 'string'
-  ) {
+  if (PERCENT_FIELDS.includes(field) && typeof value === 'string') {
     return <span dir="ltr">{t('percent', { value })}</span>;
   }
-  if (TIME_FIELDS.includes(field) && typeof value === 'string' && ISO_TIME.test(value)) {
-    return <>{format.dateTime(new Date(value), 'long')}</>;
+  if (TIME_FIELDS.includes(field) && typeof value === 'string') {
+    if (ISO_TIME.test(value)) return <>{format.dateTime(new Date(value), 'long')}</>;
+    if (ISO_DAY.test(value)) return <>{format.dateTime(new Date(`${value}T00:00:00Z`), 'date')}</>;
   }
-  if (field === 'reason' && typeof value === 'string') return <span dir="auto">{value}</span>;
+  if (TEXT_FIELDS.includes(field) && typeof value === 'string') {
+    return <span dir="auto">{value}</span>;
+  }
   return <span dir="ltr">{typeof value === 'string' ? value : JSON.stringify(value)}</span>;
 }
 

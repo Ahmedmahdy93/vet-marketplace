@@ -15,6 +15,7 @@ export type FeatureSwitch = components['schemas']['FeatureSwitch'];
 export type PendingVerification = components['schemas']['PendingVerification'];
 export type VerificationDocument = components['schemas']['VerificationDocument'];
 export type AuditEntry = components['schemas']['AuditEntry'];
+export type AnalyticsStatus = components['schemas']['AnalyticsStatus'];
 
 /**
  * Staff only. A visitor signs in first and comes back; a signed-in buyer gets the not-found page,
@@ -88,6 +89,16 @@ export async function loadVerificationReview(
     ),
   );
   return { organization, documents };
+}
+
+/**
+ * Where the analytics stand: events waiting to be projected and those that keep failing, the
+ * latest nightly checks against Orders and Commission, and the server events for PostHog.
+ */
+export async function loadAnalyticsStatus(locale: Locale): Promise<AnalyticsStatus> {
+  const path = adminPath('/analytics');
+  const api = await staffApi(locale, path);
+  return orSignIn(locale, path, unwrap(api.GET('/v1/admin/analytics/status')));
 }
 
 export interface AuditPage {

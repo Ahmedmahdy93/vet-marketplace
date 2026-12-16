@@ -90,3 +90,20 @@ export async function decideVerification(
   revalidatePath(`/${lang}/organizations/${organizationId}`, 'layout');
   return redirect({ href: adminPath('/verifications'), locale: lang });
 }
+
+/**
+ * Gives the events that failed too often another round of tries and runs the projector (admins).
+ * Answers how many it queued again, which the page shows.
+ */
+export async function replayAnalytics(locale: string): Promise<FormStatus<{ replayed: string }>> {
+  const lang = asLocale(locale);
+  let replayed: number;
+  try {
+    const api = await serverApi({ lang });
+    ({ replayed } = await unwrap(api.POST('/v1/admin/analytics/replays')));
+  } catch (error) {
+    return failed(error, {});
+  }
+  refresh(lang);
+  return { status: 'success', values: { replayed: String(replayed) } };
+}

@@ -38,6 +38,7 @@ export const SELLER_AREA_SECTIONS = {
   offers: '/offers',
   requests: '/requests',
   statements: '/statements',
+  reports: '/reports',
   profile: '/profile',
   zones: '/delivery-zones',
   team: '/team',

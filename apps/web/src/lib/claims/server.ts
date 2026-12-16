@@ -3,7 +3,10 @@ import { notFound } from 'next/navigation';
 import { cache } from 'react';
 import type { Locale } from '@/i18n/routing';
 import { orSignIn, signedInApi } from '@/lib/account/server';
+import { requireStaff } from '@/lib/admin/server';
+import type { ApiClient } from '@/lib/api/client';
 import { isApiError, unwrap } from '@/lib/api/problem';
+import { serverApi } from '@/lib/api/server';
 import {
   type Claim,
   type ClaimDetail,
@@ -11,6 +14,9 @@ import {
   claimPath,
   claimQuery,
   claimsPath,
+  type DeskClaimFilter,
+  deskClaimPath,
+  deskClaimsPath,
   myClaimPath,
   myClaimsPath,
 } from './forms';
@@ -130,6 +136,36 @@ export const loadMyClaim = cache(
           }),
         ),
       ),
+    );
+  },
+);
+
+// Staff
+
+async function staffApi(locale: Locale, path: string): Promise<ApiClient> {
+  await requireStaff(locale, path);
+  return serverApi({ lang: locale });
+}
+
+/** Every claim, newest first: by status, store or organization, or those left unanswered. */
+export async function loadDeskClaims(locale: Locale, filter: DeskClaimFilter): Promise<ClaimPage> {
+  const path = deskClaimsPath();
+  const api = await staffApi(locale, path);
+  return orSignIn(
+    locale,
+    path,
+    unwrap(api.GET('/v1/admin/claims', { params: { query: claimQuery(filter) } })),
+  );
+}
+
+export const loadDeskClaim = cache(
+  async (locale: Locale, claimId: string): Promise<ClaimDetail> => {
+    const path = deskClaimPath(claimId);
+    const api = await staffApi(locale, path);
+    return orSignIn(
+      locale,
+      path,
+      orNotFound(unwrap(api.GET('/v1/admin/claims/{claimId}', { params: { path: { claimId } } }))),
     );
   },
 );

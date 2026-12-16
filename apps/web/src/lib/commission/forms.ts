@@ -3,6 +3,7 @@
  * statements (staff and the store's team): paths, filters, Cairo days and months, and the bodies
  * of the commission forms. Nothing here touches Next.js, so the unit tests cover it.
  */
+import { Money } from '@vet/money';
 import { adminPath } from '@/lib/admin/forms';
 import type { components } from '@/lib/api/schema';
 import { cairoDay, cairoMidnight, nextDay } from '@/lib/cairo';
@@ -17,11 +18,15 @@ export type CommissionPromoPeriod = components['schemas']['CommissionPromoPeriod
 export type Statement = components['schemas']['SettlementStatement'];
 export type StatementDetail = components['schemas']['SettlementStatementDetail'];
 export type StatementLine = components['schemas']['SettlementStatementLine'];
+export type Adjustment = components['schemas']['StatementAdjustment'];
+export type SettlementPayment = components['schemas']['SettlementPayment'];
 
 export const commissionPath = (sellerId: string): string => sellerPath(sellerId, '/commission');
 export const deskStatementsPath = (): string => adminPath('/statements');
 export const deskStatementPath = (statementId: string): string =>
   adminPath(`/statements/${statementId}`);
+/** Every store's adjustments: claim credits, corrections and credit carried over. */
+export const deskAdjustmentsPath = (): string => adminPath('/statements/adjustments');
 
 // Statements
 
@@ -51,6 +56,8 @@ const first = (query: Query, key: string): string => {
 export interface StatementFilter {
   readonly month?: string;
   readonly status?: StatementStatus;
+  /** Only statements left unpaid past their due date and the grace days. */
+  readonly overdue?: 'true';
   /** Staff: one store's statements. */
   readonly sellerId?: string;
   readonly cursor?: string;
@@ -64,13 +71,18 @@ export function statementFilterFrom(query: Query): StatementFilter {
   return {
     ...(isMonth(month) && { month }),
     ...(isStatementStatus(status) && { status }),
+    ...(first(query, 'overdue') === 'true' && { overdue: 'true' as const }),
     ...(UUID.test(sellerId) && { sellerId: sellerId.toLowerCase() }),
     ...(UUID.test(cursor) && { cursor: cursor.toLowerCase() }),
   };
 }
 
-/** A statements list at `path` with `filter` applied; `cursor` asks for the page after it. */
-export function statementsHref(path: string, filter: StatementFilter, cursor?: string): string {
+/** A list at `path` with `filter` applied; `cursor` asks for the page after it. */
+export function statementsHref(
+  path: string,
+  filter: StatementFilter | AdjustmentFilter,
+  cursor?: string,
+): string {
   const params = new URLSearchParams();
   const entries = { ...filter, cursor };
   for (const [key, value] of Object.entries(entries)) {
@@ -80,8 +92,8 @@ export function statementsHref(path: string, filter: StatementFilter, cursor?: s
   return query === '' ? path : `${path}?${query}`;
 }
 
-/** The query the API takes: only what is set. */
-export function statementQuery(filter: StatementFilter): Record<string, string> {
+/** The query the API takes for a list: only what is set. */
+export function statementQuery(filter: StatementFilter | AdjustmentFilter): Record<string, string> {
   const query: Record<string, string> = {};
   for (const [key, value] of Object.entries(filter)) {
     if (typeof value === 'string' && value !== '') query[key] = value;
@@ -98,6 +110,128 @@ export function previousCairoMonth(now: Date): string {
   const previous = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
   return `${String(previous.year)}-${String(previous.month).padStart(2, '0')}`;
 }
+
+/** Whether a statement has had money towards it: the page then shows what was paid and what is left. */
+export const isPartlyPaid = (statement: Pick<Statement, 'paidTotal'>): boolean =>
+  !Money.of(statement.paidTotal).eq(Money.zero());
+
+// Adjustments
+
+export const ADJUSTMENT_KINDS = ['claim_refund', 'correction', 'carried_credit'] as const;
+export type AdjustmentKind = (typeof ADJUSTMENT_KINDS)[number];
+
+const isAdjustmentKind = (value: string): value is AdjustmentKind =>
+  (ADJUSTMENT_KINDS as readonly string[]).includes(value);
+
+/** Waiting for the store's next statement, or already on one. */
+export const ADJUSTMENT_STATES = ['true', 'false'] as const;
+
+export interface AdjustmentFilter {
+  readonly kind?: AdjustmentKind;
+  readonly waiting?: (typeof ADJUSTMENT_STATES)[number];
+  readonly sellerId?: string;
+  readonly cursor?: string;
+}
+
+export function adjustmentFilterFrom(query: Query): AdjustmentFilter {
+  const kind = first(query, 'kind');
+  const waiting = first(query, 'waiting');
+  const sellerId = first(query, 'sellerId');
+  const cursor = first(query, 'cursor');
+  return {
+    ...(isAdjustmentKind(kind) && { kind }),
+    ...((waiting === 'true' || waiting === 'false') && { waiting }),
+    ...(UUID.test(sellerId) && { sellerId: sellerId.toLowerCase() }),
+    ...(UUID.test(cursor) && { cursor: cursor.toLowerCase() }),
+  };
+}
+
+/** A signed amount in pounds with at most two decimals: a correction may credit or charge. */
+export const SIGNED_AMOUNT_PATTERN = '-?\\d{1,13}(\\.\\d{1,2})?';
+
+/** An amount above zero in pounds with at most two decimals. */
+export const AMOUNT_PATTERN = '\\d{1,13}(\\.\\d{1,2})?';
+
+/** The longest reason and reference the API keeps. */
+export const MAX_SETTLEMENT_REASON_LENGTH = 500;
+export const MAX_SETTLEMENT_REFERENCE_LENGTH = 120;
+
+export interface CorrectionValues {
+  amount: string;
+  reason: string;
+}
+
+/**
+ * A correction staff record for a store: negative credits it, positive charges it, and its next
+ * statement takes it. Values go as typed, so the API names a wrong one.
+ */
+export function correctionBody(
+  sellerId: string,
+  values: Partial<CorrectionValues>,
+): { sellerId: string; amount: string; reason: string } {
+  return {
+    sellerId,
+    amount: values.amount?.trim().replace(/^\+/, '') ?? '',
+    reason: values.reason?.trim() ?? '',
+  };
+}
+
+// Payments
+
+/** How a store paid what it owed. */
+export const SETTLEMENT_METHODS = ['bank_transfer', 'instapay', 'cash'] as const;
+export type SettlementMethod = (typeof SETTLEMENT_METHODS)[number];
+
+export const isSettlementMethod = (value: unknown): value is SettlementMethod =>
+  typeof value === 'string' && (SETTLEMENT_METHODS as readonly string[]).includes(value);
+
+export interface SettlementPaymentValues {
+  amount: string;
+  method: string;
+  reference: string;
+  receivedOn: string;
+}
+
+/**
+ * Money a store paid towards a statement, from the form: the amount, how, the transfer's or
+ * receipt's number when there is one, and the Cairo day it arrived. Undefined without a method (a
+ * form sent by hand); the other values go as typed, so the API names a wrong one.
+ */
+export function settlementPaymentBody(
+  values: Partial<SettlementPaymentValues>,
+  version: number,
+):
+  | {
+      version: number;
+      amount: string;
+      method: SettlementMethod;
+      reference: string | null;
+      receivedOn: string;
+    }
+  | undefined {
+  if (!isSettlementMethod(values.method)) return undefined;
+  const reference = values.reference?.trim() ?? '';
+  return {
+    version,
+    amount: values.amount?.trim() ?? '',
+    method: values.method,
+    reference: reference === '' ? null : reference,
+    receivedOn: values.receivedOn?.trim() ?? '',
+  };
+}
+
+/** Taking a payment back, with why: a negative row names it, and the balance grows again. */
+export const reversalBody = (
+  version: number,
+  reason: string,
+): { version: number; reason: string } => ({ version, reason: reason.trim() });
+
+/**
+ * The payments that may still be reversed: money in (not a reversal) not reversed yet. The API
+ * decides; the page offers the step only for these.
+ */
+export const reversible = (payment: Pick<SettlementPayment, 'kind' | 'reversedBy'>): boolean =>
+  payment.kind === 'payment' && payment.reversedBy === null;
 
 /** What the month's run form keeps: the month, and how many stores the API queued. */
 export interface RunValues {
