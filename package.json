@@ -24,7 +24,8 @@
     "db:rollback": "pnpm --filter @vet/db-migrate db rollback",
     "db:reset": "pnpm --filter @vet/db-migrate db reset",
     "db:new": "pnpm --filter @vet/db-migrate db new",
-    "db:lint": "pnpm --filter @vet/db-migrate exec node bin/lint.js"
+    "db:lint": "pnpm --filter @vet/db-migrate exec node bin/lint.js",
+    "staff:grant": "pnpm --filter @vet/api staff:grant"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -5,7 +5,7 @@
   "description": "Liquibase changelogs (bootstrap + one per module), the runner that applies them in order, and the changelog lint.",
   "type": "module",
   "scripts": {
-    "db": "node bin/db.js",
+    "db": "node --env-file-if-exists=../../.env bin/db.js",
     "lint": "eslint . && node bin/lint.js",
     "test": "vitest run"
   },
