@@ -8,6 +8,7 @@ import { PublishGaps } from '@/components/catalog/publish-gaps';
 import { ActionButton } from '@/components/forms/action-button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/forms';
 import { loadUserNames, requireStaff } from '@/lib/admin/server';
@@ -31,6 +32,7 @@ import {
   productValuesOf,
 } from '@/lib/catalog/forms';
 import { orderedLanguages } from '@/lib/catalog/options';
+import { duplicatesHref } from '@/lib/catalog/ops';
 import { loadLanguages, loadProduct, loadProductOptions } from '@/lib/catalog/server';
 import { productFormOptions } from '@/lib/catalog/view';
 
@@ -88,6 +90,15 @@ export default async function ProductPage({ params }: PageProps) {
                 name: names.get(product.updatedBy) ?? tAdmin('unknownUser'),
                 date: format.dateTime(new Date(product.updatedAt), 'long'),
               })}
+          {!deleted && (
+            <>
+              {' '}
+              ·{' '}
+              <Link href={duplicatesHref({ productId: product.id })} className="hover:underline">
+                {t('lookalikes')}
+              </Link>
+            </>
+          )}
         </p>
       </div>
 

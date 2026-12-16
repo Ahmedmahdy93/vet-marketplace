@@ -9,6 +9,7 @@ import { resolveLocale } from '@/i18n/server';
 import { isAdmin } from '@/lib/admin/forms';
 import { requireStaff } from '@/lib/admin/server';
 import { requestImportUpload, runImport } from '@/lib/catalog/actions';
+import { loadImportColumns } from '@/lib/catalog/server';
 import {
   IMPORT_TARGETS,
   importsPath,
@@ -35,6 +36,7 @@ export default async function ImportsPage({ params }: PageProps) {
     getTranslations('admin.catalog.imports'),
   ]);
   if (!isAdmin(claims.roles)) notFound();
+  const columns = await loadImportColumns(locale);
 
   return (
     <>
@@ -85,6 +87,7 @@ export default async function ImportsPage({ params }: PageProps) {
           <ImportForm
             request={requestImportUpload.bind(null, locale)}
             run={runImport.bind(null, locale)}
+            columns={columns}
           />
         </CardContent>
       </Card>

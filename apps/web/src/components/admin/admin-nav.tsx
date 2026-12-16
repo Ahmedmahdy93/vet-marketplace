@@ -11,6 +11,8 @@ const ITEMS = [
   { sub: '/verifications', key: 'verifications' },
   { sub: '/catalog', key: 'catalog' },
   { sub: '/sellers', key: 'sellers', also: '/offers' },
+  { sub: '/stock', key: 'stock' },
+  { sub: '/notifications', key: 'notifications' },
   { sub: '/search', key: 'search' },
   { sub: '/audit-log', key: 'auditLog' },
 ] as const;

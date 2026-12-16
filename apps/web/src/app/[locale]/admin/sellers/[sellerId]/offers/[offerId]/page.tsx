@@ -17,6 +17,7 @@ import { loadRegions } from '@/lib/region/server';
 import { commandOffer, saveOffer, setOfferStock } from '@/lib/sellers/actions';
 import { offerCommandsFor, offerValuesOf, sellerPath } from '@/lib/sellers/forms';
 import { loadOffer, loadProductsByIds, loadSeller } from '@/lib/sellers/server';
+import { receiptsHref } from '@/lib/stock/forms';
 
 interface PageProps {
   params: Promise<{ locale: string; sellerId: string; offerId: string }>;
@@ -149,7 +150,26 @@ export default async function OfferPage({ params }: PageProps) {
             <DetailItem label={t('stock.threshold')} ltr>
               {format.number(offer.stock.lowStockThreshold, 'integer')}
             </DetailItem>
+            {seller.isPlatform && (
+              <DetailItem label={t('stock.averageCost')}>
+                {offer.stock.averageCost === null ? (
+                  <span className="text-muted-foreground">{t('stock.noCost')}</span>
+                ) : (
+                  <bdi>{price(offer.stock.averageCost, locale)}</bdi>
+                )}
+              </DetailItem>
+            )}
           </dl>
+          {seller.isPlatform && live && (
+            <p className="text-body-sm">
+              <Link
+                href={receiptsHref({ offerId: offer.id })}
+                className="text-primary hover:underline"
+              >
+                {t('stock.receipts')}
+              </Link>
+            </p>
+          )}
           {editable && live && (
             <StockForm
               onHand={offer.stock.onHand}
