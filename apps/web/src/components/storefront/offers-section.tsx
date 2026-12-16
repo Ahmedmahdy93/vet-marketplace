@@ -1,9 +1,12 @@
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { AddToCartForm } from '@/components/orders/add-to-cart-form';
 import { RegionPicker } from '@/components/region-picker';
 import { Badge } from '@/components/ui/badge';
+import { Link } from '@/i18n/navigation';
 import type { Locale } from '@/i18n/routing';
 import { isZeroAmount, price } from '@/lib/money';
 import type { Offer } from '@/lib/offers/server';
+import { addToCart } from '@/lib/orders/actions';
 import type { Region } from '@/lib/region/server';
 import { cn } from '@/lib/utils';
 
@@ -11,6 +14,11 @@ interface OffersSectionProps {
   offers: readonly Offer[];
   region: Region | undefined;
   locale: Locale;
+  /**
+   * For a signed-in person, the organizations they order for: each offer in stock gets a form
+   * that puts it in a cart. Left out for visitors, who are invited to sign up instead.
+   */
+  orderingFor?: readonly { readonly id: string; readonly name: string }[] | undefined;
 }
 
 /**
@@ -18,10 +26,11 @@ interface OffersSectionProps {
  * With a governorate chosen, only sellers that deliver there, each with its delivery mode and
  * fee; without one, every seller's offer and a picker.
  */
-export async function OffersSection({ offers, region, locale }: OffersSectionProps) {
-  const [t, r, format] = await Promise.all([
+export async function OffersSection({ offers, region, locale, orderingFor }: OffersSectionProps) {
+  const [t, r, b, format] = await Promise.all([
     getTranslations('offers'),
     getTranslations('region'),
+    getTranslations('buyer.addToCart'),
     getFormatter(),
   ]);
   const facts = (offer: Offer): string[] => {
@@ -131,9 +140,27 @@ export async function OffersSection({ offers, region, locale }: OffersSectionPro
                   {offer.note}
                 </p>
               )}
+              {orderingFor !== undefined && orderingFor.length > 0 && offer.inStock && (
+                <AddToCartForm
+                  organizations={orderingFor}
+                  minQuantity={offer.minOrderQuantity}
+                  action={addToCart.bind(null, locale, offer.id)}
+                />
+              )}
             </li>
           ))}
         </ol>
+      )}
+      {orderingFor?.length === 0 && offers.length > 0 && (
+        <p className="mt-3 rounded-lg border bg-muted/40 p-3 text-body-sm">
+          {b('noOrganization')}{' '}
+          <Link
+            href="/organizations/new"
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            {b('createOrganization')}
+          </Link>
+        </p>
       )}
     </section>
   );

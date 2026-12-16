@@ -1,4 +1,13 @@
-import { Building2, LayoutGrid, LogOut, ShieldCheck, Store, Tags, UserRound } from 'lucide-react';
+import {
+  Building2,
+  LayoutGrid,
+  LogOut,
+  ShieldCheck,
+  ShoppingCart,
+  Store,
+  Tags,
+  UserRound,
+} from 'lucide-react';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { RegionPicker } from '@/components/region-picker';
 import { SearchBox } from '@/components/storefront/search-box';
@@ -8,6 +17,7 @@ import { isStaff } from '@/lib/admin/forms';
 import { signOut } from '@/lib/auth/actions';
 import { currentClaims } from '@/lib/auth/server';
 import { publicBrandPath, publicCategoryPath, searchPath } from '@/lib/catalog/public';
+import { CART_ENTRY_PATH } from '@/lib/orders/forms';
 import { SELLER_AREA_PATH } from '@/lib/seller/forms';
 import { onSellerTeam } from '@/lib/seller/server';
 import { LanguageSwitcher } from './language-switcher';
@@ -59,6 +69,14 @@ export async function SiteHeader() {
                   <span className="hidden sm:inline">{t('nav.seller')}</span>
                 </Link>
               )}
+              <Link
+                href={CART_ENTRY_PATH}
+                aria-label={t('nav.cart')}
+                className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+              >
+                <ShoppingCart aria-hidden="true" />
+                <span className="hidden sm:inline">{t('nav.cart')}</span>
+              </Link>
               <Link
                 href="/organizations"
                 aria-label={t('nav.organizations')}
