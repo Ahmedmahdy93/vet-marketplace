@@ -14,6 +14,7 @@ import {
   OrganizationAccess,
   OrganizationDirectory,
   OrganizationsModule,
+  OrganizationStanding,
 } from '../organizations/index.js';
 import { FeatureSwitches, Languages, PlatformModule } from '../platform/index.js';
 import { CartController } from './api/cart.controller.js';
@@ -47,6 +48,8 @@ import {
   type StockHolds,
   SWITCH_CHECK,
   type SwitchCheck,
+  STANDING_CHECK,
+  type StandingCheck,
   VERIFICATION_CHECK,
   type VerificationCheck,
 } from './application/ports.js';
@@ -90,6 +93,7 @@ import type { DB } from './infrastructure/database.types.js';
     { provide: PRODUCT_IMAGE_URLS, useExisting: CatalogImages },
     { provide: ADDRESS_BOOK, useExisting: OrganizationDirectory },
     { provide: VERIFICATION_CHECK, useExisting: BuyerVerification },
+    { provide: STANDING_CHECK, useExisting: OrganizationStanding },
     { provide: SWITCH_CHECK, useExisting: FeatureSwitches },
     { provide: ORDER_PLACER, useExisting: OrderPlacement },
     { provide: ORDER_HISTORY, useExisting: OrderReads },
@@ -105,8 +109,16 @@ import type { DB } from './infrastructure/database.types.js';
         addresses: AddressBook,
         switches: SwitchCheck,
         verification: VerificationCheck,
-      ) => new CartPricing(offers, products, addresses, switches, verification),
-      inject: [OFFER_SOURCE, PRODUCT_SOURCE, ADDRESS_BOOK, SWITCH_CHECK, VERIFICATION_CHECK],
+        standing: StandingCheck,
+      ) => new CartPricing(offers, products, addresses, switches, verification, standing),
+      inject: [
+        OFFER_SOURCE,
+        PRODUCT_SOURCE,
+        ADDRESS_BOOK,
+        SWITCH_CHECK,
+        VERIFICATION_CHECK,
+        STANDING_CHECK,
+      ],
     },
     {
       provide: Carts,

@@ -57,6 +57,27 @@ export interface VerificationChange {
   readonly createdAt: Date;
 }
 
+/** A blocked organization cannot check out or ask for quotes; staff block and unblock it. */
+export const ORGANIZATION_STATUSES = ['active', 'blocked'] as const;
+export type OrganizationStatus = (typeof ORGANIZATION_STATUSES)[number];
+
+export function isOrganizationStatus(value: string): value is OrganizationStatus {
+  return (ORGANIZATION_STATUSES as readonly string[]).includes(value);
+}
+
+/** One staff step blocking or unblocking an organization; the rows are append-only. */
+export interface OrganizationStatusChange {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly fromStatus: OrganizationStatus;
+  readonly toStatus: OrganizationStatus;
+  /** Required to block: the members read it. Optional to unblock, for staff. */
+  readonly reason: string | null;
+  /** The staff member. */
+  readonly changedBy: string;
+  readonly createdAt: Date;
+}
+
 export interface Organization {
   readonly id: string;
   readonly name: string;
@@ -64,6 +85,9 @@ export interface Organization {
   /** Nine digits, or null. */
   readonly taxNumber: string | null;
   readonly verificationStatus: VerificationStatus;
+  readonly status: OrganizationStatus;
+  /** The reason of the block in force, which the members read; null while active. */
+  readonly blockedReason: string | null;
   /** The optimistic lock: a write names the version it read. */
   readonly version: number;
   readonly createdAt: Date;

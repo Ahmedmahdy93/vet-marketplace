@@ -918,6 +918,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Buyer organizations
+         * @description Newest first, with how many members each has. Filter by part of the name or the whole tax number (q), buyer type, verification status and status (blocked). Their orders are on the orders desk, GET /v1/admin/orders?organizationId=.
+         */
+        get: operations["adminOrganizations.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A buyer organization, for staff
+         * @description Its members (display names, roles and whether their account may sign in; never contact data), addresses, verification history and every block. 404 common.not_found.
+         */
+        get: operations["adminOrganizations.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/organizations/{organizationId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Block an organization
+         * @description It can no longer check out, ask for quotes or accept one (403 organizations.organization_blocked); its members still sign in, read their orders, pay for them and open claims, and they read the reason. Orders already placed go on; cancel them from the orders desk if needed. 409 common.version_conflict, 409 organizations.invalid_status_transition when it is blocked already.
+         */
+        post: operations["adminOrganizations.block"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/organizations/{organizationId}/documents": {
         parameters: {
             query?: never;
@@ -949,6 +1009,26 @@ export interface paths {
         get: operations["adminVerifications.downloadUrl"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/organizations/{organizationId}/unblock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unblock an organization
+         * @description It may buy again. 409 common.version_conflict, 409 organizations.invalid_status_transition when it is not blocked.
+         */
+        post: operations["adminOrganizations.unblock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1857,6 +1937,66 @@ export interface paths {
         get: operations["adminUsers.names"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * An account, for staff
+         * @description Its display name, status, staff role, when it was last used and every suspension and reinstatement. Never the email or phone number. 404 common.not_found for an unknown id.
+         */
+        get: operations["adminUsers.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{userId}/reinstate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reinstate a suspended account
+         * @description The person may sign in again. 409 common.version_conflict, 409 identity.invalid_status_transition when the account is not suspended.
+         */
+        post: operations["adminUsers.reinstate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/users/{userId}/suspend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suspend an account
+         * @description Blocks the person: every session is signed out, and sign-in, refresh, SMS codes and password reset answer 403 identity.account_suspended; an access token already out lapses within its 15 minutes. Their organizations and stores stay as they are. 409 identity.cannot_suspend_self, 409 common.version_conflict, 409 identity.invalid_status_transition when the account is not active.
+         */
+        post: operations["adminUsers.suspend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4325,6 +4465,118 @@ export interface components {
             phone: string;
             regionCode: string;
         };
+        AdminOrganization: {
+            addresses: components["schemas"]["Address"][];
+            blockedReason: string | null;
+            /** @enum {string} */
+            buyerType: "clinic" | "pet_shop" | "farm" | "consumer";
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Verification documents attached. */
+            documentCount: number;
+            /** Format: uuid */
+            id: string;
+            members: {
+                /** @description Whether the account may sign in; GET /v1/admin/users/{userId} tells more. */
+                accountStatus: ("active" | "suspended") | null;
+                /** Format: date-time */
+                joinedAt: string;
+                name: string | null;
+                /** @enum {string} */
+                role: "owner" | "member";
+                /** Format: uuid */
+                userId: string;
+            }[];
+            name: string;
+            /** @enum {string} */
+            status: "active" | "blocked";
+            /** @description Every block and unblock, oldest first. */
+            statusChanges: {
+                /** Format: date-time */
+                at: string;
+                /**
+                 * Format: uuid
+                 * @description The staff member; names from GET /v1/admin/users.
+                 */
+                changedBy: string;
+                /** @enum {string} */
+                fromStatus: "active" | "blocked";
+                reason: string | null;
+                /** @enum {string} */
+                toStatus: "active" | "blocked";
+            }[];
+            taxNumber: string | null;
+            /** @description Oldest first. */
+            verificationChanges: {
+                /** Format: date-time */
+                at: string;
+                /** @enum {string} */
+                fromStatus: "unverified" | "pending" | "verified" | "rejected";
+                /** @description Staff's reason for a rejection. */
+                reason: string | null;
+                /**
+                 * @description The buyer asked, or staff decided.
+                 * @enum {string}
+                 */
+                source: "buyer" | "staff";
+                /** @enum {string} */
+                toStatus: "unverified" | "pending" | "verified" | "rejected";
+            }[];
+            /** @enum {string} */
+            verificationStatus: "unverified" | "pending" | "verified" | "rejected";
+            version: number;
+        };
+        AdminOrganizationPage: {
+            /** @description Pass as cursor for the next page. */
+            nextCursor: string | null;
+            organizations: components["schemas"]["AdminOrganizationSummary"][];
+        };
+        AdminOrganizationSummary: {
+            /** @enum {string} */
+            buyerType: "clinic" | "pet_shop" | "farm" | "consumer";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            memberCount: number;
+            name: string;
+            /** @enum {string} */
+            status: "active" | "blocked";
+            taxNumber: string | null;
+            /** @enum {string} */
+            verificationStatus: "unverified" | "pending" | "verified" | "rejected";
+        };
+        /** @description An account as staff see it: never its email or phone number. */
+        AdminUser: {
+            /** Format: uuid */
+            id: string;
+            /** @description When any of their sessions was last used. */
+            lastSeenAt: string | null;
+            /** @description The display name; null when they set none or were erased. */
+            name: string | null;
+            staffRole: ("ops" | "admin") | null;
+            /**
+             * @description A suspended account cannot sign in or refresh its sessions; erased is the person's own step.
+             * @enum {string}
+             */
+            status: "active" | "suspended" | "erased";
+            /** @description Every suspension and reinstatement, oldest first. */
+            statusChanges: {
+                /** Format: date-time */
+                at: string;
+                /**
+                 * Format: uuid
+                 * @description The staff member; names from GET /v1/admin/users.
+                 */
+                changedBy: string;
+                /** @enum {string} */
+                fromStatus: "active" | "suspended";
+                reason: string | null;
+                /** @enum {string} */
+                toStatus: "active" | "suspended";
+            }[];
+            version: number;
+        };
         AuditEntry: {
             /** @description <entity>.<verb>, such as settings.updated. */
             action: string;
@@ -5290,6 +5542,8 @@ export interface components {
             vatTotal: components["schemas"]["Money"];
         };
         Organization: {
+            /** @description Staff's reason for the block in force; null while active. */
+            blockedReason: string | null;
             /** @enum {string} */
             buyerType: "clinic" | "pet_shop" | "farm" | "consumer";
             /** Format: date-time */
@@ -5302,6 +5556,11 @@ export interface components {
              * @enum {string}
              */
             role: "owner" | "member";
+            /**
+             * @description blocked: staff stopped it from checking out and asking for quotes; orders, payments and claims stay open.
+             * @enum {string}
+             */
+            status: "active" | "blocked";
             taxNumber: string | null;
             /** @enum {string} */
             verificationStatus: "unverified" | "pending" | "verified" | "rejected";
@@ -9667,6 +9926,173 @@ export interface operations {
             };
         };
     };
+    "adminOrganizations.list": {
+        parameters: {
+            query?: {
+                buyerType?: "clinic" | "pet_shop" | "farm" | "consumer";
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description Part of the name, or the whole tax number. */
+                q?: string;
+                status?: "active" | "blocked";
+                verificationStatus?: "unverified" | "pending" | "verified" | "rejected";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganizationPage"];
+                };
+            };
+        };
+    };
+    "adminOrganizations.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The organization. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganization"];
+                };
+            };
+        };
+    };
+    "adminOrganizations.block": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why; the organization's members read it. */
+                    reason: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The organization, blocked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganization"];
+                };
+            };
+        };
+    };
     "adminVerifications.listDocuments": {
         parameters: {
             query?: {
@@ -9768,6 +10194,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DownloadUrl"];
+                };
+            };
+        };
+    };
+    "adminOrganizations.unblock": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description For staff only. */
+                    reason?: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The organization, active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminOrganization"];
                 };
             };
         };
@@ -12996,6 +13482,176 @@ export interface operations {
                     "application/json": {
                         users: components["schemas"]["UserName"][];
                     };
+                };
+            };
+        };
+    };
+    "adminUsers.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The account. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+        };
+    };
+    "adminUsers.reinstate": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The account, active. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
+                };
+            };
+        };
+    };
+    "adminUsers.suspend": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why, for the staff who read the account later; the person does not see it. */
+                    reason: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The account, suspended. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUser"];
                 };
             };
         };

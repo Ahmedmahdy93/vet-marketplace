@@ -16,3 +16,5 @@ export {
 } from './application/directory.js';
 /** Who may act for an organization: `require(principal, organizationId, role?)` answers 404 for outsiders, 403 for the wrong role. Bind a port with `useExisting: OrganizationAccess`. */
 export { OrganizationAccess } from './application/access.js';
+/** Whether staff blocked an organization from buying: `isBlocked(id)` for the cart, `assertMayOrder(id)` (403 `organizations.organization_blocked`) before a checkout or a quote step. Bind a port with `useExisting: OrganizationStanding`. */
+export { OrganizationStanding } from './application/standing.js';

@@ -6,6 +6,8 @@ import type {
   MemberRole,
   Membership,
   Organization,
+  OrganizationStatus,
+  OrganizationStatusChange,
   VerificationChange,
   VerificationSource,
   VerificationStatus,
@@ -47,6 +49,38 @@ export interface OrganizationsRepository {
   ): Promise<Organization | undefined>;
   /** The staff queue: buyers awaiting a decision, oldest request first. */
   listPendingVerification(limit: number): Promise<readonly PendingVerification[]>;
+  /**
+   * Moves the status from `from` to `to` with the block's reason (null when unblocking), bumping
+   * `version`, while the organization is still at `from` and `expectedVersion`; undefined when not.
+   */
+  setStatus(
+    id: string,
+    change: {
+      readonly from: OrganizationStatus;
+      readonly to: OrganizationStatus;
+      readonly blockedReason: string | null;
+    },
+    expectedVersion: number,
+    now: Date,
+  ): Promise<Organization | undefined>;
+  /** Staff's list, newest first: one more than `limit` when there is a next page. */
+  listForStaff(filter: StaffOrganizationFilter): Promise<readonly StaffOrganizationRow[]>;
+}
+
+export interface StaffOrganizationFilter {
+  /** Part of the name, or the whole tax number. */
+  readonly q?: string | undefined;
+  readonly buyerType?: BuyerType | undefined;
+  readonly verificationStatus?: VerificationStatus | undefined;
+  readonly status?: OrganizationStatus | undefined;
+  /** The last id of the previous page. */
+  readonly cursor?: string | undefined;
+  readonly limit: number;
+}
+
+export interface StaffOrganizationRow {
+  readonly organization: Organization;
+  readonly memberCount: number;
 }
 
 export interface PendingVerification {
@@ -106,6 +140,12 @@ export const INVITES_REPOSITORY = Symbol('InvitesRepository');
 /** Identity's directory, behind a port: display names for member lists, never contact data. */
 export interface MemberDirectory {
   namesOf(userIds: readonly string[]): Promise<ReadonlyMap<string, string | null>>;
+  /** For staff: the display name and whether the account may sign in. */
+  accountsOf(
+    userIds: readonly string[],
+  ): Promise<
+    ReadonlyMap<string, { readonly name: string | null; readonly status: 'active' | 'suspended' }>
+  >;
 }
 export const MEMBER_DIRECTORY = Symbol('MemberDirectory');
 
@@ -218,3 +258,19 @@ export interface FeatureCheck {
   assertEnabled(key: FeatureSwitchKey): Promise<void>;
 }
 export const FEATURE_CHECK = Symbol('FeatureCheck');
+
+export interface NewOrganizationStatusChange {
+  readonly organizationId: string;
+  readonly fromStatus: OrganizationStatus;
+  readonly toStatus: OrganizationStatus;
+  readonly reason: string | null;
+  readonly changedBy: string;
+}
+
+/** Staff blocking and unblocking organizations; the rows are append-only. */
+export interface StatusChangesRepository {
+  insert(change: NewOrganizationStatusChange): Promise<OrganizationStatusChange>;
+  /** Oldest first. */
+  list(organizationId: string): Promise<readonly OrganizationStatusChange[]>;
+}
+export const STATUS_CHANGES_REPOSITORY = Symbol('StatusChangesRepository');

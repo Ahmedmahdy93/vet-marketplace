@@ -28,4 +28,8 @@ export const identity = {
   otp_requested_too_often: def<{ retryAfterSeconds: number }>(429),
   /** The SMS could not be sent; the user taps resend. Sent with `Retry-After`. */
   otp_send_failed: def<{ retryAfterSeconds: number }>(503),
+  /** Staff cannot suspend their own account. */
+  cannot_suspend_self: def(409),
+  /** Suspending needs an active account, reinstating a suspended one. */
+  invalid_status_transition: def<{ status: string; to: string }>(409),
 } as const;

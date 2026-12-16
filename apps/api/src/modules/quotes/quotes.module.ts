@@ -13,6 +13,7 @@ import {
   OrganizationAccess,
   OrganizationDirectory,
   OrganizationsModule,
+  OrganizationStanding,
 } from '../organizations/index.js';
 import { OrderPayments, PaymentsModule } from '../payments/index.js';
 import { FeatureSwitches, Languages, PlatformModule } from '../platform/index.js';
@@ -45,6 +46,8 @@ import {
   type StockHolds,
   SWITCH_CHECK,
   type SwitchCheck,
+  STANDING_CHECK,
+  type StandingCheck,
   VERIFICATION_CHECK,
   type VerificationCheck,
 } from './application/ports.js';
@@ -95,6 +98,7 @@ import { KyselyQuotesRepository } from './infrastructure/quotes.repository.js';
     { provide: PRODUCT_SOURCE, useExisting: CatalogProducts },
     { provide: ORGANIZATION_SOURCE, useExisting: OrganizationDirectory },
     { provide: VERIFICATION_CHECK, useExisting: BuyerVerification },
+    { provide: STANDING_CHECK, useExisting: OrganizationStanding },
     { provide: SWITCH_CHECK, useExisting: FeatureSwitches },
     { provide: ORDER_PLACER, useExisting: OrderPlacement },
     { provide: PAYMENT_OPENER, useExisting: OrderPayments },
@@ -109,9 +113,12 @@ import { KyselyQuotesRepository } from './infrastructure/quotes.repository.js';
     },
     {
       provide: BuyerChecks,
-      useFactory: (switches: SwitchCheck, verification: VerificationCheck) =>
-        new BuyerChecks(switches, verification),
-      inject: [SWITCH_CHECK, VERIFICATION_CHECK],
+      useFactory: (
+        switches: SwitchCheck,
+        verification: VerificationCheck,
+        standing: StandingCheck,
+      ) => new BuyerChecks(switches, verification, standing),
+      inject: [SWITCH_CHECK, VERIFICATION_CHECK, STANDING_CHECK],
     },
     {
       provide: QuoteRequests,

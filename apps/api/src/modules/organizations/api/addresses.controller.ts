@@ -21,7 +21,7 @@ import {
   UpdateAddressRequest,
 } from './schemas.js';
 
-function addressBody(address: Address): z.infer<typeof AddressResponse> {
+export function addressBody(address: Address): z.infer<typeof AddressResponse> {
   return {
     id: address.id,
     label: address.label,

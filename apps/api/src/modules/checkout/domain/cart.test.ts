@@ -50,7 +50,7 @@ function seller(sellerId: string, fee: string | null, minOrderValue = '0'): Sell
   };
 }
 
-const context = { hasAddress: true, verificationRequired: false };
+const context = { hasAddress: true, verificationRequired: false, organizationBlocked: false };
 
 describe('buildCart', () => {
   it('groups lines by seller in the order they were added and adds up the totals', () => {
@@ -148,7 +148,7 @@ describe('buildCart', () => {
       [item('a', 's1', 1, '7.00')],
       new Map([['a', facts('a', '7.00')]]),
       new Map([['s1', seller('s1', null)]]),
-      { hasAddress: false, verificationRequired: true },
+      { hasAddress: false, verificationRequired: true, organizationBlocked: false },
     );
     expect(cart.deliveryTotal).toBeUndefined();
     expect(cart.total).toBeUndefined();
@@ -157,6 +157,16 @@ describe('buildCart', () => {
       { code: 'checkout.address_required' },
       { code: 'checkout.buyer_not_verified' },
     ]);
+  });
+
+  it('says first when staff blocked the organization', () => {
+    const cart = buildCart(
+      [item('a', 's1', 1, '7.00')],
+      new Map([['a', facts('a', '7.00')]]),
+      new Map([['s1', seller('s1', '0.00')]]),
+      { hasAddress: true, verificationRequired: false, organizationBlocked: true },
+    );
+    expect(cart.issues).toEqual([{ code: 'organizations.organization_blocked' }]);
   });
 });
 

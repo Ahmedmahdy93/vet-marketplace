@@ -130,6 +130,8 @@ export interface CartContext {
   readonly hasAddress: boolean;
   /** True when buyer verification is on and the organization is not verified. */
   readonly verificationRequired: boolean;
+  /** True when staff blocked the organization from buying. */
+  readonly organizationBlocked: boolean;
 }
 
 /**
@@ -146,6 +148,7 @@ export function buildCart(
   context: CartContext,
 ): CartSummary {
   const issues: DomainErrorItem[] = [];
+  if (context.organizationBlocked) issues.push({ code: 'organizations.organization_blocked' });
   if (!context.hasAddress) issues.push({ code: 'checkout.address_required' });
   if (context.verificationRequired) issues.push({ code: 'checkout.buyer_not_verified' });
 

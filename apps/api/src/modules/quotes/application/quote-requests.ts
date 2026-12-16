@@ -47,7 +47,7 @@ export class QuoteRequests {
   ): Promise<QuoteRequest> {
     await this.buyers.assertQuotesOn();
     return this.uow.run(async () => {
-      await this.buyers.assertVerified(actor.organizationId);
+      await this.buyers.assertMayBuy(actor.organizationId);
       const problems: DomainErrorItem[] = [
         ...repeats(
           input.items.map((item) => item.productId),

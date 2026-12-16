@@ -31,4 +31,8 @@ export const organizations = {
   verification_not_pending: def(409),
   /** A rejection needs a reason the buyer can read. */
   rejection_needs_reason: def(422),
+  /** Staff blocked the organization: no checkout, no requests for quote, no accepting a quote. */
+  organization_blocked: def(403),
+  /** Blocking needs an active organization, unblocking a blocked one. */
+  invalid_status_transition: def<{ status: string; to: string }>(409),
 } as const;

@@ -153,6 +153,10 @@ describe('OpenAPI from the route schemas', () => {
     expect(Object.keys(document.components?.schemas ?? {})).toEqual([
       'AcceptedQuote',
       'Address',
+      'AdminOrganization',
+      'AdminOrganizationPage',
+      'AdminOrganizationSummary',
+      'AdminUser',
       'AuditEntry',
       'BestOffer',
       'Brand',

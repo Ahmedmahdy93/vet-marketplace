@@ -114,13 +114,15 @@ export class Carts {
       actor.organizationId,
       cart?.addressId ?? null,
     );
-    const [prices, verificationRequired] = await Promise.all([
+    const [prices, verificationRequired, organizationBlocked] = await Promise.all([
       this.pricing.price(items, address?.regionCode ?? null),
       this.pricing.verificationRequired(actor.organizationId),
+      this.pricing.organizationBlocked(actor.organizationId),
     ]);
     const summary = buildCart(items, prices.lines, prices.sellers, {
       hasAddress: address !== undefined,
       verificationRequired,
+      organizationBlocked,
     });
     const products = new Map<string, CartProduct>();
     for (const product of prices.products.values()) {
