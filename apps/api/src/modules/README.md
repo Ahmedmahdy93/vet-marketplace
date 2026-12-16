@@ -585,6 +585,62 @@ its packs are claimed once: a withdrawn claim or a rejection that closed frees t
   reader's `actions`, its photos (read through `.../photos/{photoId}/file-url`, signed for 5
   minutes) and its history. Product names come from the order's frozen names by `Languages.order`.
 
+## Analytics: the archive, the facts and the reports
+
+Owner and store reports read an `analytics` schema that Analytics builds from the other modules'
+events, never from their tables (architecture doc, "Analytics").
+
+- The inbox (`infrastructure/on-any-event.ts`, `@Subscribes({ consumer: 'analytics', events: '*' })`)
+  stores every event but the transient ones (`search.SearchPerformed`) in
+  `analytics.domain_events` by its id, in the consumer's transaction, and does nothing more: a
+  projection that fails never holds the queue up, and checkout never waits for Analytics.
+- The projector (`application/projector.ts`, the worker job `analytics.project` every minute, one
+  run at a time) projects the stored events oldest first, each in its own transaction under a row
+  lock (`FOR UPDATE SKIP LOCKED`), and sets `projected_at`. A failure rolls the projection back and
+  is counted on the row: `attempts`, `last_error` (the error's name and message, never a value from
+  the payload) and `next_attempt_at` (5 s, doubling, at most 30 min). After 10 tries the event waits
+  and Sentry hears of it once. A step of an order, claim or statement Analytics has not seen start
+  throws `ProjectionNotReadyError` and simply waits its turn. Ops read the backlog, the failures and
+  the latest nightly checks at `GET /v1/admin/analytics/status`; admins give the failed events a
+  fresh set of tries with `POST /v1/admin/analytics/replays` (202 `{ replayed }`), which also starts
+  the projector at once.
+- What an event changes is `projectionOf` (`domain/event-facts.ts`), applied by
+  `application/projections.ts`. `orders.OrderPlaced` inserts the order's facts and its lines
+  (`order_facts`, `order_line_facts`) with the money as the order froze it, never recalculated;
+  each later step fills its own time once (`accepted_at` ... `closed_at`, and `cancelled_by` with
+  the first cancellation) and moves the status by the sequence rule. Claims (`claim_facts`) and
+  statements (`statement_facts`, `statement_adjustment_facts`) work the same way; the
+  `orderLineIds` of `commission.SettlementIssued` give the billed lines their statement. Store,
+  product and category names are read copies of Sellers' and Catalog's events (`sellers`,
+  `products` + `product_names`, `categories` + `category_names`). Applying an event twice changes
+  nothing more, so a replay is always safe. The payload schemas ignore what they do not read
+  (payloads only ever gain properties); a payload that does not parse fails with the paths only.
+- The metrics are SQL views, one definition each, in Cairo days and months, whose columns are only
+  ever added; no view reads another. `seller_daily` and `platform_daily`: orders and GMV on the day
+  placed (the lines without delivery fees, whatever became of the order), net sales and commission
+  on the day closed. `commission_monthly`: closed commission plus the statements' adjustments
+  (carried credit only moves money between statements, so it is left out). Then `settlements`,
+  `product_sales_daily`, `region_sales_daily`, `order_outcomes_daily` (acceptance time, rejections,
+  cancellations by side, failed deliveries), `claims_daily`, and `buyer_months`, `buyer_retention`
+  and `reorder_rate_monthly`, counted per organization. Metabase and the store reports read only
+  these.
+- Store reports (`application/store-reports.ts`): the store's team reads
+  `GET /v1/sellers/{id}/reports/sales` (every Cairo day of the period with orders, GMV, closed
+  orders, net sales and commission, and the totals with the average order value) and
+  `GET /v1/sellers/{id}/reports/products` (`limit` at most 50; a merged duplicate's sales count
+  under the product it went into; names by `Languages.order`), through `SellerAccess` (404
+  outside the team); ops read any store's under `/v1/admin/sellers/{id}/reports/*`. A period is
+  `from` and `to`, Cairo days both included, the 30 days up to today by default and at most 366
+  (422 `analytics.invalid_period`).
+- The nightly check (`application/nightly-check.ts`, the worker job `analytics.reconcile` at 04:25
+  Cairo time) compares the day before, store by store, with Orders (`OrderStatistics`: the orders
+  placed and closed, their lines and commission, to the piastre) and the month before, statement
+  by statement, with Commission (`IssuedStatements`: lines, commission and adjustments), keeps
+  each comparison with its gaps in `analytics.reconciliation_runs` and tells Sentry of any gap.
+- Retention (`application/archive-retention.ts`, `analytics.retention` at 04:50 Cairo time):
+  projected events older than 25 months are deleted in batches; the facts stay as long as their
+  orders.
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first

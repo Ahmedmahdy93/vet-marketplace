@@ -231,13 +231,15 @@ export function draftStatement(input: DraftInput): StatementDraft {
 }
 
 /**
- * The payload of `commission.SettlementIssued`: ids, the store name, the month, the amounts and
- * each adjustment it took (Analytics adds them to the commission of the closed lines). The lines
+ * The payload of `commission.SettlementIssued`: ids, the store name, the month, the amounts, each
+ * adjustment it took (Analytics adds them to the commission of the closed lines) and the ids of
+ * the order lines it billed (Analytics checks its line facts against them). The lines' amounts
  * stay in the module; readers fetch the statement.
  */
 export function issuedPayload(
   statement: Statement,
   adjustments: readonly AdjustmentFacts[],
+  orderLineIds: readonly string[],
 ): Record<string, unknown> {
   return {
     statementId: statement.id,
@@ -260,5 +262,6 @@ export function issuedPayload(
       amount: adjustment.amount.toJSON(),
       claimId: adjustment.claimId,
     })),
+    orderLineIds: [...orderLineIds],
   };
 }

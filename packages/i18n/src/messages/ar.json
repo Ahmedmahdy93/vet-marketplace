@@ -435,5 +435,7 @@
   "validation.invalid_value": "القيمة غير مسموح بها.",
   "validation.unrecognized_key": "الحقل «{key}» غير معروف.",
   "validation.unknown_parameter": "لا يمكن لهذه الرسالة استخدام \"{name}\": ليست من قيمها.",
-  "validation.invalid": "القيمة غير صالحة."
+  "validation.invalid": "القيمة غير صالحة.",
+  "errors.analytics.invalid_period.title": "فترة غير صالحة",
+  "errors.analytics.invalid_period.detail": "يغطي التقرير {maxDays, plural, zero {# يوم} one {يومًا واحدًا} two {يومين} few {# أيام} many {# يومًا} other {# يوم}} على الأكثر، ولا يمكن أن تبدأ فترته بعد نهايتها."
 }

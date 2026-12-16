@@ -16,6 +16,7 @@ import { SellerCommissionController } from './api/seller-commission.controller.j
 import { SellerStatementsController } from './api/seller-statements.controller.js';
 import { CommissionRates } from './application/commission-rates.js';
 import { CommissionTerms } from './application/commission-terms.js';
+import { IssuedStatements } from './application/issued-statements.js';
 import { OverdueStatements } from './application/overdue-statements.js';
 import { SettlementPayments } from './application/settlement-payments.js';
 import { StatementAdjustments } from './application/statement-adjustments.js';
@@ -81,7 +82,8 @@ import { KyselyStatementsRepository } from './infrastructure/statements.reposito
  * terms from the platform settings), orders.OrderClosed (the lines a statement bills),
  * claims.ClaimClosed (the commission on a refund, credited back). Asks Platform for the settings
  * (`Settings`) and the VAT rate (`TaxRates`), Catalog for the category tree (`CatalogTerms`),
- * Sellers who may act for a seller (`SellerAccess`) and its name (`SellerDirectory`). Runs the
+ * Sellers who may act for a seller (`SellerAccess`) and its name (`SellerDirectory`). Analytics
+ * checks its statement facts against `IssuedStatements` every night. Runs the
  * worker jobs `commission.statement_run` (the 1st, 03:00 Cairo), `commission.statement` (one per
  * seller and month) and `commission.overdue` (daily, 03:30 Cairo).
  */
@@ -207,6 +209,11 @@ import { KyselyStatementsRepository } from './infrastructure/statements.reposito
       ],
     },
     {
+      provide: IssuedStatements,
+      useFactory: (statements: StatementsRepository) => new IssuedStatements(statements),
+      inject: [STATEMENTS_REPOSITORY],
+    },
+    {
       provide: StatementReads,
       useFactory: (
         statements: StatementsRepository,
@@ -265,6 +272,6 @@ import { KyselyStatementsRepository } from './infrastructure/statements.reposito
     OnClaimClosed,
     CommissionScope,
   ],
-  exports: [CommissionRates],
+  exports: [CommissionRates, IssuedStatements],
 })
 export class CommissionModule {}

@@ -1,5 +1,5 @@
 import { Money, Percent } from '@vet/money';
-import { type ExpressionBuilder, type Selectable, sql } from 'kysely';
+import { type ExpressionBuilder, type RawBuilder, type Selectable, sql } from 'kysely';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
 import type {
   NewOrder,
@@ -10,6 +10,7 @@ import type {
   OrdersRepository,
   OverdueCandidate,
   StaffOrderFilter,
+  StoreOrderTotals,
 } from '../application/ports.js';
 import {
   isOverdueKind,
@@ -404,6 +405,44 @@ export class KyselyOrdersRepository implements OrdersRepository {
       .orderBy('id')
       .execute();
     return rows.map(toStatusChange);
+  }
+
+  async storeTotalsOn(
+    step: 'placed' | 'closed',
+    day: string,
+  ): Promise<readonly StoreOrderTotals[]> {
+    const onDay = (column: RawBuilder<Date>) =>
+      sql<boolean>`(${column} at time zone ${CAIRO})::date = ${day}::date`;
+    let query = this.db.query
+      .selectFrom('orders as o')
+      .innerJoin('orderTotals as t', 't.orderId', 'o.id')
+      .select([
+        'o.sellerId',
+        sql<number>`count(*)::integer`.as('orders'),
+        sql<string>`sum(t.lines_total)`.as('linesTotal'),
+        sql<string>`sum(t.commission_total)`.as('commissionTotal'),
+      ])
+      .groupBy('o.sellerId');
+    query =
+      step === 'placed'
+        ? query.where(onDay(sql<Date>`o.placed_at`))
+        : query.where((eb) =>
+            eb.exists(
+              eb
+                .selectFrom('statusChanges as c')
+                .select('c.id')
+                .whereRef('c.orderId', '=', 'o.id')
+                .where('c.toStatus', '=', 'closed')
+                .where(onDay(sql<Date>`c.created_at`)),
+            ),
+          );
+    const rows = await query.execute();
+    return rows.map((row) => ({
+      sellerId: row.sellerId,
+      orders: row.orders,
+      linesTotal: Money.of(row.linesTotal),
+      commissionTotal: Money.of(row.commissionTotal),
+    }));
   }
 
   async list(filter: StaffOrderFilter): Promise<readonly Order[]> {

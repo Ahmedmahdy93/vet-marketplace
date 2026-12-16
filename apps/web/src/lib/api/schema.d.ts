@@ -1,5 +1,45 @@
 // Generated from apps/api/openapi.json by scripts/api-types.js. Do not edit: run `pnpm --filter @vet/web api:types`.
 export interface paths {
+    "/v1/admin/analytics/replays": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project the failed events again
+         * @description Gives every event that failed all its tries a fresh set and starts the projector at once. Projecting an event twice changes nothing more, so a replay is always safe; fix the cause first, or the events fail again.
+         */
+        post: operations["adminAnalytics.replay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/analytics/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Analytics' projection and nightly checks
+         * @description The events stored and not projected yet, those that failed every try (the newest 20 with their error), and the latest run of each nightly check: the orders placed and closed the day before against Orders, store by store, and the statements of the month before against Commission, with every gap found.
+         */
+        get: operations["adminAnalytics.status"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/audit-log": {
         parameters: {
             query?: never;
@@ -1687,6 +1727,46 @@ export interface paths {
          * @description Back to active. 409 sellers.invalid_status_change unless it is suspended. Publishes sellers.SellerReinstated.
          */
         post: operations["adminSellers.reinstate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/reports/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's best-selling products
+         * @description The products that sold the most in the period by GMV, with the orders and packs; a product merged into another counts under the one it went into. Named in the response language, else the platform's default, else any.
+         */
+        get: operations["adminReports.products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/reports/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A store's sales by day
+         * @description Per Cairo day of the period (the last 30 days by default, at most 366): the orders placed and their lines (GMV, without delivery fees, whatever became of the orders), and the orders closed (delivered and past the claim window) with their lines (net sales) and the commission stored on them; totals with the average order value. Analytics builds these from the order events within a minute or so; 422 analytics.invalid_period for a period that starts after it ends or is too long.
+         */
+        get: operations["adminReports.sales"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4385,6 +4465,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sellers/{sellerId}/reports/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your store's best-selling products
+         * @description The products that sold the most in the period by GMV, with the orders and packs; a product merged into another counts under the one it went into. Named in the response language, else the platform's default, else any.
+         */
+        get: operations["sellerReports.products"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/reports/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your store's sales by day
+         * @description Per Cairo day of the period (the last 30 days by default, at most 366): the orders placed and their lines (GMV, without delivery fees, whatever became of the orders), and the orders closed (delivered and past the claim window) with their lines (net sales) and the commission stored on them; totals with the average order value. Analytics builds these from the order events within a minute or so; 422 analytics.invalid_period for a period that starts after it ends or is too long.
+         */
+        get: operations["sellerReports.sales"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sellers/{sellerId}/statement-adjustments": {
         parameters: {
             query?: never;
@@ -4636,6 +4756,46 @@ export interface components {
                 toStatus: "active" | "suspended";
             }[];
             version: number;
+        };
+        AnalyticsReplay: {
+            /** @description Failed events given a fresh set of tries. */
+            replayed: number;
+        };
+        AnalyticsStatus: {
+            /** @description The latest run of each nightly check. */
+            checks: {
+                checked: number;
+                /** @enum {string} */
+                checkKind: "placed_orders" | "closed_orders" | "statements";
+                gaps: {
+                    /** @description What Orders or Commission says. */
+                    expected: string;
+                    field: string;
+                    /** @description What Analytics' facts say. */
+                    found: string;
+                    /** Format: uuid */
+                    sellerId: string;
+                    /** Format: uuid */
+                    statementId?: string;
+                }[];
+                period: string;
+                /** Format: date-time */
+                ranAt: string;
+            }[];
+            /** @description Events that failed every try and wait for a replay. */
+            failed: number;
+            failures: {
+                attempts: number;
+                /** Format: uuid */
+                eventId: string;
+                eventType: string;
+                lastError: string | null;
+                /** Format: date-time */
+                occurredAt: string;
+            }[];
+            oldestWaitingAt: string | null;
+            /** @description Events stored and not projected yet. */
+            waiting: number;
         };
         AuditEntry: {
             /** @description <entity>.<verb>, such as settings.updated. */
@@ -6214,6 +6374,13 @@ export interface components {
             /** @description In the response language. */
             name: string;
         };
+        /** @description Two Cairo days, both included; at most 366 days. */
+        ReportPeriod: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+        };
         /** @description How the matching products spread over categories, brands and species, for the filters. */
         SearchFacets: {
             brands: {
@@ -6798,6 +6965,52 @@ export interface components {
                 word: string;
             }[];
         };
+        StoreSalesReport: {
+            /** @description Every day of the period, oldest first, with zeros on days without orders. */
+            days: {
+                /** @description Orders closed: delivered and past the claim window. */
+                closedOrders: number;
+                /** @description The commission stored on the orders closed. */
+                commission: components["schemas"]["Money"];
+                /** Format: date */
+                day: string;
+                /** @description The lines of the orders placed, without delivery fees, whatever became of them. */
+                gmv: components["schemas"]["Money"];
+                /** @description The lines of the orders closed. */
+                netSales: components["schemas"]["Money"];
+                /** @description Orders placed. */
+                orders: number;
+            }[];
+            period: components["schemas"]["ReportPeriod"];
+            totals: {
+                /** @description GMV over the orders placed, to the piastre; null without orders. */
+                averageOrderValue: components["schemas"]["Money"] | null;
+                /** @description Orders closed: delivered and past the claim window. */
+                closedOrders: number;
+                /** @description The commission stored on the orders closed. */
+                commission: components["schemas"]["Money"];
+                /** @description The lines of the orders placed, without delivery fees, whatever became of them. */
+                gmv: components["schemas"]["Money"];
+                /** @description The lines of the orders closed. */
+                netSales: components["schemas"]["Money"];
+                /** @description Orders placed. */
+                orders: number;
+            };
+        };
+        StoreTopProducts: {
+            period: components["schemas"]["ReportPeriod"];
+            products: {
+                gmv: components["schemas"]["Money"];
+                language: string | null;
+                /** @description The product's name in the response language, else the default language, else any. */
+                name: string | null;
+                orders: number;
+                /** Format: uuid */
+                productId: string;
+                /** @description Packs ordered. */
+                quantity: number;
+            }[];
+        };
         SynonymGroup: {
             /** Format: date-time */
             createdAt: string;
@@ -6923,6 +7136,104 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    "adminAnalytics.replay": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Replayed. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsReplay"];
+                };
+            };
+        };
+    };
+    "adminAnalytics.status": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsStatus"];
+                };
+            };
+        };
+    };
     "adminAuditLog.list": {
         parameters: {
             query?: {
@@ -12681,6 +12992,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "adminReports.products": {
+        parameters: {
+            query?: {
+                /** @description The first Cairo day, included. Defaults to 30 days up to `to`. */
+                from?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description How many products. */
+                limit?: number;
+                /** @description The last Cairo day, included. Defaults to today. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreTopProducts"];
+                };
+            };
+        };
+    };
+    "adminReports.sales": {
+        parameters: {
+            query?: {
+                /** @description The first Cairo day, included. Defaults to 30 days up to `to`. */
+                from?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description The last Cairo day, included. Defaults to today. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSalesReport"];
                 };
             };
         };
@@ -21583,6 +22006,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SellerQuoteDetail"];
+                };
+            };
+        };
+    };
+    "sellerReports.products": {
+        parameters: {
+            query?: {
+                /** @description The first Cairo day, included. Defaults to 30 days up to `to`. */
+                from?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description How many products. */
+                limit?: number;
+                /** @description The last Cairo day, included. Defaults to today. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreTopProducts"];
+                };
+            };
+        };
+    };
+    "sellerReports.sales": {
+        parameters: {
+            query?: {
+                /** @description The first Cairo day, included. Defaults to 30 days up to `to`. */
+                from?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description The last Cairo day, included. Defaults to today. */
+                to?: string;
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreSalesReport"];
                 };
             };
         };

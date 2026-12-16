@@ -23,6 +23,7 @@ import { OrderDeadlines } from './application/order-deadlines.js';
 import { OrderDirectory } from './application/order-directory.js';
 import { OrderInvoices } from './application/order-invoices.js';
 import { OrderLineDirectory } from './application/order-lines.js';
+import { OrderStatistics } from './application/order-statistics.js';
 import { OrderPlacement } from './application/order-placement.js';
 import { OrderReads } from './application/order-reads.js';
 import {
@@ -72,7 +73,8 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
  * invoice prints the governorates' names from Platform (`Regions`) and the pack units' from Catalog
  * (`CatalogTerms`) in every language. Checkout
  * places orders through `OrderPlacement`; Notifications asks `OrderDirectory` who an order
- * concerns; Claims reads an order's lines and its delivery through `OrderLineDirectory`.
+ * concerns; Claims reads an order's lines and its delivery through `OrderLineDirectory`; Analytics
+ * checks its facts every night against `OrderStatistics`.
  */
 @Module({
   imports: [
@@ -172,6 +174,11 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
       inject: [ORDERS_REPOSITORY],
     },
     {
+      provide: OrderStatistics,
+      useFactory: (orders: OrdersRepository) => new OrderStatistics(orders),
+      inject: [ORDERS_REPOSITORY],
+    },
+    {
       provide: OrderCommands,
       useFactory: (
         orders: OrdersRepository,
@@ -195,6 +202,6 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     OrderJobs,
     OrderScope,
   ],
-  exports: [OrderPlacement, OrderReads, OrderDirectory, OrderLineDirectory],
+  exports: [OrderPlacement, OrderReads, OrderDirectory, OrderLineDirectory, OrderStatistics],
 })
 export class OrdersModule {}
