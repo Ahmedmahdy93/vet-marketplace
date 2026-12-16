@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,34 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface DeliveryZones {
+  createdAt: Generated<Timestamp>;
+  fee: Generated<DecimalString>;
+  mode: string;
+  regionCode: string;
+  sellerId: string;
+}
+
+export interface Invites {
+  acceptedAt: Timestamp | null;
+  acceptedBy: string | null;
+  codeHash: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: string;
+  expiresAt: Timestamp;
+  id: Generated<string>;
+  revokedAt: Timestamp | null;
+  role: string;
+  sellerId: string;
+}
+
+export interface Members {
+  joinedAt: Generated<Timestamp>;
+  role: string;
+  sellerId: string;
+  userId: string;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -48,7 +77,44 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface Sellers {
+  about: string | null;
+  aboutLanguageCode: string | null;
+  addressLine: string;
+  city: string;
+  commercialRegisterNumber: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  isPlatform: Generated<boolean>;
+  legalName: string;
+  minOrderValue: Generated<DecimalString>;
+  name: string;
+  regionCode: string;
+  score: Generated<number>;
+  status: Generated<string>;
+  taxNumber: string;
+  updatedAt: Generated<Timestamp>;
+  vatRegisteredFrom: Timestamp | null;
+  version: Generated<Int8>;
+}
+
+export interface StatusChanges {
+  changedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  fromStatus: string;
+  id: Generated<string>;
+  reason: string | null;
+  sellerId: string;
+  source: string;
+  toStatus: string;
+}
+
 export interface DB {
+  deliveryZones: DeliveryZones;
+  invites: Invites;
+  members: Members;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  sellers: Sellers;
+  statusChanges: StatusChanges;
 }

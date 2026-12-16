@@ -1,5 +1,5 @@
 import type { DomainErrorItem } from '@vet/contracts';
-import { diffFlat, type Flat, type FlatDiff } from './diff.js';
+import { diffFlat, type Flat, type FlatDiff } from '../../../shared/events/flat-diff.js';
 import { missingLanguages } from './languages.js';
 
 /**

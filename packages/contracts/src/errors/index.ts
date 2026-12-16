@@ -4,6 +4,7 @@ import { common } from './common.js';
 import { identity } from './identity.js';
 import { organizations } from './organizations.js';
 import { platform } from './platform.js';
+import { sellers } from './sellers.js';
 import { uploads } from './uploads.js';
 
 /**
@@ -16,6 +17,7 @@ export const catalogs = {
   identity,
   organizations,
   platform,
+  sellers,
   uploads,
 } as const satisfies Record<string, Catalog>;
 

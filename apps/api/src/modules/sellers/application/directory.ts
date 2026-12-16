@@ -1,0 +1,61 @@
+import type { Money } from '@vet/money';
+import type { DeliveryZone, Seller, SellerStatus } from '../domain/seller.js';
+import type { DeliveryZonesRepository, SellersRepository } from './ports.js';
+
+/** What other modules may know about a seller: what read copies and checks need, never the registration or the address. */
+export interface SellerSummary {
+  readonly id: string;
+  /** The store name buyers see. */
+  readonly name: string;
+  readonly status: SellerStatus;
+  readonly isPlatform: boolean;
+  /** The staff-set score that ranks offers after stock and price. */
+  readonly score: number;
+  /** The governorate the seller ships from. */
+  readonly regionCode: string;
+  readonly minOrderValue: Money;
+  readonly deliveryZones: readonly DeliveryZone[];
+}
+
+/**
+ * The interface other modules bind a port to (`useExisting: SellerDirectory`): Offers checks a
+ * seller when an offer is created, Orders and Analytics copy the store name. Everything else
+ * about a seller comes through the seller events.
+ */
+export class SellerDirectory {
+  constructor(
+    private readonly sellers: SellersRepository,
+    private readonly zones: DeliveryZonesRepository,
+  ) {}
+
+  async find(sellerId: string): Promise<SellerSummary | undefined> {
+    const seller = await this.sellers.findById(sellerId);
+    if (seller === undefined) return undefined;
+    return this.summary(seller, await this.zones.list(seller.id));
+  }
+
+  async findMany(sellerIds: readonly string[]): Promise<readonly SellerSummary[]> {
+    const sellers = await this.sellers.findByIds(sellerIds);
+    const zones = await this.zones.listForSellers(sellers.map((seller) => seller.id));
+    return sellers.map((seller) => this.summary(seller, zones.get(seller.id) ?? []));
+  }
+
+  /** Whether the seller may sell right now: approved and not suspended or closed. */
+  async isActive(sellerId: string): Promise<boolean> {
+    const seller = await this.sellers.findById(sellerId);
+    return seller?.status === 'active';
+  }
+
+  private summary(seller: Seller, deliveryZones: readonly DeliveryZone[]): SellerSummary {
+    return {
+      id: seller.id,
+      name: seller.name,
+      status: seller.status,
+      isPlatform: seller.isPlatform,
+      score: seller.score,
+      regionCode: seller.regionCode,
+      minOrderValue: seller.minOrderValue,
+      deliveryZones,
+    };
+  }
+}

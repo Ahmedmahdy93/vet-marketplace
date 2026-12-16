@@ -12,6 +12,8 @@ export interface WorkContext {
   readonly requestId: string;
   readonly language: Language;
   readonly organizationId?: string | undefined;
+  /** The seller the request acts for, once the Sellers module has checked the caller belongs to its team. */
+  readonly sellerId?: string | undefined;
   /** `web`, `ios` or `android`: the X-Platform header the clients send. */
   readonly platform?: Platform | undefined;
   /** The X-App-Version header of the native apps. */
@@ -61,6 +63,12 @@ export class CurrentContext {
   setOrganization(organizationId: string): void {
     const current = this.get();
     if (current !== undefined) this.cls.set(WORK_CONTEXT, { ...current, organizationId });
+  }
+
+  /** Scopes the rest of the request to a seller, once its module has checked the caller is on its team. */
+  setSeller(sellerId: string): void {
+    const current = this.get();
+    if (current !== undefined) this.cls.set(WORK_CONTEXT, { ...current, sellerId });
   }
 
   /** Runs `work` with `context` as the current one. The request id becomes the CLS id, so logs carry it. */
