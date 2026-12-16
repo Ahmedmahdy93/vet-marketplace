@@ -169,26 +169,21 @@ jobs:
         run: curl -sf http://localhost:4566/_localstack/health | grep -q '"s3"'
       - name: Migration runner image builds
         run: docker compose --profile tools build liquibase
-      # Metabase is published only on Docker Hub, which at times refuses anonymous pulls from shared
-      # runners (429). With the DOCKERHUB_USERNAME variable and the DOCKERHUB_TOKEN secret (a
-      # read-only access token) set, CI signs in first; without them it waits and asks again.
-      - if: vars.DOCKERHUB_USERNAME != ''
-        uses: docker/login-action@v3
-        with:
-          username: ${{ vars.DOCKERHUB_USERNAME }}
-          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      # Metabase is published only on Docker Hub, whose registry refuses anonymous pulls from shared
+      # runners at times (429 from auth.docker.io). Docker Hub's web API needs no token: the pinned
+      # digest must still be the tag's, and the tag must have an ARM image.
       - name: The pinned Metabase image exists for ARM
         run: |
-          image="$(sed -n 's/^FROM //p' apps/metabase/Dockerfile)"
-          for attempt in 1 2 3 4; do
-            if manifest="$(docker buildx imagetools inspect "$image" 2>&1)"; then
-              grep -q 'linux/arm64' <<<"$manifest"
-              exit
-            fi
-            echo "$manifest"
-            sleep $((attempt * 30))
-          done
-          exit 1
+          pinned="$(sed -n 's|^FROM metabase/metabase:||p' apps/metabase/Dockerfile)"
+          tag="${pinned%@*}"
+          digest="${pinned#*@}"
+          tag_json="$(curl -sSf --retry 5 --retry-all-errors \
+            "https://hub.docker.com/v2/namespaces/metabase/repositories/metabase/tags/${tag}")"
+          if [ "$(jq -r .digest <<<"$tag_json")" != "$digest" ]; then
+            echo "::error::metabase/metabase:${tag} is no longer ${digest}"
+            exit 1
+          fi
+          jq -e '.images[] | select(.os == "linux" and .architecture == "arm64")' <<<"$tag_json" >/dev/null
       - if: always()
         run: docker compose down -v
 
@@ -247,8 +242,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # The pinned upstream Metabase, copied into ECR so ECS never pulls from Docker Hub. Docker Hub
-      # is the one registry left (every other image comes from ECR Public's mirrors), so sign in
-      # there when the account is set (see the Metabase check above).
+      # is the one registry left (every other image comes from ECR Public's mirrors) and refuses
+      # anonymous pulls from shared runners at times: with the DOCKERHUB_USERNAME variable and the
+      # DOCKERHUB_TOKEN secret (a read-only access token) set, CI signs in there first.
       - if: vars.DOCKERHUB_USERNAME != ''
         uses: docker/login-action@v3
         with:

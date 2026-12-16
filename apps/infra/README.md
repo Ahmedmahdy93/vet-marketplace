@@ -158,11 +158,11 @@ Optional, whenever ready:
 - Docker Hub sign-in: every image CI pulls comes from ECR Public's mirrors (Docker's official
   images, LocalStack's and Liquibase's own), except Metabase, which is published only on Docker
   Hub. Docker Hub refuses anonymous pulls from GitHub's shared runners at times (429 Too Many
-  Requests), which fails the Metabase check and the images job. If that keeps happening, create a
-  free Docker Hub account with a read-only personal access token and set the repository variable
-  `DOCKERHUB_USERNAME` and the Actions secret `DOCKERHUB_TOKEN` (only CI pulls with it, so this
-  one credential is kept in GitHub rather than Secrets Manager); CI then signs in before those
-  two steps.
+  Requests), which fails the images job when it copies Metabase. If that keeps happening, create
+  a free Docker Hub account with a read-only personal access token and set the repository
+  variable `DOCKERHUB_USERNAME` and the Actions secret `DOCKERHUB_TOKEN` (only CI pulls with it,
+  so this one credential is kept in GitHub rather than Secrets Manager); CI then signs in before
+  that step.
 
 ## How a deploy runs
 
