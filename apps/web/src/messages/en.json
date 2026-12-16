@@ -145,6 +145,8 @@
       "overview": "Overview",
       "cart": "Cart",
       "orders": "Orders",
+      "quotes": "Quotes",
+      "claims": "Claims",
       "addresses": "Addresses",
       "members": "Team"
     },
@@ -1759,6 +1761,8 @@
       "overview": "Overview",
       "orders": "Orders",
       "payments": "Payments",
+      "quotes": "Quotes",
+      "claims": "Claims",
       "offers": "Offers",
       "requests": "Product requests",
       "statements": "Statements",
@@ -1882,14 +1886,6 @@
         "details": "Details",
         "detailsHint": "Species, ingredients, a link to the maker: anything that helps staff.",
         "photos": "Photos of the pack",
-        "photosHint": "Up to {max} photos; JPEG, PNG or WebP, up to {size} MB each.",
-        "addPhoto": "Add a photo",
-        "uploading": "Uploading…",
-        "removePhoto": "Remove the photo",
-        "tooMany": "No more than {max} photos.",
-        "tooLarge": "The file is larger than {size} MB.",
-        "wrongType": "Choose a JPEG, PNG or WebP image.",
-        "uploadFailed": "The upload did not finish. Check the connection and try again.",
         "submit": "Send the request"
       }
     },
@@ -1949,6 +1945,97 @@
         "instapayOff": "InstaPay: off. Add an address to take transfers.",
         "instapayOn": "InstaPay: on, to",
         "ownersOnly": "Only the store's owners change the InstaPay address."
+      }
+    },
+    "quotes": {
+      "title": "Quotes",
+      "intro": "Buyers ask for your prices on products you list. Answer before the deadline; you can revise your prices until the buyer accepts.",
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status"
+      },
+      "empty": "No quote requests yet.",
+      "emptyFiltered": "No quotes with this status.",
+      "number": "Request {number}",
+      "products": "{count, plural, one {{n} product} other {{n} products}}",
+      "receivedOn": "received {date}",
+      "answerBy": "answer by {date}",
+      "validUntil": "prices hold until {date}",
+      "open": "Open",
+      "more": "Older quotes",
+      "back": "All quotes",
+      "deliversTo": "Delivery to {region}",
+      "paused": "Quotes are paused by the platform: you cannot send prices right now.",
+      "items": "What the buyer asks for",
+      "asked": "{count, plural, one {{n} pack asked} other {{n} packs asked}}",
+      "noOffer": "You have no live offer on this product for {region}, so you cannot price it.",
+      "yourOffer": "Your offer: {price} a pack",
+      "availableNow": "{count, plural, =0 {none available now} one {{n} available now} other {{n} available now}}",
+      "belowMinimum": "your usual minimum is {count, plural, one {{n} pack} other {{n} packs}}, which a quote may go below",
+      "buyerNote": "The buyer's note",
+      "yourPrices": "Your prices",
+      "yourAnswer": "Your answer",
+      "openOrder": "Open the order",
+      "withdraw": {
+        "intro": "Withdraw your prices if you can no longer hold them.",
+        "confirm": "Withdraw these prices? The buyer will no longer be able to accept them.",
+        "submit": "Withdraw the prices"
+      },
+      "answer": {
+        "title": "Send your prices",
+        "reviseTitle": "Revise your prices",
+        "intro": "Price each product you can supply, at most your offer's price a pack. Other stores never see your prices.",
+        "usualFee": "Your usual delivery fee to this governorate is {fee}.",
+        "usualFeeFree": "You usually deliver to this governorate for free.",
+        "nothingToPrice": "You have no live offer for this governorate on any of these products. List them first, or decline.",
+        "asked": "{count, plural, one {{n} pack asked} other {{n} packs asked}}",
+        "available": "{count, plural, =0 {none available} one {{n} available} other {{n} available}}",
+        "quantity": "Packs",
+        "unitPrice": "Price a pack (EGP)",
+        "ceiling": "At most {price}",
+        "validUntil": "Prices hold until",
+        "validUntilHint": "Within the next 30 days. The buyer can accept until the end of that day, Cairo time.",
+        "deliveryFee": "Delivery fee (EGP)",
+        "deliveryFeeHint": "Your usual fee is filled in. Change it for this buyer, or enter 0 for free delivery.",
+        "note": "Note to the buyer (optional)",
+        "noteHint": "Delivery time, expiry dates, anything the buyer should know.",
+        "sent": "Your prices are sent. The buyer can accept them until the day you chose.",
+        "submit": "Send the prices",
+        "resubmit": "Send the revised prices"
+      },
+      "decline": {
+        "title": "Decline",
+        "reason": "Reason (optional)",
+        "reasonHint": "The buyer reads it.",
+        "submit": "Decline the request",
+        "done": "You declined this request.",
+        "confirm": "Decline this request? You cannot price it afterwards."
+      }
+    },
+    "claims": {
+      "title": "Claims",
+      "intro": "Buyers report defective or expired packs here. Answer each claim within 3 days with a refund, a replacement or your reason. Refunds and replacements are settled with the buyer directly, and the commission on a refund comes back on your next statement.",
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status"
+      },
+      "empty": "No claims yet.",
+      "emptyFiltered": "No claims with this status.",
+      "more": "Older claims",
+      "back": "All claims",
+      "answer": {
+        "title": "Answer the claim",
+        "change": "Change your answer",
+        "intro": "The buyer reads your answer and can dispute it for 7 days, and then the platform team decides. Settle the refund or the replacement with the buyer directly.",
+        "resolution": "Your answer",
+        "refundAmount": "Refund (EGP)",
+        "refundAmountHint": "At most {ceiling}: the packs claimed at the price paid.",
+        "note": "Note to the buyer",
+        "noteHint": "Optional: how and when you will refund or replace.",
+        "noteRequired": "Required when you refuse: tell the buyer why.",
+        "submit": "Send the answer",
+        "sent": "Your answer is sent to the buyer.",
+        "missing": "Choose an answer."
       }
     },
     "statements": {
@@ -2013,7 +2100,12 @@
       "itemsTotal": "Items",
       "deliveryTotal": "Delivery",
       "total": "Total",
-      "ordersNote": "{count, plural, one {This places one order.} other {This places {n} orders, one per seller. Each seller confirms, ships and is paid for its own order.}}"
+      "ordersNote": "{count, plural, one {This places one order.} other {This places {n} orders, one per seller. Each seller confirms, ships and is paid for its own order.}}",
+      "quote": {
+        "title": "Need a better price?",
+        "text": "Ask sellers to quote for everything in this cart. The cart stays as it is.",
+        "link": "Ask for a quote"
+      }
     },
     "checkout": {
       "instapayHint": "With InstaPay you transfer the amount to the InstaPay address of the seller after placing the order. It ships once the seller confirms the transfer.",
@@ -2099,6 +2191,146 @@
         "reason": "Reason (optional)",
         "reasonHint": "The seller reads it.",
         "submit": "Cancel the order"
+      },
+      "claims": {
+        "link": "Claim {number}: {status}",
+        "report": "Report a problem",
+        "hint": "Defective or expired packs can be reported from their line for a few days after delivery."
+      }
+    },
+    "quotes": {
+      "title": "Quotes",
+      "intro": "Ask sellers for their price on larger quantities. Start from your <cart>cart</cart> or a product page; each seller answers with prices you can accept as an order.",
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status"
+      },
+      "empty": "No quote requests yet.",
+      "emptyFiltered": "No quote requests with this status.",
+      "number": "Request {number}",
+      "products": "{count, plural, one {{n} product} other {{n} products}}",
+      "stores": "{count, plural, one {{n} seller} other {{n} sellers}}",
+      "answered": "{count, plural, =0 {no prices yet} one {{n} with prices} other {{n} with prices}}",
+      "sentOn": "sent {date}",
+      "answerBy": "answers due by {date}",
+      "open": "Open",
+      "more": "Older requests",
+      "back": "All quote requests",
+      "deliversTo": "Delivery to {region}",
+      "sent": {
+        "title": "Your request is sent",
+        "text": "{count, plural, one {The seller has} other {The {n} sellers have}} until {date} to send prices. We will let you know when prices arrive."
+      },
+      "items": "What you asked for",
+      "packs": "{count, plural, one {{n} pack} other {{n} packs}}",
+      "quotes": "Answers",
+      "paused": "Quotes are paused at the moment: you can read the prices, but accepting waits until quotes resume.",
+      "openOrder": "Open the order",
+      "accept": {
+        "title": "Accept these prices",
+        "intro": "Accepting places an order with this seller at these prices, as a checkout would.",
+        "method": "Payment",
+        "instapayHint": "With InstaPay, the order page shows where to transfer the amount.",
+        "closeOthers": "Close the other answers to this request",
+        "confirm": "Place an order with {store} for {total}?",
+        "submit": "Accept and place the order"
+      },
+      "reject": {
+        "title": "Turn down these prices",
+        "reason": "Reason (optional)",
+        "reasonHint": "The seller reads it.",
+        "submit": "Turn down",
+        "done": "You turned down these prices."
+      },
+      "cancel": {
+        "title": "Cancel the request",
+        "intro": "Closes every answer still waiting or open on this request. An order already placed from it stays.",
+        "confirm": "Cancel this quote request? Sellers can no longer answer it.",
+        "submit": "Cancel the request"
+      },
+      "form": {
+        "products": "Products",
+        "productsHint": "Untick a product to leave it out, and set how many packs you want.",
+        "quantity": "Packs",
+        "stores": "Sellers",
+        "storesHint": "Choose up to {n} sellers. Each one prices the products it sells to this address.",
+        "platform": "Platform store",
+        "covers": "Has offers for {n} of {total}",
+        "note": "Note to the sellers (optional)",
+        "noteHint": "Delivery times, packaging, anything the sellers should know. Every seller you ask reads it.",
+        "submit": "{count, plural, =0 {Ask for prices} one {Ask {n} seller for prices} other {Ask {n} sellers for prices}}"
+      },
+      "new": {
+        "title": "Ask for prices",
+        "back": "All quote requests",
+        "intro": "Each seller you ask has a week to send prices. You then accept the answer you prefer, and it becomes an order.",
+        "paused": "Quote requests are paused at the moment. Please order from the cart for now.",
+        "howToStart": "Start from your cart, or from a product page with “Ask for a quote”.",
+        "openCart": "Open the cart",
+        "emptyCart": "Your cart is empty. Add the products you want prices for, then ask from the cart.",
+        "browse": "Browse products",
+        "noAddress": "Add a delivery address first: sellers price for the governorate they deliver to.",
+        "addAddress": "Add an address",
+        "tooMany": "A request holds at most {max} products, so {count, plural, one {{n} product from your cart was} other {{n} products from your cart were}} left out.",
+        "unpublished": "{count, plural, one {{n} product is no longer sold and was} other {{n} products are no longer sold and were}} left out.",
+        "address": "Delivery address",
+        "addressHint": "Sellers who deliver to this address's governorate can answer.",
+        "changeAddress": "Use this address",
+        "nothingToAsk": "None of these products can be quoted now.",
+        "noStores": "No seller with these products delivers to {region} yet."
+      },
+      "invite": {
+        "text": "Buying in bulk? Ask the sellers for a better price.",
+        "link": "Ask for a quote",
+        "linkFor": "Ask for a quote for {organization}"
+      }
+    },
+    "claims": {
+      "title": "Claims",
+      "intro": "Defective or expired packs you reported, and the sellers’ answers. Report a problem from the line of a delivered order in <orders>Orders</orders>.",
+      "filters": {
+        "status": "Status",
+        "anyStatus": "Any status"
+      },
+      "empty": "No claims yet.",
+      "emptyFiltered": "No claims with this status.",
+      "more": "Older claims",
+      "back": "All claims",
+      "dispute": {
+        "title": "Ask the platform team to decide",
+        "intro": "Not settled? Tell the platform team why. They review the claim and decide, and their decision is final.",
+        "reason": "Why you disagree",
+        "reasonHint": "The seller and the platform team read it.",
+        "submit": "Send to the platform team",
+        "done": "Sent. The platform team will decide.",
+        "confirm": "Send this claim to the platform team? Their decision is final."
+      },
+      "withdraw": {
+        "title": "Withdraw the claim",
+        "intro": "Withdraw it if the problem is settled. While the claim window is open, the packs can be reported again.",
+        "confirm": "Withdraw this claim?",
+        "submit": "Withdraw"
+      },
+      "form": {
+        "kind": "What is wrong?",
+        "quantity": "Packs affected",
+        "quantityHint": "{count, plural, one {Only {n} pack can be reported.} other {Up to {n} packs.}}",
+        "description": "Describe the problem",
+        "descriptionHint": "What you found, with the batch number and expiry date printed on the pack. The seller reads it.",
+        "photos": "Photos of the packs",
+        "submit": "Send to the seller"
+      },
+      "new": {
+        "title": "Report a problem",
+        "back": "Order {number}",
+        "intro": "For defective or expired packs only. The seller answers within 3 days with a refund, a replacement or a reason.",
+        "bought": "{count, plural, one {{n} pack} other {{n} packs}} bought at {price} each",
+        "alreadyClaimed": "Other claims cover some of these packs: {count, plural, one {{n} pack is} other {{n} packs are}} left to report.",
+        "notDelivered": "Problems can be reported once the order is delivered, until the claim window closes.",
+        "unknownLine": "This product is not on the order.",
+        "inProgress": "Another claim on this product is still in progress. Report more packs once it ends.",
+        "nothingLeft": "Every pack of this product is already in a claim.",
+        "seeClaims": "See the claims on this order"
       }
     }
   },
@@ -2381,5 +2613,187 @@
     },
     "reason": "Reason: {reason}",
     "byApproval": "Set when the store was approved"
+  },
+  "photoPicker": {
+    "hint": "Up to {max, plural, one {one photo} other {{n} photos}}; JPEG, PNG or WebP, up to {size} MB each.",
+    "add": "Add a photo",
+    "uploading": "Uploading…",
+    "remove": "Remove the photo",
+    "tooMany": "No more than {max, plural, one {one photo} other {{n} photos}}.",
+    "tooLarge": "The file is larger than {size} MB.",
+    "wrongType": "Choose a JPEG, PNG or WebP image.",
+    "uploadFailed": "The upload did not finish. Check the connection and try again."
+  },
+  "quotes": {
+    "requestStatuses": {
+      "open": "Open",
+      "closed": "Closed"
+    },
+    "statuses": {
+      "requested": "Waiting for prices",
+      "submitted": "Priced",
+      "declined": "Declined",
+      "withdrawn": "Withdrawn",
+      "accepted": "Accepted",
+      "rejected": "Turned down",
+      "expired": "Expired",
+      "cancelled": "Cancelled"
+    },
+    "card": {
+      "revised": "Prices revised",
+      "waiting": {
+        "buyer": "The seller has not sent prices yet.",
+        "seller": "The buyer is waiting for your prices."
+      },
+      "cancelledBecause": {
+        "buyer": {
+          "request_cancelled": "Closed when you cancelled the request.",
+          "another_quote_accepted": "Closed when you accepted another seller's quote."
+        },
+        "seller": {
+          "request_cancelled": "The buyer cancelled the request.",
+          "another_quote_accepted": "The buyer accepted another store's quote."
+        }
+      },
+      "expired": {
+        "buyer": {
+          "prices": "These prices are no longer valid.",
+          "unanswered": "The seller did not answer in time."
+        },
+        "seller": {
+          "prices": "Your prices ran out before the buyer accepted them.",
+          "unanswered": "The time to answer ran out."
+        }
+      },
+      "reason": {
+        "buyer": {
+          "buyer": "Your reason:",
+          "store": "The seller's reason:"
+        },
+        "seller": {
+          "buyer": "The buyer's reason:",
+          "store": "Your reason:"
+        }
+      },
+      "unknownProduct": "A product no longer in the catalog",
+      "quantityAt": "{count, plural, one {{n} pack} other {{n} packs}} at {price} each",
+      "listPrice": "listed at {price}",
+      "unpriced": "Not priced: {names}",
+      "linesTotal": "Products",
+      "deliveryFee": "Delivery",
+      "total": "Total",
+      "validUntil": "Prices hold until {date}",
+      "submittedAt": "sent {date}"
+    }
+  },
+  "claims": {
+    "statuses": {
+      "open": "Open",
+      "resolved": "Answered",
+      "disputed": "Disputed",
+      "closed": "Closed",
+      "withdrawn": "Withdrawn"
+    },
+    "kinds": {
+      "defective": "Defective",
+      "expired": "Expired"
+    },
+    "resolutions": {
+      "refund": "Refund",
+      "replace": "Replacement",
+      "rejected": "Refusal"
+    },
+    "parts": {
+      "title": "Claim {number}",
+      "openedOn": "opened {date}",
+      "facts": "What was reported",
+      "order": "Order",
+      "orderNumber": "Order {number}",
+      "product": "Product",
+      "unknownProduct": "Product details unavailable",
+      "kind": "Problem",
+      "packs": "Packs",
+      "packCount": "{count, plural, one {{n} pack} other {{n} packs}}",
+      "packsOf": "{count, plural, one {{n} pack} other {{n} packs}} of {bought} bought",
+      "unitPrice": "Price paid per pack",
+      "description": "Description",
+      "photos": "Photos",
+      "photo": "Photo {n}",
+      "answer": "Answer",
+      "answerBy": {
+        "buyer": "The seller answers by {date}. Without an answer, you can ask the platform team to decide.",
+        "seller": "Answer by {date}. Without an answer, the buyer can ask the platform team to decide.",
+        "staff": "The store answers by {date}."
+      },
+      "disputeBy": {
+        "buyer": "If you disagree, you can dispute the answer until {date}. After that it stands.",
+        "seller": "The buyer can dispute your answer until {date}. After that it stands.",
+        "staff": "The buyer can dispute the answer until {date}."
+      },
+      "awaitingStaff": {
+        "buyer": "You disputed this claim. The platform team will decide.",
+        "seller": "The buyer disputed this claim. The platform team will decide.",
+        "staff": "The buyer disputed this claim. It waits for a decision."
+      },
+      "resolution": "Outcome",
+      "resolvedBy": {
+        "buyer": {
+          "seller": "by the seller",
+          "staff": "by the platform team"
+        },
+        "seller": {
+          "seller": "by your team",
+          "staff": "by the platform team"
+        },
+        "staff": {
+          "seller": "by the store",
+          "staff": "by the platform team"
+        }
+      },
+      "refund": "Refund",
+      "resolvedAt": "Answered on",
+      "note": "Note",
+      "noAnswer": "No answer was given.",
+      "disputed": "Disputed",
+      "disputedOn": "Disputed on {date}",
+      "withdrawnOn": "Withdrawn on {date}",
+      "closedOn": "Closed on {date}",
+      "history": "History",
+      "actors": {
+        "buyer": {
+          "buyer": "by your team",
+          "seller": "by the seller",
+          "staff": "by the platform team",
+          "system": "automatically"
+        },
+        "seller": {
+          "buyer": "by the buyer",
+          "seller": "by your team",
+          "staff": "by the platform team",
+          "system": "automatically"
+        },
+        "staff": {
+          "buyer": "by the buyer",
+          "seller": "by the store",
+          "staff": "by the platform team",
+          "system": "automatically"
+        }
+      }
+    },
+    "list": {
+      "number": "Claim {number}",
+      "unknownProduct": "Product details unavailable",
+      "packs": "{count, plural, one {{n} pack} other {{n} packs}}",
+      "parties": "From {buyer} to {store}",
+      "order": "order {number}",
+      "openedOn": "opened {date}",
+      "answerBy": {
+        "buyer": "The seller answers by {date}",
+        "seller": "Answer by {date}",
+        "staff": "The store answers by {date}"
+      },
+      "disputeBy": "Open to dispute until {date}",
+      "open": "Open"
+    }
   }
 }

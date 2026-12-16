@@ -27,6 +27,8 @@ import {
 import { type CartLine, loadCart } from '@/lib/orders/server';
 import { organizationPath } from '@/lib/organizations/forms';
 import { loadAddresses, loadOrganization, loadRegions } from '@/lib/organizations/server';
+import { quoteForCartHref } from '@/lib/quotes/forms';
+import { quotesEnabled } from '@/lib/quotes/server';
 
 interface PageProps {
   params: Promise<{ locale: string; organizationId: string }>;
@@ -62,11 +64,12 @@ export default async function CartPage({ params, searchParams }: PageProps) {
   const locale = await resolveLocale(params);
   const { organizationId } = await params;
   const note = reorderNoteFrom(await searchParams);
-  const [organization, cart, addresses, regions, t, format] = await Promise.all([
+  const [organization, cart, addresses, regions, quotesOn, t, format] = await Promise.all([
     loadOrganization(locale, organizationId),
     loadCart(locale, organizationId),
     loadAddresses(locale, organizationId),
     loadRegions(locale),
+    quotesEnabled(locale),
     getTranslations('buyer.cart'),
     getFormatter(),
   ]);
@@ -328,6 +331,26 @@ export default async function CartPage({ params, searchParams }: PageProps) {
               )}
             />
           </section>
+
+          {quotesOn && (
+            <section
+              aria-labelledby="cart-quote"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed p-4"
+            >
+              <div className="min-w-0 max-w-prose space-y-1">
+                <h3 id="cart-quote" className="text-title">
+                  {t('quote.title')}
+                </h3>
+                <p className="text-body-sm text-muted-foreground">{t('quote.text')}</p>
+              </div>
+              <Link
+                href={quoteForCartHref(organization.id)}
+                className={buttonVariants({ variant: 'outline' })}
+              >
+                {t('quote.link')}
+              </Link>
+            </section>
+          )}
         </>
       )}
     </>

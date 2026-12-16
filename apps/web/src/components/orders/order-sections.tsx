@@ -21,10 +21,12 @@ interface OrderLinesProps {
   locale: Locale;
   /** For the store and staff: the commission of each line and in total, as frozen at checkout. */
   showCommission?: boolean;
+  /** What the reader may do about one line, such as reporting a problem with its packs. */
+  lineExtra?: ((line: Order['lines'][number]) => ReactNode) | undefined;
 }
 
 /** What was bought, at the prices frozen when the order was placed, and the totals. */
-export function OrderLines({ order, locale, showCommission = false }: OrderLinesProps) {
+export function OrderLines({ order, locale, showCommission = false, lineExtra }: OrderLinesProps) {
   const t = useTranslations('orderParts');
   const format = useFormatter();
   const { totals } = order;
@@ -69,6 +71,7 @@ export function OrderLines({ order, locale, showCommission = false }: OrderLines
                     </bdi>
                   </p>
                 )}
+              {lineExtra?.(line)}
             </div>
             <p className="text-title">
               <bdi>{price(line.lineTotal, locale)}</bdi>

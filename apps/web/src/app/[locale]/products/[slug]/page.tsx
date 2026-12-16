@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
 import { ProductView } from '@/components/analytics/product-view';
+import { QuoteInvite } from '@/components/quotes/quote-invite';
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/storefront/breadcrumbs';
 import { OffersSection } from '@/components/storefront/offers-section';
 import { ProductGallery } from '@/components/storefront/product-gallery';
@@ -25,6 +26,7 @@ import {
 import { loadPublicProduct } from '@/lib/catalog/public-server';
 import { loadOffers } from '@/lib/offers/server';
 import { organizationsToOrderFor } from '@/lib/orders/server';
+import { quotesEnabled } from '@/lib/quotes/server';
 import { currentRegion } from '@/lib/region/server';
 import { webUrl } from '@/lib/web-url';
 
@@ -83,6 +85,14 @@ export default async function ProductPage({ params }: PageProps) {
     claims === undefined
       ? undefined
       : (await organizationsToOrderFor(locale)).map(({ id, name }) => ({ id, name }));
+  // Large quantities can be quoted by the stores that sell the product, while quotes are on.
+  const askFor =
+    orderingFor !== undefined &&
+    orderingFor.length > 0 &&
+    offers.length > 0 &&
+    (await quotesEnabled(locale))
+      ? orderingFor
+      : [];
   const crumbs: BreadcrumbItem[] = [
     { name: t('breadcrumbs.home'), href: '/' },
     { name: t('categories.title'), href: publicCategoryPath() },
@@ -132,6 +142,7 @@ export default async function ProductPage({ params }: PageProps) {
             locale={locale}
             orderingFor={orderingFor}
           />
+          {askFor.length > 0 && <QuoteInvite productId={product.id} organizations={askFor} />}
           {texts.length > 0 && (
             <div className="mt-6 space-y-3 text-body" lang={product.language}>
               {texts.map((text, index) => (

@@ -5,7 +5,11 @@
  */
 import { adminPath } from '@/lib/admin/forms';
 import type { components } from '@/lib/api/schema';
+import { cairoDay, cairoMidnight, nextDay } from '@/lib/cairo';
 import { sellerPath } from '@/lib/sellers/forms';
+
+export { cairoDay, cairoMidnight, nextDay } from '@/lib/cairo';
+export { renameFieldErrors } from '@/lib/forms';
 
 export type CommissionTerms = components['schemas']['CommissionTerms'];
 export type CommissionAgreement = components['schemas']['CommissionAgreement'];
@@ -88,52 +92,11 @@ export function statementQuery(filter: StatementFilter): Record<string, string> 
 /** A month the API wrote (yyyy-mm) as an instant the `month` date format reads (its 1st, UTC). */
 export const monthDate = (month: string): Date => new Date(`${month}-01T00:00:00Z`);
 
-const CAIRO = 'Africa/Cairo';
-
-/** The Cairo calendar day of an instant, yyyy-mm-dd. */
-export function cairoDay(at: Date): string {
-  // en-CA writes dates as yyyy-mm-dd.
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: CAIRO,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(at);
-}
-
 /** The Cairo month before the one `now` falls in: the month the run issues, and the form's default. */
 export function previousCairoMonth(now: Date): string {
   const [year = 0, month = 1] = cairoDay(now).split('-').map(Number);
   const previous = month === 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 };
   return `${String(previous.year)}-${String(previous.month).padStart(2, '0')}`;
-}
-
-/** Minutes Cairo is ahead of UTC at an instant: 120 in winter, 180 in summer time. */
-function cairoOffsetMinutes(at: Date): number {
-  const name =
-    new Intl.DateTimeFormat('en-US', { timeZone: CAIRO, timeZoneName: 'longOffset' })
-      .formatToParts(at)
-      .find((part) => part.type === 'timeZoneName')?.value ?? 'GMT';
-  const match = /^GMT([+-])(\d{2}):(\d{2})$/.exec(name);
-  if (match === null) return 0;
-  const minutes = Number(match[2]) * 60 + Number(match[3]);
-  return match[1] === '-' ? -minutes : minutes;
-}
-
-/** The instant a Cairo calendar day starts, as the API takes times (ISO 8601, UTC). */
-export function cairoMidnight(day: string): string {
-  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
-  const utcMidnight = Date.UTC(year, month - 1, date);
-  const guess = utcMidnight - cairoOffsetMinutes(new Date(utcMidnight)) * 60_000;
-  // Near a change of clocks the offset at the guess decides.
-  const instant = utcMidnight - cairoOffsetMinutes(new Date(guess)) * 60_000;
-  return new Date(instant).toISOString();
-}
-
-/** The day after a Cairo calendar day, yyyy-mm-dd. */
-export function nextDay(day: string): string {
-  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10);
 }
 
 /** What the month's run form keeps: the month, and how many stores the API queued. */
@@ -259,13 +222,3 @@ export const PERIOD_FIELD_NAMES: Readonly<Record<string, string>> = {
   startsAt: 'startsOn',
   endsAt: 'lastDay',
 };
-
-/** A form's field errors under the form's own names, the first message per field kept. */
-export function renameFieldErrors(
-  fields: Readonly<Record<string, string>>,
-  names: Readonly<Record<string, string>>,
-): Record<string, string> {
-  const renamed: Record<string, string> = {};
-  for (const [key, message] of Object.entries(fields)) renamed[names[key] ?? key] ??= message;
-  return renamed;
-}

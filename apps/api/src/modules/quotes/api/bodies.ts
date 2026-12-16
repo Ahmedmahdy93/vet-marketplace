@@ -148,6 +148,7 @@ function quoteBody(view: QuoteView): z.infer<typeof QuoteResponse> {
             total: totals.total.toJSON(),
           },
     nextActions: [...view.actions],
+    paymentMethods: [...view.paymentMethods],
     version: quote.version,
     createdAt: quote.createdAt.toISOString(),
     updatedAt: quote.updatedAt.toISOString(),

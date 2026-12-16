@@ -4,6 +4,7 @@ import type { Money } from '@vet/money';
 import {
   buyerActions,
   effectiveStatus,
+  type PaymentMethod,
   type Quote,
   type QuoteAction,
   type QuoteLine,
@@ -18,6 +19,7 @@ import {
 import type {
   LanguageOrder,
   OfferSource,
+  PaymentOpener,
   ProductSource,
   QuoteProductRecord,
   QuotesRepository,
@@ -47,6 +49,8 @@ export interface QuoteView {
   readonly totals: QuoteTotals | null;
   /** What the reader may do with it now. */
   readonly actions: readonly QuoteAction[];
+  /** How the reader may pay if accepting it: the store's methods now; none unless it may accept. */
+  readonly paymentMethods: readonly PaymentMethod[];
 }
 
 export interface RequestView {
@@ -124,6 +128,7 @@ export class QuoteReads {
     private readonly products: ProductSource,
     private readonly offers: OfferSource,
     private readonly languages: LanguageOrder,
+    private readonly payments: Pick<PaymentOpener, 'methodsFor'>,
   ) {}
 
   async requests(
@@ -273,16 +278,36 @@ export class QuoteReads {
         language,
       ),
     ]);
+    const actions = new Map(
+      requests.flatMap((request) =>
+        (quotes.get(request.id) ?? []).map((quote): [string, readonly QuoteAction[]] => [
+          quote.id,
+          reader.kind === 'buyer' ? buyerActions(quote, request, now) : [],
+        ]),
+      ),
+    );
+    // The stores whose quotes the buyer may accept, asked once: how each takes payment now.
+    const acceptable = allQuotes.filter((quote) => actions.get(quote.id)?.includes('accept'));
+    const methods =
+      acceptable.length === 0
+        ? new Map<string, readonly PaymentMethod[]>()
+        : await this.payments.methodsFor([...new Set(acceptable.map((quote) => quote.sellerId))]);
     return requests.map((request) => ({
       request,
       items: itemViews(items.get(request.id) ?? [], names),
-      quotes: (quotes.get(request.id) ?? []).map((quote) => ({
-        quote,
-        status: effectiveStatus(quote, request, now),
-        lines: lines.get(quote.id) ?? [],
-        totals: totalsOf(quote, lines.get(quote.id) ?? []),
-        actions: reader.kind === 'buyer' ? buyerActions(quote, request, now) : [],
-      })),
+      quotes: (quotes.get(request.id) ?? []).map((quote) => {
+        const quoteActions = actions.get(quote.id) ?? [];
+        return {
+          quote,
+          status: effectiveStatus(quote, request, now),
+          lines: lines.get(quote.id) ?? [],
+          totals: totalsOf(quote, lines.get(quote.id) ?? []),
+          actions: quoteActions,
+          paymentMethods: quoteActions.includes('accept')
+            ? (methods.get(quote.sellerId) ?? [])
+            : [],
+        };
+      }),
       canCancel: reader.kind === 'buyer' && request.status === 'open',
     }));
   }
@@ -338,5 +363,7 @@ function sellerQuoteView(
     lines,
     totals: totalsOf(quote, lines),
     actions: sellerActions(quote, request, now),
+    // The store never accepts its own quote.
+    paymentMethods: [],
   };
 }

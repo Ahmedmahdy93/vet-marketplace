@@ -11,7 +11,16 @@ import {
   PaymentOverview,
 } from '@/components/orders/order-sections';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
+import {
+  CLAIMABLE_ORDER_STATUS,
+  claimablePacks,
+  claimInProgress,
+  claimPath,
+  newClaimHref,
+} from '@/lib/claims/forms';
+import { loadOrderClaims } from '@/lib/claims/server';
 import { price } from '@/lib/money';
 import { cancelOrder, reorder, requestProofUpload, sendProof } from '@/lib/orders/actions';
 import { buyerProofPath, hasInvoice, invoicePath, ordersPath } from '@/lib/orders/forms';
@@ -40,16 +49,53 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function OrderPage({ params }: PageProps) {
   const locale = await resolveLocale(params);
   const { organizationId, orderId } = await params;
-  const [order, payment, regions, t, format] = await Promise.all([
+  const [order, payment, regions, t, claimStatuses, format] = await Promise.all([
     loadOrder(locale, organizationId, orderId),
     loadOrderPayment(locale, organizationId, orderId),
     loadRegions(locale),
     getTranslations('buyer.order'),
+    getTranslations('claims.statuses'),
     getFormatter(),
   ]);
   const regionName = regions.find((region) => region.code === order.shipTo.regionCode)?.name;
   const canCancel = order.nextStatuses.includes('cancelled');
   const canSendProof = payment.nextActions.includes('submit_proof');
+  // Packs that arrived defective or expired are claimed per line while the order is delivered;
+  // the claims stay linked from their lines once it closes.
+  const canClaim = order.status === CLAIMABLE_ORDER_STATUS;
+  const claims =
+    canClaim || order.status === 'closed'
+      ? await loadOrderClaims(locale, organizationId, orderId)
+      : [];
+  const lineClaims = (line: (typeof order.lines)[number]) => {
+    const own = claims.filter((claim) => claim.orderLineId === line.id);
+    const report =
+      canClaim &&
+      !claimInProgress(claims, line.id) &&
+      claimablePacks(line.quantity, claims, line.id) > 0;
+    if (own.length === 0 && !report) return null;
+    return (
+      <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-body-sm">
+        {own.map((claim) => (
+          <Link
+            key={claim.id}
+            href={claimPath(organizationId, claim.id)}
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            {t('claims.link', { number: claim.number, status: claimStatuses(claim.status) })}
+          </Link>
+        ))}
+        {report && (
+          <Link
+            href={newClaimHref(organizationId, order.id, line.id)}
+            className="text-primary underline-offset-4 hover:underline"
+          >
+            {t('claims.report')}
+          </Link>
+        )}
+      </p>
+    );
+  };
 
   return (
     <>
@@ -59,7 +105,8 @@ export default async function OrderPage({ params }: PageProps) {
         backLabel={t('back')}
         invoiceHref={hasInvoice(order.status) ? invoicePath(organizationId, order.id) : undefined}
       />
-      <OrderLines order={order} locale={locale} />
+      {canClaim && <p className="text-body-sm text-muted-foreground">{t('claims.hint')}</p>}
+      <OrderLines order={order} locale={locale} lineExtra={lineClaims} />
 
       <PaymentOverview
         payment={payment}

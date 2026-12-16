@@ -54,6 +54,8 @@ describe('seller dashboard paths', () => {
       'overview',
       'orders',
       'payments',
+      'quotes',
+      'claims',
       'offers',
       'requests',
       'statements',

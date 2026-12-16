@@ -195,6 +195,10 @@ const quoteFields = {
     .nullable()
     .meta({ description: 'What an order from the quote costs as quoted; null until answered.' }),
   nextActions: z.array(z.enum(QUOTE_ACTIONS)).meta({ description: 'What the reader may do now.' }),
+  paymentMethods: z.array(z.enum(PAYMENT_METHODS)).meta({
+    description:
+      'How the reader may pay if accepting: the methods the store takes now (cod always, instapay once it has an address). Empty unless nextActions has accept.',
+  }),
   version: z.int(),
   createdAt: moment,
   updatedAt: moment,

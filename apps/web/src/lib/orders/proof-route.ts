@@ -13,13 +13,14 @@ type FileUrlCall = (
 ) => Promise<{ data?: { url: string }; error?: unknown; response: Response }>;
 
 /**
- * Sends a person to a payment proof's short-lived download link; the file itself never passes
- * through the web app. The API decides who may see it (the buyer's members, the store's team,
- * staff); when no link can be made, the person lands back on the order page.
+ * Sends a person to a private file's short-lived download link (a payment proof's receipt, a
+ * claim's photo); the file itself never passes through the web app. The API decides who may see
+ * it (the buyer's members, the store's team, staff); when no link can be made, the person lands
+ * back on the page the link was on.
  */
 export async function proofFileResponse(
   locale: string,
-  orderPagePath: string,
+  fallbackPath: string,
   call: FileUrlCall,
   audience: 'account' | 'staff',
 ): Promise<Response> {
@@ -37,7 +38,7 @@ export async function proofFileResponse(
     if (!isApiError(error)) throw error;
     return new NextResponse(null, {
       status: 303,
-      headers: { location: `/${lang}${orderPagePath}` },
+      headers: { location: `/${lang}${fallbackPath}` },
     });
   }
 }
