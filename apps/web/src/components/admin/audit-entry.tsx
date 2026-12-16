@@ -121,6 +121,7 @@ const FIELD_KEYS = [
   'claimWindowDays',
   'settlementGraceDays',
   'orderAcceptHours',
+  'settlementDueDays',
   'status',
   'barcode',
   'categoryId',

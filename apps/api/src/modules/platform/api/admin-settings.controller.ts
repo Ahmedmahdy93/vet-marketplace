@@ -15,6 +15,7 @@ function body(settings: PlatformSettings): z.infer<typeof SettingsResponse> {
     claimWindowDays: settings.claimWindowDays,
     settlementGraceDays: settings.settlementGraceDays,
     orderAcceptHours: settings.orderAcceptHours,
+    settlementDueDays: settings.settlementDueDays,
     version: settings.version,
     updatedAt: settings.updatedAt.toISOString(),
     updatedBy: settings.updatedBy,

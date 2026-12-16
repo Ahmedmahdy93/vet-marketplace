@@ -75,8 +75,9 @@ a changeset that inserts its row with `ON CONFLICT DO NOTHING`.
 ## Platform settings
 
 Typed settings (the default commission, the promo months, the claim window, the settlement grace
-period) are one row of `platform.settings`: a column each, so a new setting is a column, a
-migration and a line in `platform/domain/settings.ts`. A module reads them through a port of its
+period, the hours to accept an order, the days to pay a statement) are one row of
+`platform.settings`: a column each, so a new setting is a column, a migration and a line in
+`platform/domain/settings.ts`. A module reads them through a port of its
 own bound to `Settings` from `platform/index.ts` (`current()`). Admins change them with
 `PUT /v1/admin/settings`, which carries the `version` they read and answers 409 when it is stale;
 every change is an audit entry (below).
@@ -192,6 +193,35 @@ settings default) with the row that set it, and `commissionOn` rounds a line's c
 piastre. Orders snapshots percent, source and amount on every line, so a later change touches no
 order and a statement can explain each line.
 
+### Monthly statements
+
+Once a month each marketplace seller gets a statement of the commission it owes (architecture doc,
+"Monthly settlement"). Commission cannot read Orders (Orders already reads Commission), so the
+lines come with the event: `orders.OrderClosed` carries the delivery time and every line as the
+order froze it (quantity, price, line total, commission percent, amount and source), and the
+consumer (`infrastructure/on-order-closed.ts`, consumer `commission`) inserts them into
+`commission.statement_lines` waiting on no statement. The platform's own store is left out: the
+platform collects its sales itself.
+
+- `StatementRun` (`application/statement-run.ts`): at 03:00 Cairo time on the 1st the worker job
+  `commission.statement_run` queues one `commission.statement` job per seller with lines waiting,
+  deduplicated by `settlement-<sellerId>-<yyyy-mm>` while it waits or runs, so one seller's bad
+  data fails only its own job. Each job issues the seller's statement for the month that ended in
+  one transaction: the lines that closed by the month's end (Cairo time) and wait for a statement,
+  their stored commission summed without rounding again, VAT at the `standard` tax category's rate
+  of the issue day on the commission (rounded half up once, zero while no rate is on record), due
+  the `settlementDueDays` setting after the issue day, `status` `open`, or `settled` when nothing
+  is due (the launch promotion). The lines join it and `commission.SettlementIssued` is published.
+- One statement per seller and month (unique), so a rerun issues nothing twice; a line that closes
+  after its month's statement is out goes on the next one, never lost. A line joins one statement
+  once and never changes after (the `statement_lines_history_guard` trigger); statement amounts
+  are whole piastres and `total_due = commission_total + adjustments_total + vat_amount` is a
+  CHECK. Adjustments, payments against a statement and the overdue suspension come in Phase 8.
+- Routes: the seller's team reads `GET /v1/sellers/{id}/statements[/{statementId}]`; ops read
+  `GET /v1/admin/statements[/{statementId}]` (filters `sellerId`, `month`, `status`, cursor
+  pages); admins queue a month that has ended again with `POST /v1/admin/statements/runs { month }`
+  (202, the sellers queued; 422 `commission.month_not_over` for the running month).
+
 ## Orders and stock reservations
 
 Checkout runs one transaction per checkout. Inside it, for each seller, Orders
@@ -272,7 +302,8 @@ the one way an order moves.
   setting (`not_accepted`) or still `accepted` after its longest line's lead time, at least a day
   (`not_shipped`), one `orders.overdue_flags` row and one `orders.OrderOverdue` event per order and
   kind; `orders.close` every hour closes the orders delivered more than `claimWindowDays` ago, as
-  the system. A flag counts only while the order is in the status it was raised for; seller and
+  the system. `orders.OrderClosed` also carries the delivery time and the lines with their
+  commission, which Commission's monthly statements bill. A flag counts only while the order is in the status it was raised for; seller and
   staff lists filter with `?overdue=not_accepted|not_shipped|any`.
 
 ## Carts, checkout and idempotency keys
@@ -465,7 +496,9 @@ and _which values_ it carries, staff decide _the words_.
   `payment_refund_due`; to the buyer `order_accepted` (with the InstaPay address and amount, or the
   cash to have ready), `order_rejected`, `order_shipped` (courier and tracking number when given),
   `order_delivered`, `order_delivery_failed`, `order_cancelled`, `payment_confirmed` (InstaPay
-  only), `payment_proof_rejected` and `payment_refunded`.
+  only), `payment_proof_rejected` and `payment_refunded`. A store's team also gets
+  `settlement_issued` when its monthly statement is out, with the month and the due date written
+  out in each person's language (`dates` in `MESSAGE_KINDS`, through `withDates`).
 - Texts are ICU messages (`intl-messageformat`), so counts use `plural` with Arabic's six forms.
   Staff edit them at `PUT /v1/admin/notifications/templates/{key}`; a text that does not compile or
   names a value the kind does not carry is refused, and an enabled template must be complete.

@@ -317,6 +317,8 @@
   "errors.commission.period_overlaps.detail": "Another commission period of this seller covers that time.",
   "errors.commission.unknown_category.title": "Unknown category",
   "errors.commission.unknown_category.detail": "Pick a live product category, or leave it empty for all categories.",
+  "errors.commission.month_not_over.title": "Month not over",
+  "errors.commission.month_not_over.detail": "The statements of {month} can be issued once the month has ended in Cairo.",
   "errors.payments.invalid_status_transition.title": "Cannot {to, select, confirmed {confirm} refunded {record the refund of} other {change}} this payment",
   "errors.payments.invalid_status_transition.detail": "The payment is {status, select, pending {waiting for the money} confirmed {confirmed} failed {closed without payment} refund_due {waiting for a refund} refunded {refunded} other {in another state}}, so this step is not possible now. Reload the payment to see what can be done.",
   "errors.payments.cod_confirmed_by_delivery.title": "Cash on delivery is confirmed on delivery",

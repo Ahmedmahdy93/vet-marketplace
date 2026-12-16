@@ -1557,6 +1557,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sellers' monthly statements
+         * @description Newest first, without their lines. Filter by seller, month (yyyy-mm) and status; page with nextCursor.
+         */
+        get: operations["adminStatements.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/statements/{statementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A statement with its lines
+         * @description Every order line it bills with the price charged, the line total, the commission percent and amount, and the promo period or agreement that set the percent.
+         */
+        get: operations["adminStatements.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/statements/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a month's statements
+         * @description Queues one job per seller with order lines waiting for a statement that closed by the end of the month. The worker issues each seller's statement for that month unless it has one; the run on the 1st does the same for the month that ended. 422 commission.month_not_over for the running month or a later one.
+         */
+        post: operations["adminStatements.queue"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/stock-receipts": {
         parameters: {
             query?: never;
@@ -3543,6 +3603,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sellers/{sellerId}/statements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your store's monthly statements
+         * @description Newest first, without their lines. Filter by month (yyyy-mm) and status; page with nextCursor.
+         */
+        get: operations["sellerStatements.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/statements/{statementId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One of your statements with its lines
+         * @description Every order line it bills: the price charged, the line total, the commission percent and amount, and what set the percent. 404 for another store's statement.
+         */
+        get: operations["sellerStatements.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sellers/{sellerId}/status-changes": {
         parameters: {
             query?: never;
@@ -4196,7 +4296,7 @@ export interface components {
             description: string;
             enabled: boolean;
             /** @enum {string} */
-            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
+            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
             /** @description The values the message carries, which its texts may use as {name}. */
             params: string[];
             /** @description Keyed by language code. */
@@ -4968,6 +5068,8 @@ export interface components {
             orderAcceptHours: number;
             /** @description Commission-free months a new seller gets; 0 ends the promotion. */
             promoMonths: number;
+            /** @description Days after a seller's monthly statement is issued by which it is to be paid: the statement's due date. */
+            settlementDueDays: number;
             /** @description Days after a settlement's due date before it counts as overdue. */
             settlementGraceDays: number;
             /** Format: date-time */
@@ -4976,6 +5078,121 @@ export interface components {
             updatedBy: string | null;
             /** @description Send it back with a change; a stale one answers 409. */
             version: number;
+        };
+        SettlementRunQueued: {
+            /**
+             * @description A Cairo calendar month, yyyy-mm.
+             * @example 2027-01
+             */
+            month: string;
+            /** @description The sellers queued: those with order lines waiting for a statement. */
+            sellers: number;
+        };
+        SettlementStatement: {
+            /** @description Claims and corrections; zero until they exist. */
+            adjustmentsTotal: components["schemas"]["Money"];
+            /** @description The lines' commission as each order stored it, summed without rounding again. */
+            commissionTotal: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The Cairo day by which the store pays.
+             */
+            dueDate: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            issuedAt: string;
+            lineCount: number;
+            /**
+             * @description A Cairo calendar month, yyyy-mm.
+             * @example 2027-01
+             */
+            month: string;
+            /** @description What the store sold on these lines. */
+            salesTotal: components["schemas"]["Money"];
+            /** Format: uuid */
+            sellerId: string;
+            /** @description The store name when the statement was issued. */
+            sellerName: string;
+            /**
+             * @description open: money is due; settled: nothing is.
+             * @enum {string}
+             */
+            status: "open" | "settled";
+            /** @description Commission, adjustments and VAT: what the store pays. */
+            totalDue: components["schemas"]["Money"];
+            vatAmount: components["schemas"]["Money"];
+            /** @description The standard VAT rate of the issue day, charged on the commission; null when no rate was on record, and the VAT is then zero. */
+            vatPercent: components["schemas"]["Percent"] | null;
+            version: number;
+        };
+        SettlementStatementDetail: {
+            /** @description Claims and corrections; zero until they exist. */
+            adjustmentsTotal: components["schemas"]["Money"];
+            /** @description The lines' commission as each order stored it, summed without rounding again. */
+            commissionTotal: components["schemas"]["Money"];
+            /**
+             * Format: date
+             * @description The Cairo day by which the store pays.
+             */
+            dueDate: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            issuedAt: string;
+            lineCount: number;
+            /** @description Oldest closing first. */
+            lines: components["schemas"]["SettlementStatementLine"][];
+            /**
+             * @description A Cairo calendar month, yyyy-mm.
+             * @example 2027-01
+             */
+            month: string;
+            /** @description What the store sold on these lines. */
+            salesTotal: components["schemas"]["Money"];
+            /** Format: uuid */
+            sellerId: string;
+            /** @description The store name when the statement was issued. */
+            sellerName: string;
+            /**
+             * @description open: money is due; settled: nothing is.
+             * @enum {string}
+             */
+            status: "open" | "settled";
+            /** @description Commission, adjustments and VAT: what the store pays. */
+            totalDue: components["schemas"]["Money"];
+            vatAmount: components["schemas"]["Money"];
+            /** @description The standard VAT rate of the issue day, charged on the commission; null when no rate was on record, and the VAT is then zero. */
+            vatPercent: components["schemas"]["Percent"] | null;
+            version: number;
+        };
+        SettlementStatementLine: {
+            /**
+             * Format: date-time
+             * @description When the order closed, its claim window over: the statement of that month bills it, or the next one when it arrived after that month's statement.
+             */
+            closedAt: string;
+            /** @description The commission on the line total, rounded to the piastre when the order was placed. */
+            commissionAmount: components["schemas"]["Money"];
+            commissionPercent: components["schemas"]["Percent"];
+            commissionSource: components["schemas"]["CommissionSource"];
+            /** Format: date-time */
+            deliveredAt: string;
+            lineTotal: components["schemas"]["Money"];
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            orderLineId: string;
+            orderNumber: string;
+            /** Format: uuid */
+            productId: string;
+            quantity: number;
+            /** @description The price charged per pack. */
+            unitPrice: components["schemas"]["Money"];
+        };
+        SettlementStatementPage: {
+            items: components["schemas"]["SettlementStatement"][];
+            nextCursor: string | null;
         };
         Species: {
             /** @description Such as dog or poultry. */
@@ -7093,7 +7310,7 @@ export interface operations {
                 lang?: "ar" | "en";
                 limit?: number;
                 status?: "queued" | "sending" | "sent" | "failed" | "skipped";
-                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
+                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
                 userId?: string;
             };
             header?: never;
@@ -7304,7 +7521,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
             };
             cookie?: never;
         };
@@ -7355,7 +7572,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
             };
             cookie?: never;
         };
@@ -7420,7 +7637,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
             };
             cookie?: never;
         };
@@ -10555,6 +10772,7 @@ export interface operations {
                     defaultCommissionPercent?: components["schemas"]["Percent"];
                     orderAcceptHours?: number;
                     promoMonths?: number;
+                    settlementDueDays?: number;
                     settlementGraceDays?: number;
                     version: number;
                 };
@@ -10594,6 +10812,172 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    "adminStatements.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description A Cairo calendar month, yyyy-mm. */
+                month?: string;
+                sellerId?: string;
+                status?: "open" | "settled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of statements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementStatementPage"];
+                };
+            };
+        };
+    };
+    "adminStatements.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                statementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The statement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementStatementDetail"];
+                };
+            };
+        };
+    };
+    "adminStatements.queue": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description A month that has ended in Cairo.
+                     * @example 2027-01
+                     */
+                    month: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The jobs queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementRunQueued"];
                 };
             };
         };
@@ -17267,6 +17651,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductRequest"];
+                };
+            };
+        };
+    };
+    "sellerStatements.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description A Cairo calendar month, yyyy-mm. */
+                month?: string;
+                status?: "open" | "settled";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of statements. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementStatementPage"];
+                };
+            };
+        };
+    };
+    "sellerStatements.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+                statementId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The statement. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementStatementDetail"];
                 };
             };
         };

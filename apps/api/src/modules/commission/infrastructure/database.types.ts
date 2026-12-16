@@ -76,9 +76,50 @@ export interface PromoPeriods {
   version: Generated<Int8>;
 }
 
+export interface SettlementStatements {
+  adjustmentsTotal: Generated<DecimalString>;
+  commissionTotal: DecimalString;
+  createdAt: Generated<Timestamp>;
+  dueDate: Timestamp;
+  id: Generated<string>;
+  issuedAt: Timestamp;
+  lineCount: number;
+  periodMonth: Timestamp;
+  salesTotal: DecimalString;
+  sellerId: string;
+  sellerName: string;
+  status: string;
+  totalDue: DecimalString;
+  updatedAt: Generated<Timestamp>;
+  vatAmount: DecimalString;
+  vatPercent: DecimalString | null;
+  version: Generated<number>;
+}
+
+export interface StatementLines {
+  closedAt: Timestamp;
+  commissionAmount: DecimalString;
+  commissionPercent: DecimalString;
+  commissionSourceId: string | null;
+  commissionSourceKind: string;
+  createdAt: Generated<Timestamp>;
+  deliveredAt: Timestamp;
+  lineTotal: DecimalString;
+  orderId: string;
+  orderLineId: string;
+  orderNumber: string;
+  productId: string;
+  quantity: number;
+  sellerId: string;
+  statementId: string | null;
+  unitPrice: DecimalString;
+}
+
 export interface DB {
   agreements: Agreements;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
   promoPeriods: PromoPeriods;
+  settlementStatements: SettlementStatements;
+  statementLines: StatementLines;
 }

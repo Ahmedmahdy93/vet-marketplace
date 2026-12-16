@@ -101,6 +101,7 @@ export interface Settings {
   id: number;
   orderAcceptHours: Generated<number>;
   promoMonths: number;
+  settlementDueDays: Generated<number>;
   settlementGraceDays: number;
   updatedAt: Generated<Timestamp>;
   updatedBy: string | null;

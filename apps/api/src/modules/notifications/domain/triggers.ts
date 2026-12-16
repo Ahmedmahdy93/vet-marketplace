@@ -24,6 +24,7 @@ export const NOTIFIED_EVENTS = [
   'payments.PaymentProofRejected',
   'payments.PaymentRefundDue',
   'payments.PaymentRefunded',
+  'commission.SettlementIssued',
 ] as const;
 
 /**
@@ -94,6 +95,18 @@ const PaymentPayload = PaymentFacts.extend({
   refundReference: z.string().nullable(),
 });
 const ProofPayload = PaymentFacts.extend({ rejectionReason: z.string().nullable() });
+const StatementPayload = z.object({
+  statementId: z.uuid(),
+  sellerId: z.uuid(),
+  sellerName: z.string().min(1),
+  month: z.string().regex(/^\d{4}-\d{2}$/),
+  lineCount: z.int().min(0),
+  commissionTotal: decimal,
+  vatAmount: decimal,
+  totalDue: decimal,
+  dueDate: z.iso.date(),
+  status: z.enum(['open', 'settled']),
+});
 
 const SELLER_TEMPLATES: Readonly<Record<string, TemplateKey>> = {
   'sellers.SellerApproved': 'seller_approved',
@@ -138,7 +151,7 @@ export function triggersOf(event: Event): readonly Trigger[] | undefined {
   return trigger === undefined ? undefined : [trigger];
 }
 
-/** The one message of a seller, organization or stock event. */
+/** The one message of a seller, organization, stock or statement event. */
 function triggerOf(event: Event): Trigger | undefined {
   const sellerTemplate = SELLER_TEMPLATES[event.type];
   if (sellerTemplate !== undefined) {
@@ -167,6 +180,26 @@ function triggerOf(event: Event): Trigger | undefined {
       audience: 'organization_owners',
       organizationId: parsed.data.organizationId,
       values: {},
+    };
+  }
+  if (event.type === 'commission.SettlementIssued') {
+    const parsed = StatementPayload.safeParse(event.payload);
+    if (!parsed.success) return undefined;
+    const statement = parsed.data;
+    return {
+      templateKey: 'settlement_issued',
+      audience: 'seller_team',
+      sellerId: statement.sellerId,
+      values: {
+        storeName: statement.sellerName,
+        month: statement.month,
+        lineCount: statement.lineCount,
+        commissionTotal: statement.commissionTotal,
+        vatAmount: statement.vatAmount,
+        totalDue: statement.totalDue,
+        dueDate: statement.dueDate,
+        hasAmountDue: statement.status === 'open' ? 'yes' : 'no',
+      },
     };
   }
   if (event.type === 'offers.StockLow') {

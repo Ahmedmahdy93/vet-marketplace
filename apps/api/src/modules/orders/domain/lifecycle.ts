@@ -2,6 +2,7 @@ import type { AuditRecord } from '../../../shared/events/audit.js';
 import {
   MAX_REASON_LENGTH,
   type Order,
+  type OrderLine,
   type OrderStatus,
   type OrderTotals,
   type StatusActorKind,
@@ -208,14 +209,43 @@ export function openFlag(
 }
 
 /**
+ * What the closing adds to `orders.OrderClosed` for the monthly statements (architecture doc,
+ * "Monthly settlement"): when the order was delivered, and every line's price, total and
+ * commission (percent, amount and the promo period or agreement that set it) as the order froze
+ * them, so Commission bills and explains each line without asking Orders.
+ */
+export interface ClosingDetails {
+  readonly deliveredAt: Date;
+  readonly lines: readonly OrderLine[];
+}
+
+function closingPayload(closing: ClosingDetails): Record<string, unknown> {
+  return {
+    deliveredAt: closing.deliveredAt.toISOString(),
+    lines: closing.lines.map((line) => ({
+      lineId: line.id,
+      productId: line.productId,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice.toJSON(),
+      lineTotal: line.lineTotal.toJSON(),
+      commissionPercent: line.commissionPercent.toJSON(),
+      commissionAmount: line.commissionAmount.toJSON(),
+      commissionSource: { kind: line.commissionSource.kind, id: line.commissionSource.id },
+    })),
+  };
+}
+
+/**
  * The payload of a step's event: ids, codes and amounts, the store name, the reason the other
- * side reads and the courier's details. Never the address or the buyer's people.
+ * side reads and the courier's details; the closing adds the delivery time and the lines'
+ * commission. Never the address or the buyer's people.
  */
 export function statusChangedPayload(
   order: Order,
   change: StatusChange,
   totals: OrderTotals,
   shipment: Shipment | null,
+  closing: ClosingDetails | null = null,
 ): Record<string, unknown> {
   return {
     orderId: order.id,
@@ -236,6 +266,7 @@ export function statusChangedPayload(
     ...(shipment === null
       ? {}
       : { courierName: shipment.courierName, trackingNumber: shipment.trackingNumber }),
+    ...(closing === null ? {} : closingPayload(closing)),
   };
 }
 

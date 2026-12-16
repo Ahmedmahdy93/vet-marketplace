@@ -62,6 +62,10 @@ export const SettingsResponse = z
       description:
         'Hours a seller has to accept or reject a new order before the orders desk flags it as late.',
     }),
+    settlementDueDays: z.int().min(1).max(60).meta({
+      description:
+        "Days after a seller's monthly statement is issued by which it is to be paid: the statement's due date.",
+    }),
     version: z
       .int()
       .min(1)
@@ -83,6 +87,7 @@ export const UpdateSettingsRequest = z
     claimWindowDays: z.int().min(1).max(365).optional(),
     settlementGraceDays: z.int().min(0).max(365).optional(),
     orderAcceptHours: z.int().min(1).max(168).optional(),
+    settlementDueDays: z.int().min(1).max(60).optional(),
   })
   .meta({ description: 'The version the client read, and the settings to change.' });
 

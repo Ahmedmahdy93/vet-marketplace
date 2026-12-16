@@ -30,6 +30,7 @@ describe('settings body', () => {
           claimWindowDays: '14',
           settlementGraceDays: '0',
           orderAcceptHours: ' 48 ',
+          settlementDueDays: '15',
         },
         4,
       ),
@@ -40,6 +41,7 @@ describe('settings body', () => {
       claimWindowDays: 14,
       settlementGraceDays: 0,
       orderAcceptHours: 48,
+      settlementDueDays: 15,
     });
   });
 
@@ -50,6 +52,7 @@ describe('settings body', () => {
         claimWindowDays: '1.5',
         settlementGraceDays: '',
         orderAcceptHours: '-2',
+        settlementDueDays: '0.5',
       },
       1,
     );
@@ -57,6 +60,7 @@ describe('settings body', () => {
     expect(body.claimWindowDays).toBeNaN();
     expect(body.settlementGraceDays).toBeNaN();
     expect(body.orderAcceptHours).toBeNaN();
+    expect(body.settlementDueDays).toBeNaN();
     expect(JSON.parse(JSON.stringify(body))).toEqual({
       version: 1,
       defaultCommissionPercent: '',
@@ -64,6 +68,7 @@ describe('settings body', () => {
       claimWindowDays: null,
       settlementGraceDays: null,
       orderAcceptHours: null,
+      settlementDueDays: null,
     });
   });
 });

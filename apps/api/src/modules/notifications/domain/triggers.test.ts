@@ -344,6 +344,49 @@ describe('triggersOf', () => {
     });
   });
 
+  it("tells the seller's team of its monthly statement, and whether anything is due", () => {
+    const statement = (status: string) => ({
+      type: 'commission.SettlementIssued',
+      payload: {
+        statementId: paymentId,
+        sellerId,
+        sellerName: 'Nile Vet',
+        month: '2027-01',
+        lineCount: 12,
+        salesTotal: '9180.00',
+        commissionTotal: '459.00',
+        adjustmentsTotal: '0.00',
+        vatPercent: '14.00',
+        vatAmount: '64.26',
+        totalDue: status === 'open' ? '523.26' : '0.00',
+        dueDate: '2027-02-11',
+        status,
+        issuedAt: '2027-02-01T01:00:00.000Z',
+      },
+    });
+    expect(triggersOf(statement('open'))).toEqual([
+      {
+        templateKey: 'settlement_issued',
+        audience: 'seller_team',
+        sellerId,
+        values: {
+          storeName: 'Nile Vet',
+          month: '2027-01',
+          lineCount: 12,
+          commissionTotal: '459.00',
+          vatAmount: '64.26',
+          totalDue: '523.26',
+          dueDate: '2027-02-11',
+          hasAmountDue: 'yes',
+        },
+      },
+    ] satisfies Trigger[]);
+    expect(triggersOf(statement('settled'))?.[0]?.values.hasAmountDue).toBe('no');
+    expect(
+      triggersOf({ type: 'commission.SettlementIssued', payload: { sellerId } }),
+    ).toBeUndefined();
+  });
+
   it('ignores an event of another kind or with a payload it cannot read', () => {
     expect(
       triggersOf({ type: 'sellers.SellerUpdated', payload: { sellerId, name: 'Nile' } }),
@@ -408,6 +451,21 @@ describe('triggersOf', () => {
       'payments.PaymentProofRejected': {
         type: 'payments.PaymentProofRejected',
         payload: { ...about, orderNumber: '1042-1', amount: '10.00', rejectionReason: 'No' },
+      },
+      'commission.SettlementIssued': {
+        type: 'commission.SettlementIssued',
+        payload: {
+          statementId: paymentId,
+          sellerId,
+          sellerName: 'Nile',
+          month: '2027-01',
+          lineCount: 1,
+          commissionTotal: '5.00',
+          vatAmount: '0.70',
+          totalDue: '5.70',
+          dueDate: '2027-02-11',
+          status: 'open',
+        },
       },
     };
     for (const type of NOTIFIED_EVENTS) {

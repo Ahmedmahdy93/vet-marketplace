@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   amountsOf,
+  datesOf,
   flattenTemplate,
   MESSAGE_KINDS,
   messageKind,
@@ -152,13 +153,17 @@ describe('flattenTemplate', () => {
 });
 
 describe('MESSAGE_KINDS', () => {
-  it('gives every value a sample, and lists amounts among the values', () => {
+  it('gives every value a sample, and lists amounts and dates among the values', () => {
     for (const key of TEMPLATE_KEYS) {
       const kind = messageKind(key);
       expect(Object.keys(kind.sample).sort(), key).toEqual([...kind.params].sort());
       for (const name of amountsOf(kind)) {
         expect(kind.params, key).toContain(name);
         expect(kind.sample[name], key).toMatch(/^[0-9]+\.[0-9]{2}$/);
+      }
+      for (const name of datesOf(kind)) {
+        expect(kind.params, key).toContain(name);
+        expect(kind.sample[name], key).toMatch(/^\d{4}-\d{2}(-\d{2})?$/);
       }
     }
   });

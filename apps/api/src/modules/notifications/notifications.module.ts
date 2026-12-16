@@ -63,11 +63,11 @@ import { OnUserErased } from './infrastructure/on-user-erased.js';
  * (orders.OrderPlaced|OrderAccepted|OrderRejected|OrderShipped|OrderDelivered|
  * OrderDeliveryFailed|OrderCancelled|OrderOverdue), the payment events
  * (payments.PaymentConfirmed|PaymentProofSubmitted|PaymentProofRejected|PaymentRefundDue|
- * PaymentRefunded) and identity.UserErased. Asks Identity for contact details
- * (`ContactDirectory`), Sellers and Organizations who to message (`SellerDirectory`,
- * `OrganizationDirectory`), Orders who an order concerns (`OrderDirectory`), Payments where an
- * InstaPay order is paid to (`OrderPayments`), Catalog for product names (`CatalogProducts`) and
- * Platform for the languages (`Languages`).
+ * PaymentRefunded), commission.SettlementIssued and identity.UserErased. Asks Identity for
+ * contact details (`ContactDirectory`), Sellers and Organizations who to message
+ * (`SellerDirectory`, `OrganizationDirectory`), Orders who an order concerns (`OrderDirectory`),
+ * Payments where an InstaPay order is paid to (`OrderPayments`), Catalog for product names
+ * (`CatalogProducts`) and Platform for the languages (`Languages`).
  */
 @Module({
   imports: [
