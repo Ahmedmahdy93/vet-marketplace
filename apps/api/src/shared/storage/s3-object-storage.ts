@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  PutObjectCommand,
   S3Client,
   type S3ClientConfig,
 } from '@aws-sdk/client-s3';
@@ -96,6 +97,22 @@ export class S3ObjectStorage implements ObjectStorage {
     }
   }
 
+  async write(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
+    try {
+      await this.client.send(
+        new PutObjectCommand({
+          Bucket: this.config.bucket,
+          Key: key,
+          Body: bytes,
+          ContentType: contentType,
+          ContentLength: bytes.byteLength,
+        }),
+      );
+    } catch (error) {
+      this.fail('object not written', error);
+    }
+  }
+
   async delete(key: string): Promise<void> {
     try {
       await this.client.send(new DeleteObjectCommand({ Bucket: this.config.bucket, Key: key }));
@@ -143,6 +160,10 @@ export class UnavailableObjectStorage implements ObjectStorage {
   }
 
   read(): Promise<Uint8Array | undefined> {
+    return this.refuse();
+  }
+
+  write(): Promise<void> {
     return this.refuse();
   }
 

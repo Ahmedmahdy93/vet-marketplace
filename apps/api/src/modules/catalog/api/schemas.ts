@@ -1,5 +1,17 @@
+import { ProblemErrorSchema } from '@vet/contracts';
 import { z } from 'zod';
 import { uploadKeyPattern } from '../../../shared/storage/upload-kinds.js';
+import { IMAGE_FETCH_STATUSES } from '../application/ports.js';
+import { DEFAULT_MIN_SCORE, DUPLICATE_REASONS } from '../domain/duplicates.js';
+import {
+  MAX_REQUEST_BRAND_LENGTH,
+  MAX_REQUEST_DETAILS_LENGTH,
+  MAX_REQUEST_IMAGES,
+  MAX_REQUEST_NAME_LENGTH,
+  MAX_REQUEST_PACK_LENGTH,
+  MAX_REQUEST_REASON_LENGTH,
+  PRODUCT_REQUEST_STATUSES,
+} from '../domain/product-request.js';
 import {
   BARCODE_PATTERN,
   DISPENSING_CLASSES,
@@ -377,11 +389,247 @@ export const AdminProductResponse = z
     version: z.int().min(1),
     publishedAt: z.iso.datetime({ offset: true }).nullable(),
     deletedAt: z.iso.datetime({ offset: true }).nullable(),
+    mergedIntoId: z.uuid().nullable().meta({
+      description:
+        'For a deleted product: the product it was merged into, which now answers at its addresses.',
+    }),
     createdAt: z.iso.datetime({ offset: true }),
     updatedAt: z.iso.datetime({ offset: true }),
     updatedBy: z.uuid().nullable().meta({ description: 'The staff user who last changed it.' }),
   })
   .meta({ id: 'CatalogProduct' });
+
+export const MergeProductRequest = z
+  .strictObject({
+    duplicateId: z
+      .uuid()
+      .meta({ description: 'The product to fold into this one; it ends deleted, pointing here.' }),
+    version: Version,
+    duplicateVersion: z
+      .int()
+      .min(1)
+      .meta({ description: "The duplicate's version you read; 409 when it changed since." }),
+  })
+  .meta({ description: 'Which product to merge into this one, with both versions as read.' });
+
+export const ProductMergeResponse = z
+  .object({
+    product: AdminProductResponse.meta({
+      description: 'The product that stays, with what it took over.',
+    }),
+    merged: AdminProductResponse.meta({
+      description: 'The duplicate: deleted, with mergedIntoId.',
+    }),
+  })
+  .meta({ id: 'ProductMergeResult' });
+
+// Duplicates
+
+export const DuplicateListQuery = z.strictObject({
+  productId: z
+    .uuid()
+    .optional()
+    .meta({ description: 'Only pairs with this product on either side.' }),
+  minScore: z.coerce
+    .number()
+    .min(0)
+    .max(1)
+    .default(DEFAULT_MIN_SCORE)
+    .meta({ description: 'Pairs scoring below this are left out. 0 to 1.' }),
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+
+export const DuplicateProductResponse = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    language: LanguageCode.meta({
+      description: 'The language of the name: the one asked for unless it fell back.',
+    }),
+    status: z.enum(PRODUCT_STATUSES),
+    barcode: z.string().nullable(),
+    categoryId: z.uuid(),
+    brandId: z.uuid().nullable(),
+    packQuantity: z.int().nullable(),
+    packUnitCode: z.string().nullable(),
+    image: z.string().nullable().meta({ description: 'The main image, if any.' }),
+    version: z.int().min(1).meta({ description: 'What a merge sends for this product.' }),
+    createdAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'DuplicateProduct' });
+
+export const DuplicatePairResponse = z
+  .object({
+    product: DuplicateProductResponse,
+    other: DuplicateProductResponse,
+    score: z.number().meta({ description: '0 to 1: how alike the two look. 1 for the same name.' }),
+    reasons: z.array(z.enum(DUPLICATE_REASONS)).meta({ description: 'What the two share.' }),
+  })
+  .meta({ id: 'DuplicatePair' });
+
+export const DuplicateListResponse = z.object({
+  pairs: z.array(DuplicatePairResponse).meta({ description: 'Best score first.' }),
+  total: z.int().meta({ description: 'Pairs over minScore in all.' }),
+  page: z.int(),
+  limit: z.int(),
+});
+
+// Product requests
+
+export const ProductRequestIdParam = z.uuid();
+export const SellerIdParam = z.uuid();
+
+export const CreateProductRequestRequest = z
+  .strictObject({
+    productName: z.string().trim().min(1).max(MAX_REQUEST_NAME_LENGTH),
+    brandText: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_REQUEST_BRAND_LENGTH)
+      .nullable()
+      .optional()
+      .meta({ description: 'The brand as printed on the pack.' }),
+    barcode: Barcode.nullable().optional(),
+    packText: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_REQUEST_PACK_LENGTH)
+      .nullable()
+      .optional()
+      .meta({ description: 'The pack size as printed, such as "100 ml bottle".' }),
+    categoryId: z
+      .uuid()
+      .nullable()
+      .optional()
+      .meta({ description: 'A category from the public tree, if you know it.' }),
+    details: z.string().trim().min(1).max(MAX_REQUEST_DETAILS_LENGTH).nullable().optional().meta({
+      description: 'Anything else staff should know: species, ingredients, a link to the maker.',
+    }),
+    imageKeys: z
+      .array(z.string().regex(uploadKeyPattern('product_image')))
+      .max(MAX_REQUEST_IMAGES)
+      .optional()
+      .meta({ description: 'Photos of the pack: keys of product_image uploads, once uploaded.' }),
+  })
+  .meta({
+    id: 'ProductRequestInput',
+    description:
+      'A product the seller wants to list that the catalog does not have, in their own words.',
+  });
+
+export const ProductRequestResponse = z
+  .object({
+    id: z.uuid(),
+    sellerId: z.uuid(),
+    sellerName: z.string().nullable().meta({ description: "The seller's store name." }),
+    requestedBy: z.uuid().meta({ description: 'The team member who asked.' }),
+    status: z.enum(PRODUCT_REQUEST_STATUSES),
+    productName: z.string(),
+    nameLanguage: LanguageCode.meta({
+      description: 'Detected from the script of the name; never translated.',
+    }),
+    brandText: z.string().nullable(),
+    barcode: z.string().nullable(),
+    packText: z.string().nullable(),
+    categoryId: z.uuid().nullable(),
+    details: z.string().nullable(),
+    detailsLanguage: LanguageCode.nullable(),
+    images: z
+      .array(z.object({ key: z.string(), url: z.string() }))
+      .meta({ description: 'Photos of the pack.' }),
+    productId: z.uuid().nullable().meta({ description: 'Once approved: the product it is.' }),
+    reason: z.string().nullable().meta({ description: 'Once rejected: why, for the seller.' }),
+    decidedBy: z.uuid().nullable(),
+    decidedAt: z.iso.datetime({ offset: true }).nullable(),
+    version: z.int().min(1),
+    createdAt: z.iso.datetime({ offset: true }),
+    updatedAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'ProductRequest' });
+
+export const ProductRequestListResponse = z.object({
+  requests: z.array(ProductRequestResponse).meta({ description: 'Newest first.' }),
+  nextCursor: z.string().nullable().meta({ description: 'Send as cursor for the next page.' }),
+});
+
+export const SellerProductRequestListQuery = z.strictObject({
+  status: z.enum(PRODUCT_REQUEST_STATUSES).optional(),
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(20),
+});
+
+export const AdminProductRequestListQuery = SellerProductRequestListQuery.extend({
+  sellerId: z.uuid().optional(),
+});
+
+export const ApproveProductRequestRequest = z
+  .strictObject({
+    version: Version,
+    productId: z
+      .uuid()
+      .optional()
+      .meta({ description: 'The product the request is about, when the catalog has it.' }),
+    product: CreateProductRequest.optional().meta({
+      description: "Else, the draft to create from the request; it takes the request's photos.",
+    }),
+  })
+  .refine((body) => (body.productId === undefined) !== (body.product === undefined), {
+    path: ['productId'],
+    error: 'Send productId or product, not both',
+  })
+  .meta({ description: 'What the request becomes: an existing product, or a new draft.' });
+
+export const ApproveProductRequestResponse = z
+  .object({ request: ProductRequestResponse, product: AdminProductResponse })
+  .meta({ id: 'ProductRequestApproval' });
+
+export const RejectProductRequestRequest = z.strictObject({
+  version: Version,
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(MAX_REQUEST_REASON_LENGTH)
+    .meta({ description: 'What the seller reads.' }),
+});
+
+// Image fetches
+
+export const ImageFetchListQuery = z.strictObject({
+  productId: z.uuid().optional(),
+  status: z.enum(IMAGE_FETCH_STATUSES).optional(),
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const ImageFetchResponse = z
+  .object({
+    id: z.uuid(),
+    productId: z.uuid(),
+    sourceUrl: z.string(),
+    position: z.int().meta({ description: "Its place in the row's images cell." }),
+    status: z.enum(IMAGE_FETCH_STATUSES),
+    storageKey: z.string().nullable(),
+    url: z
+      .string()
+      .nullable()
+      .meta({ description: 'Where the fetched image can be seen, once done.' }),
+    failure: z.string().nullable().meta({
+      description: 'Why it failed, such as http_error, unsupported_type, private_address.',
+    }),
+    requestedBy: z.uuid().nullable(),
+    createdAt: z.iso.datetime({ offset: true }),
+    finishedAt: z.iso.datetime({ offset: true }).nullable(),
+  })
+  .meta({ id: 'ImageFetch' });
+
+export const ImageFetchListResponse = z.object({
+  fetches: z.array(ImageFetchResponse).meta({ description: 'Newest first.' }),
+  nextCursor: z.string().nullable(),
+});
 
 export const AdminProductListResponse = z.object({
   products: z.array(AdminProductResponse).meta({ description: 'Newest first.' }),
@@ -484,6 +732,14 @@ export const CatalogImportResultResponse = z
     unchanged: z.int().meta({ description: 'Rows that matched an entry and changed nothing.' }),
     published: z.int(),
     unpublished: z.int(),
+    imagesQueued: z.int().meta({
+      description:
+        'Pictures named by address in the images column, left for the worker to fetch; see GET /v1/admin/catalog/image-fetches.',
+    }),
+    warnings: z.array(ProblemErrorSchema).meta({
+      description:
+        'Rows that went through but deserve a look, such as a new product whose name is close to an existing one (catalog.possible_duplicate, naming it).',
+    }),
   })
   .meta({
     id: 'CatalogImportResult',

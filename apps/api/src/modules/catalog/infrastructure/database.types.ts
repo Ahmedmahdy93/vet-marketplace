@@ -92,6 +92,27 @@ export interface CategoryTranslations {
   slug: string;
 }
 
+export interface DuplicateDismissals {
+  dismissedAt: Generated<Timestamp>;
+  dismissedBy: string | null;
+  id: Generated<string>;
+  otherId: string;
+  productId: string;
+}
+
+export interface ImageFetches {
+  createdAt: Generated<Timestamp>;
+  failure: string | null;
+  finishedAt: Timestamp | null;
+  id: Generated<string>;
+  position: Generated<number>;
+  productId: string;
+  requestedBy: string | null;
+  sourceUrl: string;
+  status: Generated<string>;
+  storageKey: string | null;
+}
+
 export interface Manufacturers {
   createdAt: Generated<Timestamp>;
   id: Generated<string>;
@@ -159,6 +180,34 @@ export interface ProductIngredients {
   strength: string | null;
 }
 
+export interface ProductRequestImages {
+  position: number;
+  requestId: string;
+  storageKey: string;
+}
+
+export interface ProductRequests {
+  barcode: string | null;
+  brandText: string | null;
+  categoryId: string | null;
+  createdAt: Generated<Timestamp>;
+  decidedAt: Timestamp | null;
+  decidedBy: string | null;
+  details: string | null;
+  detailsLanguageCode: string | null;
+  id: Generated<string>;
+  nameLanguageCode: string;
+  packText: string | null;
+  productId: string | null;
+  productName: string;
+  reason: string | null;
+  requestedBy: string;
+  sellerId: string;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<Int8>;
+}
+
 export interface Products {
   barcode: string | null;
   brandId: string | null;
@@ -168,6 +217,7 @@ export interface Products {
   dispensingClass: Generated<string>;
   id: Generated<string>;
   manufacturerId: string | null;
+  mergedIntoId: string | null;
   packQuantity: number | null;
   packUnitCode: string | null;
   publishedAt: Timestamp | null;
@@ -223,6 +273,8 @@ export interface DB {
   categories: Categories;
   categorySlugs: CategorySlugs;
   categoryTranslations: CategoryTranslations;
+  duplicateDismissals: DuplicateDismissals;
+  imageFetches: ImageFetches;
   manufacturers: Manufacturers;
   manufacturerTranslations: ManufacturerTranslations;
   outboxEvents: OutboxEvents;
@@ -231,6 +283,8 @@ export interface DB {
   processedEvents: ProcessedEvents;
   productImages: ProductImages;
   productIngredients: ProductIngredients;
+  productRequestImages: ProductRequestImages;
+  productRequests: ProductRequests;
   products: Products;
   productSlugs: ProductSlugs;
   productSpecies: ProductSpecies;

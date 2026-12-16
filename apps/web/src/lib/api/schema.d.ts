@@ -20,6 +20,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/duplicates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pairs of products that may be one
+         * @description Two live products whose names in one language are the same or close, scored by that closeness plus what else they share: brand, pack size, category. Best score first; names in the response language. Pairs staff dismissed are left out. Merge a pair with POST /v1/admin/catalog/products/{id}/merge, sending the other as the duplicate.
+         */
+        get: operations["adminDuplicates.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/duplicates/dismissals/{productId}/{otherId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Dismiss a pair as two different products
+         * @description The finder stops listing the pair, in either order, until the dismissal is deleted. Audited.
+         */
+        put: operations["adminDuplicates.dismiss"];
+        post?: never;
+        /**
+         * List a dismissed pair again
+         * @description 404 when the pair was not dismissed. Audited.
+         */
+        delete: operations["adminDuplicates.restore"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/catalog/exports/products": {
         parameters: {
             query?: never;
@@ -60,6 +104,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/catalog/image-fetches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the pictures an import left for the worker to fetch
+         * @description Every address a products file named, newest first, with whether the worker fetched it (done, with the image attached to the product), could not (failed, with the reason) or has not yet (queued). Filter by product or status.
+         */
+        get: operations["adminCsv.listImageFetches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/catalog/imports/products": {
         parameters: {
             query?: never;
@@ -71,7 +135,7 @@ export interface paths {
         put?: never;
         /**
          * Import products from a CSV file
-         * @description The file is a CSV the browser uploaded with POST /v1/uploads (kind catalog_import): UTF-8, a header line, one row per entry, the columns an export writes. A row matches an entry by id, else by barcode or code, else by a slug or an exact name it gives, and is created when nothing matches; a cell left empty keeps what the entry has. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 catalog.import_invalid lists each error in errors, with a pointer such as /rows/7/name_en (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes. A products file names its category, brand, manufacturer and ingredients by id, slug or exact name, species and pack units by code or name; lists separate items with a semicolon, ingredients as "name: strength". A status column of published publishes the row once it is complete, draft takes it off the storefront.
+         * @description The file is a CSV the browser uploaded with POST /v1/uploads (kind catalog_import): UTF-8, a header line, one row per entry, the columns an export writes. A row matches an entry by id, else by barcode or code, else by a slug or an exact name it gives, and is created when nothing matches; a cell left empty keeps what the entry has. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 catalog.import_invalid lists each error in errors, with a pointer such as /rows/7/name_en (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes. A products file names its category, brand, manufacturer and ingredients by id, slug or exact name, species and pack units by code or name; lists separate items with a semicolon, ingredients as "name: strength". A status column of published publishes the row once it is complete, draft takes it off the storefront. An id or barcode of a product since merged into another changes that product. The images column lists pictures separated by semicolons: keys of product_image uploads or the links an export wrote are attached (a picture the product has is left as it is), and http(s) addresses on other sites are fetched by the worker after the import (imagesQueued, followed at GET /v1/admin/catalog/image-fetches); a file never removes a picture. A new row whose name is close to a product already there goes through with a catalog.possible_duplicate warning naming that product.
          */
         post: operations["adminCsv.importProducts"];
         delete?: never;
@@ -114,6 +178,83 @@ export interface paths {
          * @description The spec's nine launch categories, the species and the pack units, in Arabic and English, created like any other term. Safe to call again: what exists is left as staff have it.
          */
         post: operations["adminTerms.loadLaunchTerms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/product-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List product requests
+         * @description Every seller's, newest first; filter by status or seller. Page with nextCursor.
+         */
+        get: operations["adminProductRequests.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/product-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One product request */
+        get: operations["adminProductRequests.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/product-requests/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a product request
+         * @description Either name the product the request is about (productId; 422 catalog.unknown_reference for an unknown one) or send the product to create from it as a draft, which takes the request's photos as its images; publish the draft separately once it is complete. Send the version you read. 409 catalog.request_not_open once decided or withdrawn. Publishes catalog.ProductRequestDecided and an audit entry.
+         */
+        post: operations["adminProductRequests.approve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/product-requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a product request
+         * @description With a reason the seller reads. Send the version you read. 409 catalog.request_not_open once decided or withdrawn. Publishes catalog.ProductRequestDecided and an audit entry.
+         */
+        post: operations["adminProductRequests.reject"];
         delete?: never;
         options?: never;
         head?: never;
@@ -211,6 +352,26 @@ export interface paths {
          * @description Removes the image and deletes its file.
          */
         delete: operations["adminProducts.removeImage"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/catalog/products/{id}/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate into this product
+         * @description This product stays and takes from the duplicate only what it lacks: a barcode, a brand, a manufacturer, a pack size, a description, a whole language, species, ingredients and images up to the limit. Every address the duplicate ever had now leads here; its offers move here (a seller with offers on both keeps the one here); search drops it. The duplicate ends deleted with mergedIntoId set. Send both versions as read (409 common.version_conflict). 422 catalog.merge_same_product for one product twice; 409 catalog.merge_target_draft when the duplicate is published and this product is not, since buyers would lose the page. Publishes catalog.ProductMerged, catalog.ProductUpdated and audit entries for both.
+         */
+        post: operations["adminProducts.merge"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2377,6 +2538,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sellers/{sellerId}/product-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the seller's product requests
+         * @description Newest first; filter by status. Page with nextCursor.
+         */
+        get: operations["sellerProductRequests.list"];
+        put?: never;
+        /**
+         * Ask for a product the catalog does not have
+         * @description Any member of the seller's team (404 for anyone else). Describe the product as printed on the pack; the language of the text is detected and kept. Photos are product_image uploads sent by key (422 catalog.request_image_upload_missing when nothing was uploaded under one). Staff answer by approving the request, naming the product it became, or rejecting it with a reason. Publishes catalog.ProductRequestSubmitted.
+         */
+        post: operations["sellerProductRequests.submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/product-requests/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One product request of the seller */
+        get: operations["sellerProductRequests.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/product-requests/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take an open request back
+         * @description Send the version you read (409 common.version_conflict when it changed since). 409 catalog.request_not_open once staff decided.
+         */
+        post: operations["sellerProductRequests.withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sellers/{sellerId}/status-changes": {
         parameters: {
             query?: never;
@@ -2497,6 +2719,8 @@ export interface components {
         /** @description What the import did, or with mode validate, what it would do. */
         CatalogImportResult: {
             created: number;
+            /** @description Pictures named by address in the images column, left for the worker to fetch; see GET /v1/admin/catalog/image-fetches. */
+            imagesQueued: number;
             /** @enum {string} */
             mode: "apply" | "validate";
             published: number;
@@ -2506,6 +2730,8 @@ export interface components {
             unchanged: number;
             unpublished: number;
             updated: number;
+            /** @description Rows that went through but deserve a look, such as a new product whose name is close to an existing one (catalog.possible_duplicate, naming it). */
+            warnings: components["schemas"]["ProblemError"][];
         };
         CatalogProduct: {
             barcode: string | null;
@@ -2524,6 +2750,8 @@ export interface components {
             /** @description In pack order. */
             ingredients: components["schemas"]["ProductIngredient"][];
             manufacturerId: string | null;
+            /** @description For a deleted product: the product it was merged into, which now answers at its addresses. */
+            mergedIntoId: string | null;
             /** @description The languages required for publishing that the product has no text in. */
             missingLanguages: string[];
             packQuantity: number | null;
@@ -2684,6 +2912,35 @@ export interface components {
             /** @description Valid until expiresAt; fetch it, do not store it. */
             url: string;
         };
+        DuplicatePair: {
+            other: components["schemas"]["DuplicateProduct"];
+            product: components["schemas"]["DuplicateProduct"];
+            /** @description What the two share. */
+            reasons: ("same_name" | "similar_name" | "same_brand" | "same_pack" | "same_category")[];
+            /** @description 0 to 1: how alike the two look. 1 for the same name. */
+            score: number;
+        };
+        DuplicateProduct: {
+            barcode: string | null;
+            brandId: string | null;
+            /** Format: uuid */
+            categoryId: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            /** @description The main image, if any. */
+            image: string | null;
+            /** @description The language of the name: the one asked for unless it fell back. */
+            language: string;
+            name: string;
+            packQuantity: number | null;
+            packUnitCode: string | null;
+            /** @enum {string} */
+            status: "draft" | "published";
+            /** @description What a merge sends for this product. */
+            version: number;
+        };
         /** @description Each optional feature and whether it is on. Clients hide what is off. */
         Features: {
             buyer_verification: boolean;
@@ -2700,6 +2957,26 @@ export interface components {
             updatedAt: string;
             /** @description The staff user who last flipped it. */
             updatedBy: string | null;
+        };
+        ImageFetch: {
+            /** Format: date-time */
+            createdAt: string;
+            /** @description Why it failed, such as http_error, unsupported_type, private_address. */
+            failure: string | null;
+            finishedAt: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Its place in the row's images cell. */
+            position: number;
+            /** Format: uuid */
+            productId: string;
+            requestedBy: string | null;
+            sourceUrl: string;
+            /** @enum {string} */
+            status: "queued" | "done" | "failed";
+            storageKey: string | null;
+            /** @description Where the fetched image can be seen, once done. */
+            url: string | null;
         };
         Invite: {
             /** Format: date-time */
@@ -3002,6 +3279,71 @@ export interface components {
             ingredientId: string;
             /** @description As printed on the pack, such as 200 mg. */
             strength?: string | null;
+        };
+        ProductMergeResult: {
+            /** @description The duplicate: deleted, with mergedIntoId. */
+            merged: components["schemas"]["CatalogProduct"];
+            /** @description The product that stays, with what it took over. */
+            product: components["schemas"]["CatalogProduct"];
+        };
+        ProductRequest: {
+            barcode: string | null;
+            brandText: string | null;
+            categoryId: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            decidedAt: string | null;
+            decidedBy: string | null;
+            details: string | null;
+            detailsLanguage: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @description Photos of the pack. */
+            images: {
+                key: string;
+                url: string;
+            }[];
+            /** @description Detected from the script of the name; never translated. */
+            nameLanguage: string;
+            packText: string | null;
+            /** @description Once approved: the product it is. */
+            productId: string | null;
+            productName: string;
+            /** @description Once rejected: why, for the seller. */
+            reason: string | null;
+            /**
+             * Format: uuid
+             * @description The team member who asked.
+             */
+            requestedBy: string;
+            /** Format: uuid */
+            sellerId: string;
+            /** @description The seller's store name. */
+            sellerName: string | null;
+            /** @enum {string} */
+            status: "open" | "approved" | "rejected" | "withdrawn";
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        ProductRequestApproval: {
+            product: components["schemas"]["CatalogProduct"];
+            request: components["schemas"]["ProductRequest"];
+        };
+        /** @description A product the seller wants to list that the catalog does not have, in their own words. */
+        ProductRequestInput: {
+            barcode?: string | null;
+            /** @description The brand as printed on the pack. */
+            brandText?: string | null;
+            /** @description A category from the public tree, if you know it. */
+            categoryId?: string | null;
+            /** @description Anything else staff should know: species, ingredients, a link to the maker. */
+            details?: string | null;
+            /** @description Photos of the pack: keys of product_image uploads, once uploaded. */
+            imageKeys?: string[];
+            /** @description The pack size as printed, such as "100 ml bottle". */
+            packText?: string | null;
+            productName: string;
         };
         ProductSummary: {
             brand: {
@@ -3500,6 +3842,168 @@ export interface operations {
             };
         };
     };
+    "adminDuplicates.list": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description Pairs scoring below this are left out. 0 to 1. */
+                minScore?: number;
+                page?: number;
+                /** @description Only pairs with this product on either side. */
+                productId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of pairs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        limit: number;
+                        page: number;
+                        /** @description Best score first. */
+                        pairs: components["schemas"]["DuplicatePair"][];
+                        /** @description Pairs over minScore in all. */
+                        total: number;
+                    };
+                };
+            };
+        };
+    };
+    "adminDuplicates.dismiss": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                otherId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Dismissed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    "adminDuplicates.restore": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                otherId: string;
+                productId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Restored. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     "adminCsv.exportProducts": {
         parameters: {
             query?: {
@@ -3613,6 +4117,63 @@ export interface operations {
                 };
                 content: {
                     "text/csv": string;
+                };
+            };
+        };
+    };
+    "adminCsv.listImageFetches": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                productId?: string;
+                status?: "queued" | "done" | "failed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of fetches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Newest first. */
+                        fetches: components["schemas"]["ImageFetch"][];
+                        nextCursor: string | null;
+                    };
                 };
             };
         };
@@ -3789,6 +4350,267 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LaunchTermsResult"];
+                };
+            };
+        };
+    };
+    "adminProductRequests.list": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                sellerId?: string;
+                status?: "open" | "approved" | "rejected" | "withdrawn";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Send as cursor for the next page. */
+                        nextCursor: string | null;
+                        /** @description Newest first. */
+                        requests: components["schemas"]["ProductRequest"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminProductRequests.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRequest"];
+                };
+            };
+        };
+    };
+    "adminProductRequests.approve": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Else, the draft to create from the request; it takes the request's photos. */
+                    product?: {
+                        barcode?: string | null;
+                        brandId?: string | null;
+                        /** Format: uuid */
+                        categoryId: string;
+                        /**
+                         * @description otc unless the product is a regulated item.
+                         * @enum {string}
+                         */
+                        dispensingClass?: "otc" | "prescription" | "controlled";
+                        /** @description Replaces the list when given, in pack order. */
+                        ingredients?: components["schemas"]["ProductIngredientInput"][];
+                        manufacturerId?: string | null;
+                        /** @description With packUnitCode: the pack size, such as 100 ml. Needed to publish. */
+                        packQuantity?: number | null;
+                        /** @description A pack unit code. */
+                        packUnitCode?: string | null;
+                        /** @description Replaces the list when given. */
+                        speciesCodes?: string[];
+                        /** @enum {string} */
+                        storageClass?: "ambient" | "chilled" | "frozen";
+                        /** @description A tax category from GET /v1/admin/tax-rates. */
+                        taxCategory?: string;
+                        /** @description Keyed by language code. */
+                        translations: {
+                            [key: string]: components["schemas"]["ProductTranslationInput"];
+                        };
+                    };
+                    /**
+                     * Format: uuid
+                     * @description The product the request is about, when the catalog has it.
+                     */
+                    productId?: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request and the product. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRequestApproval"];
+                };
+            };
+        };
+    };
+    "adminProductRequests.reject": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What the seller reads. */
+                    reason: string;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request, rejected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRequest"];
                 };
             };
         };
@@ -4291,6 +5113,71 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CatalogProduct"];
+                };
+            };
+        };
+    };
+    "adminProducts.merge": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description The product to fold into this one; it ends deleted, pointing here.
+                     */
+                    duplicateId: string;
+                    /** @description The duplicate's version you read; 409 when it changed since. */
+                    duplicateVersion: number;
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Both products as they are now. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductMergeResult"];
                 };
             };
         };
@@ -12005,6 +12892,231 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfferImportResult"];
+                };
+            };
+        };
+    };
+    "sellerProductRequests.list": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                status?: "open" | "approved" | "rejected" | "withdrawn";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Send as cursor for the next page. */
+                        nextCursor: string | null;
+                        /** @description Newest first. */
+                        requests: components["schemas"]["ProductRequest"][];
+                    };
+                };
+            };
+        };
+    };
+    "sellerProductRequests.submit": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductRequestInput"];
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRequest"];
+                };
+            };
+        };
+    };
+    "sellerProductRequests.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRequest"];
+                };
+            };
+        };
+    };
+    "sellerProductRequests.withdraw": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                id: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version you read; 409 when it changed since. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request, withdrawn. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductRequest"];
                 };
             };
         };

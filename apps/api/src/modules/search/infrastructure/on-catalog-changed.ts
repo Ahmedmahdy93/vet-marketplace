@@ -5,7 +5,12 @@ import { SearchIndexer } from '../application/indexer.js';
 import { productCopyFromEvent, termCopyFromEvent } from '../domain/copies.js';
 
 export const TERM_EVENT = 'catalog.CatalogTermUpdated';
-export const PRODUCT_EVENTS = ['catalog.ProductUpdated', 'catalog.ProductPublished'] as const;
+/** `ProductMerged` is the duplicate's last event: deleted, so its documents go; its offers reach the survivor through Offers. */
+export const PRODUCT_EVENTS = [
+  'catalog.ProductUpdated',
+  'catalog.ProductPublished',
+  'catalog.ProductMerged',
+] as const;
 
 /**
  * Keeps the copies of Catalog's products and terms and rebuilds the documents they feed

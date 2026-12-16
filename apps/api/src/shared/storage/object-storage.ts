@@ -33,6 +33,11 @@ export interface ObjectStorage {
    * no object has the key. 422 `uploads.too_large` when it is over `maxBytes`.
    */
   read(key: string, maxBytes: number): Promise<Uint8Array | undefined>;
+  /**
+   * Stores bytes the API itself holds, such as an image the worker fetched for a product; the
+   * owning module chooses a key under its own prefix. Clients still upload through policies.
+   */
+  write(key: string, bytes: Uint8Array, contentType: string): Promise<void>;
   delete(key: string): Promise<void>;
   signedDownloadUrl(key: string): Promise<SignedUrl>;
 }

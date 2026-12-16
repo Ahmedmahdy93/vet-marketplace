@@ -284,6 +284,26 @@ export class KyselyOffersRepository implements OffersRepository {
       .executeTakeFirstOrThrow();
     return Number(row.eventSequence);
   }
+
+  async listByProduct(productId: string): Promise<readonly Offer[]> {
+    const rows = await this.db.query
+      .selectFrom('offers')
+      .select([...OFFER_COLUMNS, EXPIRY_FROM, EXPIRY_TO])
+      .where('productId', '=', productId)
+      .orderBy('id')
+      .execute();
+    return rows.map(toOffer);
+  }
+
+  async moveToProduct(id: string, productId: string, now: Date): Promise<Offer | undefined> {
+    const row = await this.db.query
+      .updateTable('offers')
+      .set({ productId, version: sql`version + 1`, updatedAt: now })
+      .where('id', '=', id)
+      .returning([...OFFER_COLUMNS, EXPIRY_FROM, EXPIRY_TO])
+      .executeTakeFirst();
+    return row === undefined ? undefined : toOffer(row);
+  }
 }
 
 export class KyselyPriceTiersRepository implements PriceTiersRepository {

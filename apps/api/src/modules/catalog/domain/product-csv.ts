@@ -33,8 +33,11 @@ import { isValidSlug, MAX_SLUG_LENGTH } from './slug.js';
  * The products file: one row per product, the fixed columns below, then `name_<lang>`,
  * `description_<lang>` and `slug_<lang>` for every language the file carries. References name
  * a term by id, code, slug or exact name; lists separate items with `;` (ingredients as
- * `name: strength`). A cell left empty keeps what the product has; the export writes every
- * column, so an exported file imports back unchanged.
+ * `name: strength`). `images` lists the product's pictures: the export writes their links, and
+ * the import takes upload keys, those links, or addresses on other sites that the worker fetches
+ * afterwards (`domain/image-source.ts`); it adds pictures and never removes one. A cell left
+ * empty keeps what the product has; the export writes every column, so an exported file imports
+ * back unchanged.
  */
 export const PRODUCT_COLUMNS = [
   'id',
@@ -50,6 +53,7 @@ export const PRODUCT_COLUMNS = [
   'tax_category',
   'species',
   'ingredients',
+  'images',
 ] as const;
 
 export type ProductColumn = (typeof PRODUCT_COLUMNS)[number];
@@ -89,6 +93,8 @@ export interface ProductRow {
   readonly taxCategory?: string | undefined;
   readonly species?: readonly string[] | undefined;
   readonly ingredients?: readonly ProductRowIngredient[] | undefined;
+  /** The `images` cell split into entries, still to be read as keys or addresses. */
+  readonly images?: readonly string[] | undefined;
   readonly translations: Readonly<Record<string, RowTranslation>>;
 }
 
@@ -164,6 +170,7 @@ export function parseProductRow(
   const taxCategory = value('tax_category');
   const species = value('species');
   const ingredients = value('ingredients');
+  const images = value('images');
 
   if (barcode !== '' && !BARCODE_PATTERN.test(barcode)) {
     errors.push({
@@ -203,6 +210,7 @@ export function parseProductRow(
       taxCategory === '' || !TAX_CATEGORY_PATTERN.test(taxCategory) ? undefined : taxCategory,
     species: species === '' ? undefined : splitList(species),
     ingredients: ingredients === '' ? undefined : parseIngredients(ingredients, errors),
+    images: images === '' ? undefined : splitList(images, LIST),
     translations,
   };
   return row;
@@ -216,6 +224,8 @@ export interface ProductLabels {
   packUnit(code: string): string;
   species(code: string): string;
   ingredient(id: string): string;
+  /** Where the image can be fetched from. */
+  image(storageKey: string): string;
 }
 
 /** One row of the export, in `productHeader` order. */
@@ -244,6 +254,7 @@ export function productRecord(
           : `${labels.ingredient(item.ingredientId)}: ${item.strength}`,
       )
       .join('; '),
+    product.images.map((image) => labels.image(image.storageKey)).join('; '),
   ];
   for (const language of languages) {
     const translation = product.translations.find((row) => row.languageCode === language);
@@ -264,6 +275,7 @@ const COLUMN_OF_FIELD: Readonly<Record<string, ProductColumn>> = {
   taxCategory: 'tax_category',
   speciesCodes: 'species',
   ingredients: 'ingredients',
+  images: 'images',
   status: 'status',
 };
 
@@ -290,6 +302,10 @@ export function productColumnOfError(code: string, params: ErrorParams): string 
     case 'catalog.already_published':
     case 'catalog.not_published':
       return 'status';
+    case 'catalog.image_upload_missing':
+    case 'catalog.image_already_attached':
+    case 'catalog.too_many_images':
+      return 'images';
     case 'catalog.unknown_reference':
     case 'catalog.ambiguous_reference':
       return typeof params.field === 'string' ? COLUMN_OF_FIELD[params.field] : undefined;

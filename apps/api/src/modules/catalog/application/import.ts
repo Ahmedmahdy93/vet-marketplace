@@ -1,4 +1,10 @@
-import { DomainError, type DomainErrorItem, type ErrorParams } from '@vet/contracts';
+import {
+  DomainError,
+  type DomainErrorItem,
+  type ErrorParams,
+  type ProblemError,
+} from '@vet/contracts';
+import { errorText, type Language } from '@vet/i18n';
 import {
   cellsOf,
   type CsvTable,
@@ -16,6 +22,8 @@ import {
   rowPointer,
   translatedColumnName,
 } from '../domain/csv.js';
+import { WARNING_NAME_SIMILARITY } from '../domain/duplicates.js';
+import { type ImageSource, parseImageSource } from '../domain/image-source.js';
 import {
   checkProductHeader,
   parseProductRow,
@@ -40,6 +48,9 @@ import {
   type TranslationInput,
 } from '../domain/term.js';
 import type {
+  DuplicatesRepository,
+  ImageFetchesRepository,
+  ImageFetchQueue,
   ImportFiles,
   LanguageDirectory,
   ProductsRepository,
@@ -47,6 +58,7 @@ import type {
 } from './ports.js';
 import type {
   CatalogProducts,
+  KnownImage,
   NewProductInput,
   ProductChanges,
   ProductIngredientInput,
@@ -69,6 +81,10 @@ export interface ImportResult {
   readonly unchanged: number;
   readonly published: number;
   readonly unpublished: number;
+  /** Pictures named by address, left for the worker to fetch after the import. */
+  readonly imagesQueued: number;
+  /** Rows that went through but deserve a look: a new product whose name is close to an existing one. */
+  readonly warnings: ProblemError[];
 }
 
 type ColumnOfPointer = (pointer: string) => string | undefined;
@@ -81,12 +97,31 @@ class Report {
   unchanged = 0;
   published = 0;
   unpublished = 0;
+  imagesQueued = 0;
   readonly errors: DomainErrorItem[] = [];
+  readonly warnings: ProblemError[] = [];
+  /** The fetch rows this run inserted, to hand to the worker once the run is committed. */
+  readonly fetchIds: string[] = [];
 
   constructor(
     readonly mode: ImportMode,
     readonly rows: number,
   ) {}
+
+  warn(
+    row: number,
+    column: string,
+    code: 'catalog.possible_duplicate',
+    params: ErrorParams,
+    language: Language,
+  ): void {
+    this.warnings.push({
+      pointer: rowPointer(row, column),
+      code,
+      params,
+      detail: errorText(language, code, params).detail,
+    });
+  }
 
   cells(row: number, errors: readonly CellError[]): void {
     for (const error of errors) {
@@ -134,6 +169,8 @@ class Report {
       unchanged: this.unchanged,
       published: this.published,
       unpublished: this.unpublished,
+      imagesQueued: this.imagesQueued,
+      warnings: this.warnings,
     };
   }
 }
@@ -153,6 +190,21 @@ interface ProductTermIndexes {
   readonly species: TermIndex;
   readonly active_ingredient: TermIndex;
   readonly pack_unit: TermIndex;
+}
+
+/** The product a row is about, and whether it was reached through a merge. */
+interface ProductMatch {
+  readonly product: Product;
+  readonly viaMerge: boolean;
+}
+
+interface ProductImages {
+  /** The sources of the row's `images` cell, in order; invalid entries were reported already. */
+  readonly sources: readonly ImageSource[];
+  /** Upload keys the bucket holds, described before the transaction began. */
+  readonly known: ReadonlyMap<string, KnownImage>;
+  /** Keys some product already carries: no object check needed, and a clash is reported as such. */
+  readonly attached: ReadonlySet<string>;
 }
 
 interface ProductReferences {
@@ -185,7 +237,10 @@ function headerError(check: HeaderCheck): DomainError | undefined {
  * if staff had saved it. A row matches an entry by id, else by barcode or code, else by a slug or
  * name it gives, and is created when nothing matches; a cell left empty keeps what the entry has.
  * Any row with an error rolls the whole run back and 422 `catalog.import_invalid` lists every
- * error by row and column; `validate` does the same run and always rolls back.
+ * error by row and column; `validate` does the same run and always rolls back. A products file
+ * also carries `images`: upload keys or the export's links are attached in the run, addresses
+ * on other sites are queued for the worker to fetch once the run is committed. A new row whose
+ * name is close to a product already there goes through with a warning in the result.
  */
 export class CatalogImport {
   constructor(
@@ -193,6 +248,9 @@ export class CatalogImport {
     private readonly terms: CatalogTerms,
     private readonly productsRepository: ProductsRepository,
     private readonly termsRepository: TermsRepository,
+    private readonly duplicates: DuplicatesRepository,
+    private readonly fetches: ImageFetchesRepository,
+    private readonly fetchQueue: ImageFetchQueue,
     private readonly languages: LanguageDirectory,
     private readonly files: ImportFiles,
     private readonly uow: UnitOfWork,
@@ -202,6 +260,7 @@ export class CatalogImport {
     uploadKey: string,
     mode: ImportMode,
     actorUserId: string,
+    language: Language,
   ): Promise<ImportResult> {
     const table = await this.readTable(uploadKey);
     const { active } = await this.languages.snapshot();
@@ -213,18 +272,47 @@ export class CatalogImport {
         parseProductRow(index + 2, cellsOf(table.columns, record), check.languages),
       )
       .filter((row) => !row.blank);
-    return this.run(mode, rows.length, async (report) => {
+    const images = await this.describeImages(rows);
+    const report = await this.run(mode, rows.length, async (fresh) => {
       const indexes = await this.productTermIndexes();
       for (const row of rows) {
         await this.row(
-          report,
+          fresh,
           row.number,
-          () => this.applyProductRow(row, indexes, report, actorUserId),
+          () => this.applyProductRow(row, indexes, images, fresh, actorUserId, language),
           productColumnOfPointer,
           productColumnOfError,
         );
       }
     });
+    if (mode === 'apply' && report.fetchIds.length > 0) {
+      await this.fetchQueue.enqueue(report.fetchIds);
+    }
+    return report.result();
+  }
+
+  /**
+   * Reads every image entry of the file once, before the transaction: which upload keys some
+   * product carries already (no object check needed) and what the bucket holds under the rest.
+   */
+  private async describeImages(rows: readonly ProductRow[]): Promise<Map<number, ProductImages>> {
+    const sourcesByRow = new Map<number, ImageSource[]>();
+    const keys = new Set<string>();
+    for (const row of rows) {
+      const sources = (row.images ?? []).map(parseImageSource);
+      sourcesByRow.set(row.number, sources);
+      for (const source of sources) if (source.kind === 'key') keys.add(source.key);
+    }
+    const attached = await this.productsRepository.attachedImageKeys([...keys]);
+    const known = new Map<string, KnownImage>();
+    for (const key of keys) {
+      if (attached.has(key)) continue;
+      const image = await this.products.describeImage(key);
+      if (image !== undefined) known.set(key, image);
+    }
+    const images = new Map<number, ProductImages>();
+    for (const [number, sources] of sourcesByRow) images.set(number, { sources, known, attached });
+    return images;
   }
 
   async importTerms(
@@ -243,7 +331,7 @@ export class CatalogImport {
         parseTermRow(kind, index + 2, cellsOf(table.columns, record), check.languages),
       )
       .filter((row) => !row.blank);
-    return this.run(mode, rows.length, async (report) => {
+    const report = await this.run(mode, rows.length, async (fresh) => {
       const index = TermIndex.of(await this.termsRepository.list(kind, { includeDeleted: false }));
       const parents =
         kind === 'category'
@@ -251,14 +339,15 @@ export class CatalogImport {
           : TermIndex.of(await this.termsRepository.list('category', { includeDeleted: false }));
       for (const row of rows) {
         await this.row(
-          report,
+          fresh,
           row.number,
-          () => this.applyTermRow(kind, row, index, parents, report, actorUserId),
+          () => this.applyTermRow(kind, row, index, parents, fresh, actorUserId),
           termColumnOfPointer,
           termColumnOfError,
         );
       }
     });
+    return report.result();
   }
 
   private async readTable(uploadKey: string): Promise<CsvTable> {
@@ -284,7 +373,7 @@ export class CatalogImport {
     mode: ImportMode,
     rows: number,
     work: (report: Report) => Promise<void>,
-  ): Promise<ImportResult> {
+  ): Promise<Report> {
     const report = await this.uow
       .run(async () => {
         const fresh = new Report(mode, rows);
@@ -303,7 +392,7 @@ export class CatalogImport {
         report.errors,
       );
     }
-    return report.result();
+    return report;
   }
 
   /** One row in a savepoint: its failure is recorded and the next row still runs. */
@@ -335,12 +424,27 @@ export class CatalogImport {
   private async applyProductRow(
     row: ProductRow,
     indexes: ProductTermIndexes,
+    images: ReadonlyMap<number, ProductImages>,
     report: Report,
     actorUserId: string,
+    language: Language,
   ): Promise<void> {
     const errors: CellError[] = [...row.errors];
     const references = resolveProductReferences(row, indexes, errors);
-    const current = await this.matchProduct(row, errors);
+    const rowImages = images.get(row.number) ?? {
+      sources: [],
+      known: new Map(),
+      attached: new Set(),
+    };
+    if (rowImages.sources.some((source) => source.kind === 'invalid')) {
+      errors.push({
+        column: 'images',
+        code: 'validation.invalid_format',
+        params: { format: 'url' },
+      });
+    }
+    const match = await this.matchProduct(row, errors);
+    const current = match?.product;
     const translations = translationInputs(row.translations, current?.translations, errors);
     if (current === undefined && row.id === undefined) {
       if (row.category === undefined) {
@@ -354,9 +458,12 @@ export class CatalogImport {
       report.cells(row.number, errors);
       return;
     }
+    if (current === undefined) await this.warnOfLookalikes(row, report, language);
+    // A barcode reached through a merge was the old product's: the survivor keeps its own.
+    const barcode = match?.viaMerge === true && current?.barcode != null ? undefined : row.barcode;
     const fields: ProductChanges = {
       ...references,
-      ...(row.barcode === undefined ? {} : { barcode: row.barcode }),
+      ...(barcode === undefined ? {} : { barcode }),
       ...(row.packQuantity === undefined ? {} : { packQuantity: row.packQuantity }),
       ...(row.dispensingClass === undefined ? {} : { dispensingClass: row.dispensingClass }),
       ...(row.storageClass === undefined ? {} : { storageClass: row.storageClass }),
@@ -371,6 +478,9 @@ export class CatalogImport {
       report.created += 1;
     } else {
       product = await this.products.update(current.id, fields, current.version, actorUserId);
+    }
+    product = await this.addImages(product, rowImages, report, actorUserId);
+    if (current !== undefined) {
       if (product.version === current.version) report.unchanged += 1;
       else report.updated += 1;
     }
@@ -383,25 +493,97 @@ export class CatalogImport {
     }
   }
 
-  /** The product the row is about: by id, else by barcode, else by a slug it gives; undefined for a new one. */
-  private async matchProduct(row: ProductRow, errors: CellError[]): Promise<Product | undefined> {
+  /**
+   * The row's pictures: an upload key or an exported link is attached unless the product has it
+   * (so an exported file imports back unchanged); an address on another site becomes a fetch row
+   * for the worker. Nothing is ever removed by a file.
+   */
+  private async addImages(
+    product: Product,
+    images: ProductImages,
+    report: Report,
+    actorUserId: string,
+  ): Promise<Product> {
+    let current = product;
+    for (const [position, source] of images.sources.entries()) {
+      if (source.kind === 'key') {
+        if (current.images.some((image) => image.storageKey === source.key)) continue;
+        const known = images.known.get(source.key);
+        if (known === undefined && !images.attached.has(source.key)) {
+          throw new DomainError('catalog.image_upload_missing');
+        }
+        if (known === undefined) throw new DomainError('catalog.image_already_attached');
+        current = await this.products.attachImage(current.id, known, actorUserId);
+      } else if (source.kind === 'url') {
+        const [inserted] = await this.fetches.insert([
+          { productId: current.id, sourceUrl: source.url, position, requestedBy: actorUserId },
+        ]);
+        if (inserted !== undefined) report.fetchIds.push(inserted.id);
+        report.imagesQueued += 1;
+      }
+    }
+    return current;
+  }
+
+  /** A new row whose name in some language is close to a live product's: the row goes through with a warning naming that product. */
+  private async warnOfLookalikes(
+    row: ProductRow,
+    report: Report,
+    language: Language,
+  ): Promise<void> {
+    for (const [rowLanguage, translation] of Object.entries(row.translations)) {
+      if (translation.name === undefined) continue;
+      const [similar] = await this.duplicates.findSimilarNames(
+        rowLanguage,
+        translation.name,
+        WARNING_NAME_SIMILARITY,
+        1,
+      );
+      if (similar === undefined) continue;
+      report.warn(
+        row.number,
+        translatedColumnName('name', rowLanguage),
+        'catalog.possible_duplicate',
+        {
+          name: similar.name,
+          productId: similar.productId,
+          score: Math.round(similar.similarity * 100) / 100,
+        },
+        language,
+      );
+      return;
+    }
+  }
+
+  /**
+   * The product the row is about: by id, else by barcode, else by a slug it gives; undefined for
+   * a new one. An id or a barcode of a product merged into another leads to the survivor, as
+   * does an old address.
+   */
+  private async matchProduct(
+    row: ProductRow,
+    errors: CellError[],
+  ): Promise<ProductMatch | undefined> {
     if (row.id !== undefined) {
       const product = await this.productsRepository.find(row.id);
       if (product === undefined) {
         errors.push({ column: 'id', code: 'common.not_found' });
-      } else if (product.deletedAt !== null) {
-        errors.push({ column: 'id', code: 'catalog.product_deleted' });
+        return undefined;
       }
-      return product?.deletedAt === null ? product : undefined;
+      if (product.deletedAt === null) return { product, viaMerge: false };
+      const survivor =
+        product.mergedIntoId === null ? undefined : await this.products.follow({ id: row.id });
+      if (survivor === undefined) errors.push({ column: 'id', code: 'catalog.product_deleted' });
+      return survivor;
     }
     if (row.barcode !== undefined) {
-      const record = await this.productsRepository.findByBarcode(row.barcode);
-      if (record !== undefined) return this.productsRepository.find(record.id);
+      const found = await this.products.follow({ barcode: row.barcode });
+      if (found !== undefined) return found;
     }
     for (const [language, translation] of Object.entries(row.translations)) {
       if (translation.slug === undefined) continue;
       const found = await this.productsRepository.findBySlug(language, translation.slug);
-      if (found?.product.deletedAt === null) return found.product;
+      if (found?.product.deletedAt === null) return { product: found.product, viaMerge: false };
     }
     return undefined;
   }

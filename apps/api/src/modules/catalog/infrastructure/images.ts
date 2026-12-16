@@ -23,6 +23,10 @@ export class ProductImageStorage implements ImageStorage {
       this.logger.warn({ msg: 'product image object not deleted', key, err: error });
     }
   }
+
+  write(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
+    return this.storage.write(key, bytes, contentType);
+  }
 }
 
 /**

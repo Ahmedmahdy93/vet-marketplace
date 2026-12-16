@@ -5,6 +5,7 @@ import { termHeader, termRecord } from '../domain/term-csv.js';
 import { TermIndex } from '../domain/term-index.js';
 import { TERM_KINDS, type TermKind } from '../domain/term.js';
 import type {
+  ImageUrls,
   LanguageDirectory,
   ProductListFilter,
   ProductsRepository,
@@ -35,6 +36,7 @@ export class CatalogExport {
     private readonly products: ProductsRepository,
     private readonly terms: TermsRepository,
     private readonly languages: LanguageDirectory,
+    private readonly imageUrls: ImageUrls,
   ) {}
 
   async exportProducts(filter: ProductExportFilter, options: ExportOptions): Promise<string> {
@@ -47,6 +49,8 @@ export class CatalogExport {
       const term = indexes[kind].get(id);
       return term === undefined ? id : TermIndex.label(term, order);
     };
+    // Image links are resolved a page at a time, before its rows are written.
+    const links = new Map<string, string>();
     const labels: ProductLabels = {
       category: (id) => label('category', id),
       brand: (id) => label('brand', id),
@@ -54,6 +58,7 @@ export class CatalogExport {
       packUnit: (code) => code,
       species: (code) => code,
       ingredient: (id) => label('active_ingredient', id),
+      image: (storageKey) => links.get(storageKey) ?? storageKey,
     };
     let cursor: string | undefined;
     do {
@@ -63,6 +68,12 @@ export class CatalogExport {
         cursor,
         limit: PAGE,
       });
+      links.clear();
+      const keys = page.products.flatMap((product) =>
+        product.images.map((image) => image.storageKey),
+      );
+      const urls = await Promise.all(keys.map((key) => this.imageUrls.url(key)));
+      for (const [at, key] of keys.entries()) links.set(key, urls[at] ?? key);
       for (const product of page.products) {
         records.push(productRecord(product, languages, labels));
       }

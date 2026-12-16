@@ -58,4 +58,14 @@ export const catalog = {
   import_duplicate_column: def<{ column: string }>(422),
   /** The file has more rows than one import takes. */
   import_too_large: def<{ max: number }>(422),
+  /** A product cannot be merged into itself. */
+  merge_same_product: def(422),
+  /** The product to keep is a draft while the duplicate is published; the storefront would lose the product. */
+  merge_target_draft: def(409),
+  /** The product request was already approved, rejected or withdrawn. */
+  request_not_open: def<{ status: string }>(409),
+  /** No object with one of the given keys was uploaded. */
+  request_image_upload_missing: def(422),
+  /** An import row, or a request, looks like an existing product; `name` and `productId` say which. A warning, never a refusal. */
+  possible_duplicate: def<{ name: string; productId: string; score: number }>(422),
 } as const;

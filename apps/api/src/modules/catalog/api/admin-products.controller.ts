@@ -24,7 +24,9 @@ import {
   AdminProductResponse,
   AttachProductImageRequest,
   CreateProductRequest,
+  MergeProductRequest,
   ProductIdParam,
+  ProductMergeResponse,
   ProductVersionRequest,
   ReorderProductImagesRequest,
   UpdateProductRequest,
@@ -160,6 +162,32 @@ export class AdminProductsController {
     @CurrentUser() principal: Principal,
   ): Promise<AdminProductBody> {
     return this.body(await this.products.unpublishProduct(id, body.version, principal.userId));
+  }
+
+  @Post(':id/merge')
+  @HttpCode(200)
+  @Roles('admin')
+  @ApiOperation({
+    summary: 'Merge a duplicate into this product',
+    description:
+      'This product stays and takes from the duplicate only what it lacks: a barcode, a brand, a manufacturer, a pack size, a description, a whole language, species, ingredients and images up to the limit. Every address the duplicate ever had now leads here; its offers move here (a seller with offers on both keeps the one here); search drops it. The duplicate ends deleted with mergedIntoId set. Send both versions as read (409 common.version_conflict). 422 catalog.merge_same_product for one product twice; 409 catalog.merge_target_draft when the duplicate is published and this product is not, since buyers would lose the page. Publishes catalog.ProductMerged, catalog.ProductUpdated and audit entries for both.',
+  })
+  @ApiOkResponse({
+    description: 'Both products as they are now.',
+    standardSchema: ProductMergeResponse,
+  })
+  async merge(
+    @Param('id', { schema: ProductIdParam }) id: string,
+    @Body({ schema: MergeProductRequest }) body: z.infer<typeof MergeProductRequest>,
+    @CurrentUser() principal: Principal,
+  ): Promise<z.infer<typeof ProductMergeResponse>> {
+    const result = await this.products.merge(
+      id,
+      body.duplicateId,
+      { survivor: body.version, duplicate: body.duplicateVersion },
+      principal.userId,
+    );
+    return { product: await this.body(result.product), merged: await this.body(result.merged) };
   }
 
   @Delete(':id')

@@ -1,16 +1,21 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProduces } from '@nestjs/swagger';
+import type { Language } from '@vet/i18n';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
 import { CurrentContext } from '../../../shared/context/work-context.js';
 import { CatalogExport } from '../application/export.js';
+import { ImageFetches } from '../application/image-fetches.js';
 import { CatalogImport } from '../application/import.js';
+import { IMAGE_URLS, type ImageUrls } from '../application/ports.js';
 import { type TermKind, termKindOf } from '../domain/term.js';
 import {
   CatalogImportRequest,
   CatalogImportResultResponse,
+  ImageFetchListQuery,
+  ImageFetchListResponse,
   ProductExportQuery,
   TermExportQuery,
   TermKindParam,
@@ -40,10 +45,12 @@ export class AdminCsvController {
   constructor(
     private readonly imports: CatalogImport,
     private readonly exports: CatalogExport,
+    private readonly fetches: ImageFetches,
+    @Inject(IMAGE_URLS) private readonly imageUrls: ImageUrls,
     private readonly context: CurrentContext,
   ) {}
 
-  private language(): string {
+  private language(): Language {
     return this.context.get()?.language ?? 'ar';
   }
 
@@ -59,7 +66,7 @@ export class AdminCsvController {
   @Roles('admin')
   @ApiOperation({
     summary: 'Import products from a CSV file',
-    description: `${IMPORT_DESCRIPTION} A products file names its category, brand, manufacturer and ingredients by id, slug or exact name, species and pack units by code or name; lists separate items with a semicolon, ingredients as "name: strength". A status column of published publishes the row once it is complete, draft takes it off the storefront.`,
+    description: `${IMPORT_DESCRIPTION} A products file names its category, brand, manufacturer and ingredients by id, slug or exact name, species and pack units by code or name; lists separate items with a semicolon, ingredients as "name: strength". A status column of published publishes the row once it is complete, draft takes it off the storefront. An id or barcode of a product since merged into another changes that product. The images column lists pictures separated by semicolons: keys of product_image uploads or the links an export wrote are attached (a picture the product has is left as it is), and http(s) addresses on other sites are fetched by the worker after the import (imagesQueued, followed at GET /v1/admin/catalog/image-fetches); a file never removes a picture. A new row whose name is close to a product already there goes through with a catalog.possible_duplicate warning naming that product.`,
   })
   @ApiOkResponse({
     description: 'What the import did, or would do.',
@@ -69,7 +76,44 @@ export class AdminCsvController {
     @Body({ schema: CatalogImportRequest }) body: z.infer<typeof CatalogImportRequest>,
     @CurrentUser() principal: Principal,
   ): Promise<z.infer<typeof CatalogImportResultResponse>> {
-    return this.imports.importProducts(body.uploadKey, body.mode, principal.userId);
+    return this.imports.importProducts(
+      body.uploadKey,
+      body.mode,
+      principal.userId,
+      this.language(),
+    );
+  }
+
+  @Get('image-fetches')
+  @Roles('ops')
+  @ApiOperation({
+    summary: 'List the pictures an import left for the worker to fetch',
+    description:
+      'Every address a products file named, newest first, with whether the worker fetched it (done, with the image attached to the product), could not (failed, with the reason) or has not yet (queued). Filter by product or status.',
+  })
+  @ApiOkResponse({ description: 'A page of fetches.', standardSchema: ImageFetchListResponse })
+  async listImageFetches(
+    @Query({ schema: ImageFetchListQuery }) query: z.infer<typeof ImageFetchListQuery>,
+  ): Promise<z.infer<typeof ImageFetchListResponse>> {
+    const page = await this.fetches.list(query);
+    return {
+      fetches: await Promise.all(
+        page.fetches.map(async (fetch) => ({
+          id: fetch.id,
+          productId: fetch.productId,
+          sourceUrl: fetch.sourceUrl,
+          position: fetch.position,
+          status: fetch.status,
+          storageKey: fetch.storageKey,
+          url: fetch.storageKey === null ? null : await this.imageUrls.url(fetch.storageKey),
+          failure: fetch.failure,
+          requestedBy: fetch.requestedBy,
+          createdAt: fetch.createdAt.toISOString(),
+          finishedAt: fetch.finishedAt?.toISOString() ?? null,
+        })),
+      ),
+      nextCursor: page.nextCursor,
+    };
   }
 
   @Post('imports/terms/:kind')

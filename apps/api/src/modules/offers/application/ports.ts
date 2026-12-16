@@ -70,6 +70,10 @@ export interface OffersRepository {
   ): Promise<Offer | undefined>;
   /** The next number for an event of the offer; grows with every event and never touches `version`. */
   nextEventSequence(id: string): Promise<number>;
+  /** Every offer on the product, withdrawn too: what a merge moves. */
+  listByProduct(productId: string): Promise<readonly Offer[]>;
+  /** Puts the offer on another product (the one its product was merged into); bumps `version`. */
+  moveToProduct(id: string, productId: string, now: Date): Promise<Offer | undefined>;
 }
 
 export interface PriceTiersRepository {
