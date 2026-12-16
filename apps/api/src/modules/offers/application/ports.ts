@@ -4,6 +4,7 @@ import type { PublishInput } from '../../../shared/events/module-outbox.js';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { Offer, OfferStatus, PriceTier, StockLevel } from '../domain/offer.js';
 import type { SellerCopy } from '../domain/seller-copy.js';
+import type { ReservationStatus, StockChange, StockReservation } from '../domain/reservation.js';
 import type { StockReceipt } from '../domain/stock-receipt.js';
 
 export interface NewOffer {
@@ -92,6 +93,35 @@ export interface StockRepository {
   setThreshold(offerId: string, lowStockThreshold: number, now: Date): Promise<StockLevel>;
   /** After a receipt of own stock: the new count and the weighted average cost together. */
   receive(offerId: string, onHand: number, averageCost: Money, now: Date): Promise<StockLevel>;
+  /**
+   * Raises `reserved` by `quantity` only while that many packs are available (architecture doc,
+   * "Stock": `WHERE on_hand - reserved >= quantity`); undefined when they are not, or when the
+   * offer has no stock row. The row stays locked for the transaction.
+   */
+  reserve(offerId: string, quantity: number, now: Date): Promise<StockLevel | undefined>;
+  /** Adds the signed changes to the counters, for the reservations a step moved. */
+  adjust(offerId: string, change: StockChange, now: Date): Promise<StockLevel>;
+}
+
+export interface NewStockReservation {
+  readonly orderId: string;
+  readonly orderLineId: string;
+  readonly offerId: string;
+  readonly quantity: number;
+}
+
+/** The reservations: inserted held, then moved by status, never deleted. */
+export interface StockReservationsRepository {
+  insert(reservation: NewStockReservation): Promise<StockReservation>;
+  /** The order's rows, in offer order. */
+  listForOrder(orderId: string): Promise<readonly StockReservation[]>;
+  /** Moves the order's rows in `from` to `to` and answers them in offer order; none when nothing is left to move. */
+  move(
+    orderId: string,
+    from: ReservationStatus,
+    to: ReservationStatus,
+    now: Date,
+  ): Promise<readonly StockReservation[]>;
 }
 
 export interface NewStockReceipt {
@@ -199,3 +229,4 @@ export const EVENT_PUBLISHER = Symbol('EventPublisher');
 export const STOCK_RECEIPTS_REPOSITORY = Symbol('StockReceiptsRepository');
 export const LANGUAGE_ORDER = Symbol('LanguageOrder');
 export const IMPORT_FILES = Symbol('ImportFiles');
+export const STOCK_RESERVATIONS_REPOSITORY = Symbol('StockReservationsRepository');

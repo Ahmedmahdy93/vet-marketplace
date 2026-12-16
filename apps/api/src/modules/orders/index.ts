@@ -5,3 +5,26 @@
  * another module reaches into it.
  */
 export { OrdersModule } from './orders.module.js';
+/** Placing one seller's order from a checkout, inside the checkout's transaction; bind a port with `useExisting: OrderPlacement`. */
+export {
+  OrderPlacement,
+  type PlaceOrderInput,
+  type PlaceOrderLineInput,
+  type PlacedOrder,
+} from './application/order-placement.js';
+/** Reading orders from the buyer's or the seller's side; bind a port with `useExisting: OrderReads`. */
+export {
+  OrderReads,
+  type OrderPage,
+  type OrderSummary,
+  type OrderView,
+} from './application/order-reads.js';
+export type {
+  Order,
+  OrderLine,
+  OrderStatus,
+  OrderTotals,
+  PaymentMethod,
+  ShipTo,
+  StatusChange,
+} from './domain/order.js';

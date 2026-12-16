@@ -48,12 +48,31 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       const client = new pg.Client(masterConfig());
       await client.connect();
       try {
+        await untilNoSessions(client, name);
         await client.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
       } finally {
         await client.end();
       }
     },
   };
+}
+
+/**
+ * Waits (up to five seconds) until no session is connected to the database. `pool.end()` resolves
+ * once the clients have been told to close, not once the server has let them go, so a FORCE drop
+ * right after `app.close()` could terminate a session still closing, and the client, which has no
+ * listener any more, would surface that as an uncaught 57P01 error.
+ */
+async function untilNoSessions(client: pg.Client, database: string): Promise<void> {
+  const deadline = Date.now() + 5_000;
+  for (;;) {
+    const { rows } = await client.query<{ count: string }>(
+      'SELECT count(*) AS count FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()',
+      [database],
+    );
+    if (rows[0]?.count === '0' || Date.now() >= deadline) return;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
 }
 
 /** Stands in for a module's repository: holds the handle that `DatabaseModule.forModule` gives the module. */

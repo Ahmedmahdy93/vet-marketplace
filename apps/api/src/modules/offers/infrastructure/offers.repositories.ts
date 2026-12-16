@@ -7,6 +7,7 @@ import type { ModuleDatabase } from '../../../shared/database/module-database.js
 import type {
   NewOffer,
   NewStockReceipt,
+  NewStockReservation,
   OfferChanges,
   OfferFilter,
   OffersRepository,
@@ -15,6 +16,7 @@ import type {
   StockReceiptFilter,
   StockReceiptsRepository,
   StockRepository,
+  StockReservationsRepository,
 } from '../application/ports.js';
 import {
   isOfferStatus,
@@ -29,8 +31,22 @@ import {
   type SellerCopy,
   type SellerZone,
 } from '../domain/seller-copy.js';
+import {
+  inOfferOrder,
+  isReservationStatus,
+  type ReservationStatus,
+  type StockChange,
+  type StockReservation,
+} from '../domain/reservation.js';
 import type { StockReceipt } from '../domain/stock-receipt.js';
-import type { DB, PriceTiers, Sellers, SellerZones, StockLevels } from './database.types.js';
+import type {
+  DB,
+  PriceTiers,
+  Sellers,
+  SellerZones,
+  StockLevels,
+  StockReservations as StockReservationRows,
+} from './database.types.js';
 
 /** Every column of an offer row, with the expiry dates as text so no time zone moves them. */
 const OFFER_COLUMNS = [
@@ -431,6 +447,89 @@ export class KyselyStockRepository implements StockRepository {
       .executeTakeFirstOrThrow();
     return toStock(row);
   }
+
+  async reserve(offerId: string, quantity: number, now: Date): Promise<StockLevel | undefined> {
+    const row = await this.db.query
+      .updateTable('stockLevels')
+      .set({ reserved: sql<number>`reserved + ${quantity}`, updatedAt: now })
+      .where('offerId', '=', offerId)
+      .where(sql<number>`on_hand - reserved`, '>=', quantity)
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toStock(row);
+  }
+
+  async adjust(offerId: string, change: StockChange, now: Date): Promise<StockLevel> {
+    const row = await this.db.query
+      .updateTable('stockLevels')
+      .set({
+        onHand: sql<number>`on_hand + ${change.onHand}`,
+        reserved: sql<number>`reserved + ${change.reserved}`,
+        updatedAt: now,
+      })
+      .where('offerId', '=', offerId)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toStock(row);
+  }
+}
+
+export class KyselyStockReservationsRepository implements StockReservationsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async insert(reservation: NewStockReservation): Promise<StockReservation> {
+    const row = await this.db.query
+      .insertInto('stockReservations')
+      .values({
+        orderId: reservation.orderId,
+        orderLineId: reservation.orderLineId,
+        offerId: reservation.offerId,
+        quantity: reservation.quantity,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toReservation(row);
+  }
+
+  async listForOrder(orderId: string): Promise<readonly StockReservation[]> {
+    const rows = await this.db.query
+      .selectFrom('stockReservations')
+      .selectAll()
+      .where('orderId', '=', orderId)
+      .orderBy('offerId')
+      .execute();
+    return rows.map(toReservation);
+  }
+
+  async move(
+    orderId: string,
+    from: ReservationStatus,
+    to: ReservationStatus,
+    now: Date,
+  ): Promise<readonly StockReservation[]> {
+    const rows = await this.db.query
+      .updateTable('stockReservations')
+      .set({ status: to, updatedAt: now })
+      .where('orderId', '=', orderId)
+      .where('status', '=', from)
+      .returningAll()
+      .execute();
+    return inOfferOrder(rows.map(toReservation));
+  }
+}
+
+function toReservation(row: Selectable<StockReservationRows>): StockReservation {
+  if (!isReservationStatus(row.status)) throw new Error(`Unknown reservation status ${row.status}`);
+  return {
+    id: row.id,
+    offerId: row.offerId,
+    orderId: row.orderId,
+    orderLineId: row.orderLineId,
+    quantity: row.quantity,
+    status: row.status,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
 }
 
 /** Every column of a receipt, the day as text so no time zone moves it. */

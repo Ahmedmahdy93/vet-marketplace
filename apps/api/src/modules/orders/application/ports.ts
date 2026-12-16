@@ -1,0 +1,185 @@
+import type { Money, Percent } from '@vet/money';
+import type { Principal } from '../../../shared/auth/principal.js';
+import type { PublishInput } from '../../../shared/events/module-outbox.js';
+import type { CommissionRate } from '../../commission/index.js';
+import type { TaxCategory } from '../../platform/index.js';
+import type {
+  CommissionSourceRef,
+  LineName,
+  Order,
+  OrderLine,
+  OrderStatus,
+  OrderTotals,
+  PaymentMethod,
+  ShipTo,
+  StatusActorKind,
+  StatusChange,
+} from '../domain/order.js';
+
+export interface NewOrder {
+  readonly id: string;
+  readonly number: string;
+  readonly checkoutId: string;
+  readonly checkoutPosition: number;
+  readonly organizationId: string;
+  readonly organizationName: string;
+  readonly sellerId: string;
+  readonly sellerName: string;
+  readonly sellerIsPlatform: boolean;
+  readonly paymentMethod: PaymentMethod;
+  readonly deliveryFee: Money;
+  readonly roundingAmount: Money;
+  readonly shipTo: ShipTo;
+  readonly sellerTaxNumber: string | null;
+  readonly buyerTaxNumber: string | null;
+  readonly placedBy: string;
+}
+
+export interface NewOrderLine {
+  readonly id: string;
+  readonly orderId: string;
+  readonly position: number;
+  readonly offerId: string;
+  readonly quoteId: string | null;
+  readonly productId: string;
+  readonly categoryId: string;
+  readonly itemCode: string | null;
+  readonly packQuantity: number | null;
+  readonly packUnit: string | null;
+  readonly quantity: number;
+  readonly listUnitPrice: Money;
+  readonly unitPrice: Money;
+  readonly tierMinQuantity: number | null;
+  readonly taxCategory: string;
+  readonly vatPercent: Percent | null;
+  readonly vatAmount: Money | null;
+  readonly commissionPercent: Percent;
+  readonly commissionAmount: Money;
+  readonly commissionSource: CommissionSourceRef;
+  readonly unitCost: Money | null;
+  readonly names: readonly LineName[];
+}
+
+export interface NewStatusChange {
+  readonly orderId: string;
+  readonly fromStatus: OrderStatus | null;
+  readonly toStatus: OrderStatus;
+  readonly actorKind: StatusActorKind;
+  readonly changedBy: string | null;
+  readonly reason: string | null;
+}
+
+export interface OrderFilter {
+  readonly status?: OrderStatus | undefined;
+  /** The last id of the previous page. */
+  readonly cursor?: string | undefined;
+  readonly limit: number;
+}
+
+/** Orders, lines and the status history: lines and history are inserted and read, never changed. */
+export interface OrdersRepository {
+  /** The checkout's number, drawn from the sequence the first time the checkout asks. */
+  checkoutNumber(checkoutId: string): Promise<bigint>;
+  countForCheckout(checkoutId: string): Promise<number>;
+  insert(order: NewOrder): Promise<Order>;
+  /** Inserts the lines with their names; answers them by position. */
+  insertLines(lines: readonly NewOrderLine[]): Promise<readonly OrderLine[]>;
+  insertStatusChange(change: NewStatusChange): Promise<StatusChange>;
+  find(orderId: string): Promise<Order | undefined>;
+  /** Newest first, `limit + 1` rows at most so the caller knows whether a next page exists. */
+  listForOrganization(organizationId: string, filter: OrderFilter): Promise<readonly Order[]>;
+  listForSeller(sellerId: string, filter: OrderFilter): Promise<readonly Order[]>;
+  /** The orders' lines with their names, by position. */
+  linesOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, readonly OrderLine[]>>;
+  /** The order_totals view. */
+  totalsOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, OrderTotals>>;
+  /** Oldest first. */
+  statusChangesOf(orderId: string): Promise<readonly StatusChange[]>;
+}
+
+/** A product as the snapshot copies it. */
+export interface SnapshotProduct {
+  readonly id: string;
+  readonly categoryId: string;
+  readonly barcode: string | null;
+  readonly packQuantity: number | null;
+  readonly packUnitCode: string | null;
+  /** A Platform tax category code. */
+  readonly taxCategory: string;
+  readonly translations: readonly { readonly languageCode: string; readonly name: string }[];
+}
+
+/** Catalog's products, bound to `CatalogProducts`: what a line freezes about its product. */
+export interface ProductSnapshots {
+  list(filter: {
+    readonly ids: readonly string[];
+    readonly includeDeleted: boolean;
+    readonly limit: number;
+  }): Promise<{ readonly products: readonly SnapshotProduct[] }>;
+}
+
+/** Platform's VAT rates, bound to `TaxRates`: the percent of a tax category today. */
+export interface TaxRateSource {
+  isKnown(code: string): code is TaxCategory;
+  percentOn(category: TaxCategory): Promise<Percent | undefined>;
+}
+
+/** Commission's rates, bound to `CommissionRates`: the percent in effect for each category of a seller's sale. */
+export interface CommissionSource {
+  ratesFor(
+    sellerId: string,
+    categoryIds: readonly (string | null)[],
+    at: Date,
+  ): Promise<ReadonlyMap<string | null, CommissionRate>>;
+  commissionOn(lineTotal: Money, percent: Percent): Money;
+}
+
+/** Sellers' directory, bound to `SellerDirectory`: the store as an order copies it. */
+export interface SellerSource {
+  find(
+    sellerId: string,
+  ): Promise<
+    { readonly id: string; readonly name: string; readonly isPlatform: boolean } | undefined
+  >;
+  billingDetails(sellerId: string): Promise<{ readonly taxNumber: string } | undefined>;
+}
+
+/** Organizations' directory, bound to `OrganizationDirectory`: the buyer as an order copies it, and the address it ships to. */
+export interface OrganizationSource {
+  find(
+    organizationId: string,
+  ): Promise<
+    { readonly id: string; readonly name: string; readonly taxNumber: string | null } | undefined
+  >;
+  address(organizationId: string, addressId: string): Promise<ShipTo | undefined>;
+}
+
+/** Organizations' ownership check: 404 for a stranger, 403 for a member without the role. */
+export interface OrganizationAccessPort {
+  require(principal: Principal, organizationId: string, role?: 'owner'): Promise<unknown>;
+}
+
+/** Sellers' ownership check: 404 for a stranger, 403 for a member without the role. */
+export interface SellerAccessPort {
+  require(principal: Principal, sellerId: string, role?: 'owner'): Promise<unknown>;
+}
+
+/** Platform's languages: the order to try when picking a name for a response. */
+export interface LanguageOrder {
+  order(requested: string): Promise<readonly string[]>;
+}
+
+export interface EventPublisher {
+  publish<Payload extends Record<string, unknown>>(input: PublishInput<Payload>): Promise<string>;
+}
+
+export const ORDERS_REPOSITORY = Symbol('OrdersRepository');
+export const PRODUCT_SNAPSHOTS = Symbol('ProductSnapshots');
+export const TAX_RATE_SOURCE = Symbol('TaxRateSource');
+export const COMMISSION_SOURCE = Symbol('CommissionSource');
+export const SELLER_SOURCE = Symbol('SellerSource');
+export const ORGANIZATION_SOURCE = Symbol('OrganizationSource');
+export const ORGANIZATION_ACCESS = Symbol('OrganizationAccessPort');
+export const SELLER_ACCESS = Symbol('SellerAccessPort');
+export const LANGUAGE_ORDER = Symbol('LanguageOrder');
+export const EVENT_PUBLISHER = Symbol('EventPublisher');

@@ -211,13 +211,16 @@ import {
     },
     {
       provide: OrganizationDirectory,
-      useFactory: (organizations: OrganizationsRepository, members: MembersRepository) =>
-        new OrganizationDirectory(organizations, members),
-      inject: [ORGANIZATIONS_REPOSITORY, MEMBERS_REPOSITORY],
+      useFactory: (
+        organizations: OrganizationsRepository,
+        members: MembersRepository,
+        addresses: AddressesRepository,
+      ) => new OrganizationDirectory(organizations, members, addresses),
+      inject: [ORGANIZATIONS_REPOSITORY, MEMBERS_REPOSITORY, ADDRESSES_REPOSITORY],
     },
     OnUserErased,
     OrganizationScope,
   ],
-  exports: [BuyerVerification, OrganizationDirectory],
+  exports: [BuyerVerification, OrganizationDirectory, OrganizationAccess],
 })
 export class OrganizationsModule {}

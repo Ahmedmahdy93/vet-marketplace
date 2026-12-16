@@ -187,11 +187,41 @@ function eachModule(args) {
   }
 }
 
-/** Drops every object in every module schema (the schemas themselves stay), last module first. */
+/**
+ * Liquibase's drop-all leaves types behind, so a module's DOMAINs (such as orders.order_status)
+ * would make the next migration fail with "type already exists": drop them too.
+ * @param {string} module
+ */
+function dropDomains(module) {
+  if (!/^[a-z_]+$/.test(module)) {
+    console.error(`Unexpected module name "${module}"`);
+    process.exit(2);
+  }
+  const sql = [
+    'DO $$',
+    'DECLARE d record;',
+    'BEGIN',
+    '  FOR d IN',
+    '    SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace',
+    `    WHERE n.nspname = '${module}' AND t.typtype = 'd'`,
+    '  LOOP',
+    `    EXECUTE format('DROP DOMAIN %I.%I CASCADE', '${module}', d.typname);`,
+    '  END LOOP;',
+    'END $$',
+  ].join('\n');
+  // The block holds semicolons, so the statement delimiter must be one the block never uses.
+  liquibase(moduleTarget(module), ['execute-sql', `--sql=${sql}`, '--delimiter=@@']);
+}
+
+/**
+ * Drops every object in every module schema (the schemas themselves stay), last module first:
+ * Liquibase's drop-all for tables, views, sequences and functions, then the schema's domains.
+ */
 function dropModules() {
   for (const module of [...MODULES].reverse()) {
     console.log(`== drop ${module}`);
     liquibase(moduleTarget(module), ['drop-all', '--force', `--schemas=${module}`]);
+    dropDomains(module);
   }
 }
 

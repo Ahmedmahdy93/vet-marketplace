@@ -43,12 +43,15 @@ import {
   type SellerLookup,
   STOCK_RECEIPTS_REPOSITORY,
   STOCK_REPOSITORY,
+  STOCK_RESERVATIONS_REPOSITORY,
   type StockReceiptsRepository,
   type StockRepository,
+  type StockReservationsRepository,
 } from './application/ports.js';
 import { SellerCopies } from './application/seller-copies.js';
 import { SellerOffers } from './application/seller-offers.js';
 import { StockReceipts } from './application/stock-receipts.js';
+import { StockReservations } from './application/stock-reservations.js';
 import type { DB } from './infrastructure/database.types.js';
 import {
   KyselyOffersRepository,
@@ -56,6 +59,7 @@ import {
   KyselySellerCopiesRepository,
   KyselyStockReceiptsRepository,
   KyselyStockRepository,
+  KyselyStockReservationsRepository,
 } from './infrastructure/offers.repositories.js';
 import { OnProductMerged } from './infrastructure/on-product-merged.js';
 import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
@@ -63,9 +67,10 @@ import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
 /**
  * Offers module. Owns the `offers` database schema; no other module may read its tables.
  * Owns: seller offers on products (price, tiers, MOQ, lead time, expiry window, note), stock
- * levels, the receipts of the platform's own stock, the offers CSV files, and read copies of
- * each seller's status, score and delivery zones. Publishes: OfferChanged (the whole offer and
- * the governorates where it passes), StockLow, AuditRecorded (receipts). Consumes:
+ * levels and the reservations checkout holds on them, the receipts of the platform's own stock,
+ * the offers CSV files, and read copies of each seller's status, score and delivery zones.
+ * Publishes: OfferChanged (the whole offer and the governorates where it passes), StockLow,
+ * AuditRecorded (receipts). Consumes:
  * sellers.SellerUpdated|SellerApproved|SellerSuspended|SellerReinstated|SellerClosed (the seller
  * copies) and catalog.ProductMerged (the duplicate's offers move to the product that stays). Asks Sellers
  * who may act for a seller (`SellerAccess`) and whether it is active (`SellerDirectory`), Catalog
@@ -111,6 +116,11 @@ import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
     {
       provide: STOCK_RECEIPTS_REPOSITORY,
       useFactory: (db: ModuleDatabase<DB>) => new KyselyStockReceiptsRepository(db),
+      inject: [ModuleDatabase],
+    },
+    {
+      provide: STOCK_RESERVATIONS_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyStockReservationsRepository(db),
       inject: [ModuleDatabase],
     },
     { provide: SELLER_ACCESS, useExisting: SellerAccess },
@@ -207,6 +217,23 @@ import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
       ],
     },
     {
+      provide: StockReservations,
+      useFactory: (
+        offers: OffersRepository,
+        stock: StockRepository,
+        reservations: StockReservationsRepository,
+        uow: UnitOfWork,
+        events: OfferEvents,
+      ) => new StockReservations(offers, stock, reservations, uow, events),
+      inject: [
+        OFFERS_REPOSITORY,
+        STOCK_REPOSITORY,
+        STOCK_RESERVATIONS_REPOSITORY,
+        UNIT_OF_WORK,
+        OfferEvents,
+      ],
+    },
+    {
       provide: OfferExport,
       useFactory: (
         offers: OffersRepository,
@@ -237,6 +264,6 @@ import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
     OnProductMerged,
     OfferScope,
   ],
-  exports: [OfferCatalog],
+  exports: [OfferCatalog, StockReservations],
 })
 export class OffersModule {}

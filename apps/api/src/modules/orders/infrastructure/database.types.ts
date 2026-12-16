@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,84 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface CheckoutNumbers {
+  checkoutId: string;
+  createdAt: Generated<Timestamp>;
+  number: Generated<Int8>;
+}
+
+export interface OrderLines {
+  categoryId: string;
+  commissionAmount: DecimalString;
+  commissionPercent: DecimalString;
+  commissionSourceId: string | null;
+  commissionSourceKind: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  itemCode: string | null;
+  lineTotal: Generated<DecimalString | null>;
+  listUnitPrice: DecimalString;
+  offerId: string;
+  orderId: string;
+  packQuantity: number | null;
+  packUnit: string | null;
+  position: number;
+  productId: string;
+  quantity: number;
+  quoteId: string | null;
+  taxCategory: string;
+  tierMinQuantity: number | null;
+  unitCost: DecimalString | null;
+  unitPrice: DecimalString;
+  vatAmount: DecimalString | null;
+  vatPercent: DecimalString | null;
+}
+
+export interface OrderLineTranslations {
+  languageCode: string;
+  orderLineId: string;
+  productName: string;
+}
+
+export interface Orders {
+  buyerTaxNumber: string | null;
+  checkoutId: string;
+  checkoutPosition: number;
+  createdAt: Generated<Timestamp>;
+  deliveryFee: Generated<DecimalString>;
+  id: Generated<string>;
+  number: string;
+  organizationId: string;
+  organizationName: string;
+  paymentMethod: string;
+  placedAt: Generated<Timestamp>;
+  placedBy: string;
+  roundingAmount: Generated<DecimalString>;
+  sellerId: string;
+  sellerIsPlatform: Generated<boolean>;
+  sellerName: string;
+  sellerTaxNumber: string | null;
+  shipToAddressLine: string;
+  shipToCity: string;
+  shipToContactName: string;
+  shipToPhone: string;
+  shipToRegionCode: string;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface OrderTotals {
+  commissionTotal: DecimalString | null;
+  deliveryFee: DecimalString | null;
+  lineCount: number | null;
+  linesTotal: DecimalString | null;
+  orderId: string | null;
+  roundingAmount: DecimalString | null;
+  totalDue: DecimalString | null;
+  vatTotal: DecimalString | null;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -48,7 +127,24 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface StatusChanges {
+  actorKind: string;
+  changedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  fromStatus: string | null;
+  id: Generated<string>;
+  orderId: string;
+  reason: string | null;
+  toStatus: string;
+}
+
 export interface DB {
+  checkoutNumbers: CheckoutNumbers;
+  orderLines: OrderLines;
+  orderLineTranslations: OrderLineTranslations;
+  orders: Orders;
+  orderTotals: OrderTotals;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  statusChanges: StatusChanges;
 }

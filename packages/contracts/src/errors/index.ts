@@ -5,6 +5,7 @@ import { commission } from './commission.js';
 import { identity } from './identity.js';
 import { notifications } from './notifications.js';
 import { offers } from './offers.js';
+import { orders } from './orders.js';
 import { organizations } from './organizations.js';
 import { platform } from './platform.js';
 import { search } from './search.js';
@@ -22,6 +23,7 @@ export const catalogs = {
   identity,
   notifications,
   offers,
+  orders,
   organizations,
   platform,
   search,
