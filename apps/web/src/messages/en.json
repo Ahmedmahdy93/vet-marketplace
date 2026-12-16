@@ -2026,7 +2026,7 @@
       "answer": {
         "title": "Answer the claim",
         "change": "Change your answer",
-        "intro": "The buyer reads your answer and can dispute it for 7 days, and then the platform team decides. Settle the refund or the replacement with the buyer directly.",
+        "intro": "The buyer reads your answer and has 7 days to dispute it; the platform team decides a disputed claim. Settle the refund or the replacement with the buyer directly.",
         "resolution": "Your answer",
         "refundAmount": "Refund (EGP)",
         "refundAmountHint": "At most {ceiling}: the packs claimed at the price paid.",
