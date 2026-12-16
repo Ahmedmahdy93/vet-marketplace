@@ -10,6 +10,7 @@ import {
 } from './messages.js';
 import { normalizeDeep, normalizeText } from './normalize.js';
 import { parseAcceptLanguage, resolveLanguage } from './resolve-language.js';
+import { languageOfText } from './script.js';
 
 describe('languages', () => {
   it('reads primary subtags and directions', () => {
@@ -19,6 +20,16 @@ describe('languages', () => {
     expect(directionOf('en')).toBe('ltr');
     expect(localeTag('ar')).toBe('ar-EG-u-nu-latn');
     expect(localeTag('ar', 'arab')).toBe('ar-EG-u-nu-arab');
+  });
+});
+
+describe('languageOfText', () => {
+  it('tells the language of written text from its script', () => {
+    expect(languageOfText('مستلزمات بيطرية من القاهرة')).toBe('ar');
+    expect(languageOfText('Vet supplies from Cairo')).toBe('en');
+    expect(languageOfText('مستلزمات Vet من القاهرة')).toBe('ar');
+    expect(languageOfText('Vitamin E 50 mg للحيوانات')).toBe('en');
+    expect(languageOfText('12345')).toBe('ar');
   });
 });
 

@@ -1,5 +1,5 @@
 import { DomainError } from '@vet/contracts';
-import type { Language } from '@vet/i18n';
+import { type Language, languageOfText } from '@vet/i18n';
 import { Money } from '@vet/money';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
@@ -9,7 +9,6 @@ import {
   type DeliveryZone,
   describeZones,
   flattenSeller,
-  languageOfText,
   type MemberRole,
   normalizeTaxNumber,
   type Seller,

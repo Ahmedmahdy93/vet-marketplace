@@ -26,3 +26,4 @@ export {
   type MessageParams,
 } from './messages.js';
 export { fallbackOrder, pickTranslation, type Translated } from './translations.js';
+export { languageOfText } from './script.js';

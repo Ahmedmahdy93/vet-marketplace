@@ -1,0 +1,7 @@
+# Personal data in the offers schema and what erasure does to each column (architecture doc,
+# "Data protection"). The schema holds offers and stock of businesses and a read copy of each
+# seller's public state; nothing in it belongs to a person, so an erased account changes nothing here.
+columns:
+  sellers.name:
+    erasure: keep
+    note: The store name buyers see, copied from Sellers. A business's, not a person's.
