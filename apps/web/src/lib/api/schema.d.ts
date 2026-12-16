@@ -1628,7 +1628,7 @@ export interface paths {
         };
         /**
          * Published products
-         * @description Newest first, in the response language, with the main image and the names of the category, brand and pack unit. Filter by category (a top-level one includes its sub-categories), brand or species; page with nextCursor. Offers, prices and search come with the storefront.
+         * @description Newest first, in the response language, with the main image and the names of the category, brand and pack unit. Filter by category (a top-level one includes its sub-categories), brand or species, or ask for particular products by ids; page with nextCursor. Offers, prices and search come with the storefront.
          */
         get: operations["catalog.listProducts"];
         put?: never;
@@ -9483,6 +9483,8 @@ export interface operations {
                 /** @description A category; a top-level one includes its sub-categories. */
                 categoryId?: string;
                 cursor?: string;
+                /** @description Up to 100 product ids, comma-separated: the products another screen points at, such as a seller's offers. Unpublished ones are left out. */
+                ids?: string;
                 /** @description The response language. Without it, Accept-Language decides, then Arabic. */
                 lang?: "ar" | "en";
                 limit?: number;

@@ -707,6 +707,15 @@ export const ProductListQuery = z.strictObject({
   }),
   brandId: z.uuid().optional(),
   speciesCode: TermCode.optional(),
+  ids: z
+    .string()
+    .meta({
+      description:
+        "Up to 100 product ids, comma-separated: the products another screen points at, such as a seller's offers. Unpublished ones are left out.",
+    })
+    .transform((value) => value.split(','))
+    .pipe(z.array(z.uuid()).min(1).max(100))
+    .optional(),
   cursor: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(24),
 });

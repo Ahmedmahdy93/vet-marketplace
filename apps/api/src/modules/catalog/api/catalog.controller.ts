@@ -156,7 +156,7 @@ export class CatalogController {
   @ApiOperation({
     summary: 'Published products',
     description:
-      'Newest first, in the response language, with the main image and the names of the category, brand and pack unit. Filter by category (a top-level one includes its sub-categories), brand or species; page with nextCursor. Offers, prices and search come with the storefront.',
+      'Newest first, in the response language, with the main image and the names of the category, brand and pack unit. Filter by category (a top-level one includes its sub-categories), brand or species, or ask for particular products by ids; page with nextCursor. Offers, prices and search come with the storefront.',
   })
   @ApiOkResponse({ description: 'A page of products.', standardSchema: ProductListResponse })
   async listProducts(

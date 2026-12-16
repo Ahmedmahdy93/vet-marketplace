@@ -14040,7 +14040,7 @@
     },
     "/v1/catalog/products": {
       "get": {
-        "description": "Newest first, in the response language, with the main image and the names of the category, brand and pack unit. Filter by category (a top-level one includes its sub-categories), brand or species; page with nextCursor. Offers, prices and search come with the storefront.",
+        "description": "Newest first, in the response language, with the main image and the names of the category, brand and pack unit. Filter by category (a top-level one includes its sub-categories), brand or species, or ask for particular products by ids; page with nextCursor. Offers, prices and search come with the storefront.",
         "operationId": "catalog.listProducts",
         "parameters": [
           {
@@ -14072,6 +14072,16 @@
             "schema": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9_]{0,30}$"
+            }
+          },
+          {
+            "name": "ids",
+            "required": false,
+            "in": "query",
+            "description": "Up to 100 product ids, comma-separated: the products another screen points at, such as a seller's offers. Unpublished ones are left out.",
+            "schema": {
+              "type": "string",
+              "description": "Up to 100 product ids, comma-separated: the products another screen points at, such as a seller's offers. Unpublished ones are left out."
             }
           },
           {

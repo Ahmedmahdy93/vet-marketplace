@@ -13,18 +13,23 @@ import {
   TERM_KINDS,
 } from './forms';
 
+export {
+  CSV_TYPES,
+  csvContentType,
+  IMPORT_MODES,
+  importErrors,
+  isImportMode,
+  MAX_IMPORT_BYTES,
+} from '@/lib/csv-import';
+export type { ImportError, ImportMode } from '@/lib/csv-import';
+
 export type ImportResult = components['schemas']['CatalogImportResult'];
-export type ImportMode = ImportResult['mode'];
 export type ProductExportQuery = NonNullable<
   paths['/v1/admin/catalog/exports/products']['get']['parameters']['query']
 >;
 export type TermExportQuery = NonNullable<
   paths['/v1/admin/catalog/exports/terms/{kind}']['get']['parameters']['query']
 >;
-
-export const IMPORT_MODES = ['validate', 'apply'] as const satisfies readonly ImportMode[];
-export const isImportMode = (value: unknown): value is ImportMode =>
-  typeof value === 'string' && (IMPORT_MODES as readonly string[]).includes(value);
 
 /** Products, or one kind of term; the path names of the API's routes. */
 export const IMPORT_TARGETS = ['products', ...TERM_KINDS] as const;
@@ -38,14 +43,7 @@ export const TARGET_KEYS = { products: 'products', ...KIND_KEYS } as const satis
   string
 >;
 
-/** What the `catalog_import` upload kind accepts: browsers report a .csv file in any of these ways. */
-export const CSV_TYPES = ['text/csv', 'application/vnd.ms-excel', 'text/plain'] as const;
-export const MAX_IMPORT_BYTES = 20 * 1_048_576;
 export const MAX_IMPORT_ROWS = 5000;
-
-/** A file's type for the upload policy: a .csv reported oddly, or not at all, is sent as text/csv. */
-export const csvContentType = (type: string): string =>
-  (CSV_TYPES as readonly string[]).includes(type) ? type : 'text/csv';
 
 export const importsPath = (): string => catalogPath('/imports');
 
@@ -126,29 +124,7 @@ export function productExportParams(params: URLSearchParams): ProductExportQuery
 
 export const termExportParams = (params: URLSearchParams): TermExportQuery => shared(params);
 
-export interface ImportError {
-  /** As a spreadsheet numbers it: the header is row 1. Absent for a problem with the whole file. */
-  readonly row: number | undefined;
-  readonly column: string | undefined;
-  readonly code: string;
-  readonly message: string;
-}
-
-const ROW_POINTER = /^\/rows\/(\d+)(?:\/([^/]+))?$/;
+export const CATALOG_IMPORT_INVALID = 'catalog.import_invalid';
 
 export const isImportInvalid = (problem: Problem): boolean =>
-  problem.code === 'catalog.import_invalid';
-
-/** The API's `errors[]` as table rows, by row then column; problems without a row come last. */
-export function importErrors(problem: Problem): ImportError[] {
-  const errors = (problem.errors ?? []).map((error) => {
-    const match = error.pointer === undefined ? null : ROW_POINTER.exec(error.pointer);
-    const row = match?.[1] === undefined ? undefined : Number(match[1]);
-    return { row, column: match?.[2], code: error.code, message: error.detail };
-  });
-  return errors.sort(
-    (a, b) =>
-      (a.row ?? Number.POSITIVE_INFINITY) - (b.row ?? Number.POSITIVE_INFINITY) ||
-      (a.column ?? '').localeCompare(b.column ?? ''),
-  );
-}
+  problem.code === CATALOG_IMPORT_INVALID;

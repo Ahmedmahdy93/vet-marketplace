@@ -96,6 +96,8 @@ export interface PublicProductFilter {
   readonly categoryId?: string | undefined;
   readonly brandId?: string | undefined;
   readonly speciesCode?: string | undefined;
+  /** Only these products, for a screen that points at them (such as a seller's offers). */
+  readonly ids?: readonly string[] | undefined;
   readonly cursor?: string | undefined;
   readonly limit: number;
 }
@@ -189,6 +191,7 @@ export class CatalogProducts {
       categoryIds,
       brandId: filter.brandId,
       speciesCode: filter.speciesCode,
+      ids: filter.ids,
       cursor: filter.cursor,
       limit: filter.limit,
     });

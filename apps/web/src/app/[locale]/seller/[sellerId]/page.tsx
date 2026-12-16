@@ -10,7 +10,12 @@ import { resolveLocale } from '@/i18n/server';
 import { isZeroAmount, price } from '@/lib/money';
 import { loadRegions } from '@/lib/region/server';
 import { latestReason, nextSteps, zoneNames } from '@/lib/seller/forms';
-import { loadMyMembers, loadMySeller, loadMyStatusChanges } from '@/lib/seller/server';
+import {
+  hasLiveOffer,
+  loadMyMembers,
+  loadMySeller,
+  loadMyStatusChanges,
+} from '@/lib/seller/server';
 
 interface PageProps {
   params: Promise<{ locale: string; sellerId: string }>;
@@ -27,11 +32,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SellerOverviewPage({ params }: PageProps) {
   const locale = await resolveLocale(params);
   const { sellerId } = await params;
-  const [seller, changes, members, regions, t, history, statuses, roles, format] =
+  const [seller, changes, members, liveOffer, regions, t, history, statuses, roles, format] =
     await Promise.all([
       loadMySeller(locale, sellerId),
       loadMyStatusChanges(locale, sellerId),
       loadMyMembers(locale, sellerId),
+      hasLiveOffer(locale, sellerId),
       loadRegions(locale),
       getTranslations('seller'),
       getTranslations('admin.sellers.history'),
@@ -40,7 +46,7 @@ export default async function SellerOverviewPage({ params }: PageProps) {
       getFormatter(),
     ]);
   const reason = latestReason(seller.status, changes);
-  const steps = nextSteps(seller, members.length);
+  const steps = nextSteps(seller, members.length, liveOffer);
   const newestFirst = [...changes].reverse();
   const region = regions.find((entry) => entry.code === seller.regionCode);
   const zones = zoneNames(seller.deliveryZones, regions);

@@ -10,6 +10,7 @@ import { TextareaField } from '@/components/forms/textarea-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { type FormStatus, IDLE } from '@/lib/forms';
+import type { ProductChoice } from '@/lib/seller/forms';
 import {
   MAX_LEAD_TIME_DAYS,
   MAX_NOTE_LENGTH,
@@ -19,15 +20,11 @@ import {
   type TierValues,
 } from '@/lib/sellers/forms';
 
-export interface ProductChoice {
-  readonly id: string;
-  readonly name: string;
-  readonly barcode: string | null;
-}
-
 export interface OfferFormProps {
   /** For a new offer: the published products the picker found (see the search box above it). */
   products?: readonly ProductChoice[] | undefined;
+  /** For a new offer: the product chosen before the page opened, such as an approved request's. */
+  productId?: string | undefined;
   /** Absent for a new offer. */
   offer?: (OfferValues & { readonly version: number }) | undefined;
   action: (state: FormStatus<OfferValues>, formData: FormData) => Promise<FormStatus<OfferValues>>;
@@ -58,12 +55,18 @@ const PRICE_PATTERN = String.raw`\d{1,13}(\.\d{1,2})?`;
  * An offer: the product (chosen once, for a new offer), the price per pack and the quantity
  * breaks, the fewest packs, the lead time, the expiry window of the stock and a note to buyers.
  * The tier rows live in state so they survive a failed submit as typed; prices stay the decimal
- * strings typed, and the API checks them.
+ * strings typed, and the API checks them. Staff and sellers share it: the words name no one.
  */
-export function OfferForm({ products, offer, action, readOnly = false }: OfferFormProps) {
+export function OfferForm({
+  products,
+  productId,
+  offer,
+  action,
+  readOnly = false,
+}: OfferFormProps) {
   const t = useTranslations('admin.offers.form');
   const [state, formAction] = useActionState(action, IDLE);
-  const saved = offer ?? EMPTY;
+  const saved = offer ?? { ...EMPTY, productId: productId ?? '' };
   const values: OfferValues = state.status === 'error' ? { ...saved, ...state.values } : saved;
   const fields = state.status === 'error' ? state.fields : {};
   const [rows, setRows] = useState<TierRow[]>(() =>
@@ -114,9 +117,9 @@ export function OfferForm({ products, offer, action, readOnly = false }: OfferFo
                         <span className="block truncate" lang={undefined}>
                           {product.name}
                         </span>
-                        {product.barcode !== null && (
-                          <span dir="ltr" className="block text-caption text-muted-foreground">
-                            {product.barcode}
+                        {product.caption !== null && (
+                          <span dir="auto" className="block text-caption text-muted-foreground">
+                            {product.caption}
                           </span>
                         )}
                       </span>
