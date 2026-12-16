@@ -7,3 +7,6 @@ databaseChangeLog:
   - include:
       file: changes/202612131400_offers.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/202612151000_stock_receipts.sql
+      relativeToChangelogFile: true

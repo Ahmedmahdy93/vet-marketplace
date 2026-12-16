@@ -2,11 +2,13 @@ import type { z } from 'zod';
 import type { BestOffer, PublicOffer } from '../application/offer-catalog.js';
 import type { OfferState } from '../application/offer-events.js';
 import { availableQuantity, type PriceTier, sellableRegions } from '../domain/offer.js';
+import type { StockReceipt } from '../domain/stock-receipt.js';
 import type {
   BestOfferResponse,
   OfferResponse,
   PriceTierResponse,
   SellerOfferResponse,
+  StockReceiptResponse,
 } from './schemas.js';
 
 function tierBody(tier: PriceTier): z.infer<typeof PriceTierResponse> {
@@ -84,5 +86,20 @@ export function bestOfferBody(entry: BestOffer): z.infer<typeof BestOfferRespons
             unitPrice: best.offer.unitPrice.toJSON(),
             inStock: best.inStock,
           },
+  };
+}
+
+export function stockReceiptBody(receipt: StockReceipt): z.infer<typeof StockReceiptResponse> {
+  return {
+    id: receipt.id,
+    offerId: receipt.offerId,
+    quantity: receipt.quantity,
+    unitCost: receipt.unitCost.toJSON(),
+    reference: receipt.reference,
+    receivedOn: receipt.receivedOn,
+    onHandAfter: receipt.onHandAfter,
+    averageCostAfter: receipt.averageCostAfter.toJSON(),
+    recordedBy: receipt.recordedBy,
+    createdAt: receipt.createdAt.toISOString(),
   };
 }

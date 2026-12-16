@@ -26,6 +26,16 @@ describe('Money.of', () => {
 });
 
 describe('arithmetic', () => {
+  it('divides by a whole quantity, rounding half away from zero to the stored precision', () => {
+    expect(m('100').dividedBy(3n).toJSON()).toBe('33.33333');
+    expect(m('100').dividedBy(3n, 2).toJSON()).toBe('33.33');
+    expect(m('1').dividedBy(8n, 2).toJSON()).toBe('0.13');
+    expect(m('-1').dividedBy(8n, 2).toJSON()).toBe('-0.13');
+    // A weighted average cost: 4 packs at 10 and 6 packs at 12 cost 11.20 each.
+    expect(m('10').times(4n).plus(m('12').times(6n)).dividedBy(10n).toJSON()).toBe('11.20');
+    expect(() => m('1').dividedBy(0n)).toThrow(MoneyError);
+  });
+
   it('adds and subtracts exactly, where floats would not', () => {
     expect(m('0.1').plus(m('0.2')).toJSON()).toBe('0.30');
     expect(m('1.10').minus(m('0.35')).toJSON()).toBe('0.75');

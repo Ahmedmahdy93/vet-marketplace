@@ -1,23 +1,28 @@
-import type { ErrorCode, ErrorParams, ValidationIssueCode } from '@vet/contracts';
-import { normalizeText } from '@vet/i18n';
+import { type CellError, cell, textCell } from '../../../shared/csv/cells.js';
+
+export {
+  type CellError,
+  cell,
+  choiceCell,
+  idCell,
+  integerCell,
+  normalizeColumn,
+  rowPointer,
+  splitList,
+  textCell,
+  UUID_PATTERN,
+} from '../../../shared/csv/cells.js';
 
 /**
  * What the catalog's CSV files share (architecture doc, "Admin editing": import and export by
  * entity id and language cover the first catalog load). A file is one kind of entity, one row
  * each; the translated fields are one column per language, `name_ar`, `name_en` and so on, so
  * the same file serves a translator who fills one language and the first load that brings both.
+ * The cell helpers every import shares live in `shared/csv/cells.ts`.
  */
 
 export const TRANSLATED_FIELDS = ['name', 'description', 'slug'] as const;
 export type TranslatedField = (typeof TRANSLATED_FIELDS)[number];
-
-/** A cell, or a whole row, the import cannot take. */
-export interface CellError {
-  /** The column, or undefined for the row as a whole. */
-  readonly column: string | undefined;
-  readonly code: ValidationIssueCode | ErrorCode;
-  readonly params?: ErrorParams | undefined;
-}
 
 /** The translated cells of one row in one language: only the cells that hold something. */
 export interface RowTranslation {
@@ -26,19 +31,8 @@ export interface RowTranslation {
   readonly slug?: string | undefined;
 }
 
-export const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** Language codes as `platform.languages` spells them: BCP 47 tags, lowercase. */
 const LANGUAGE_SUFFIX = /^(name|description|slug)_([a-z]{2,3}(?:-[a-z0-9]{2,8})*)$/;
-
-/** A header cell as the import reads it: trimmed, lowercase, spaces and hyphens as underscores. */
-export function normalizeColumn(header: string): string {
-  return header
-    .trim()
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/[\s-]+/gu, '_');
-}
 
 /** `name_en` → name in English; undefined for any other column. */
 export function translatedColumn(
@@ -51,75 +45,6 @@ export function translatedColumn(
 
 export function translatedColumnName(field: TranslatedField, language: string): string {
   return `${field}_${language}`;
-}
-
-/** A cell as the import reads it: trimmed, NFC, Western digits (as the API normalises request text). */
-export function cell(cells: Readonly<Record<string, string>>, column: string): string {
-  return normalizeText(cells[column] ?? '').trim();
-}
-
-/** The items of a list cell, such as `dog; cat`, trimmed and without empty ones. */
-export function splitList(value: string, separators = /[;|,]/u): string[] {
-  return value
-    .split(separators)
-    .map((item) => item.trim())
-    .filter((item) => item !== '');
-}
-
-/** A whole number within bounds, or undefined with an error for anything else. */
-export function integerCell(
-  column: string,
-  value: string,
-  min: number,
-  max: number,
-  errors: CellError[],
-): number | undefined {
-  if (!/^[0-9]{1,9}$/u.test(value)) {
-    errors.push({ column, code: 'validation.invalid_format', params: { format: 'integer' } });
-    return undefined;
-  }
-  const number = Number.parseInt(value, 10);
-  if (number < min) {
-    errors.push({ column, code: 'validation.too_small', params: { minimum: min } });
-    return undefined;
-  }
-  if (number > max) {
-    errors.push({ column, code: 'validation.too_big', params: { maximum: max } });
-    return undefined;
-  }
-  return number;
-}
-
-/** A value from a fixed list, or undefined with an error. */
-export function choiceCell<T extends string>(
-  column: string,
-  value: string,
-  choices: readonly T[],
-  errors: CellError[],
-): T | undefined {
-  const lower = value.toLowerCase();
-  if ((choices as readonly string[]).includes(lower)) return lower as T;
-  errors.push({ column, code: 'validation.invalid_value' });
-  return undefined;
-}
-
-/** A uuid, or undefined with an error. */
-export function idCell(column: string, value: string, errors: CellError[]): string | undefined {
-  if (UUID_PATTERN.test(value)) return value.toLowerCase();
-  errors.push({ column, code: 'validation.invalid_format', params: { format: 'uuid' } });
-  return undefined;
-}
-
-/** Text no longer than `max`, or undefined with an error. */
-export function textCell(
-  column: string,
-  value: string,
-  max: number,
-  errors: CellError[],
-): string | undefined {
-  if (Array.from(value).length <= max) return value;
-  errors.push({ column, code: 'validation.too_big', params: { maximum: max } });
-  return undefined;
 }
 
 /** The languages the file carries translated columns for, in header order. */
@@ -199,11 +124,6 @@ export function readTranslations(
     if (any) translations[language] = translation;
   }
   return translations;
-}
-
-/** `/rows/<row>/<column>`: where the problem details point for a cell; the row alone when the column is unknown. */
-export function rowPointer(row: number, column: string | undefined): string {
-  return column === undefined ? `/rows/${String(row)}` : `/rows/${String(row)}/${column}`;
 }
 
 /** The column a use case's JSON pointer or error names, for errors that come back from a save. */

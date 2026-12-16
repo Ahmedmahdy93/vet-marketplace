@@ -4,6 +4,7 @@ import type { PublishInput } from '../../../shared/events/module-outbox.js';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { Offer, OfferStatus, PriceTier, StockLevel } from '../domain/offer.js';
 import type { SellerCopy } from '../domain/seller-copy.js';
+import type { StockReceipt } from '../domain/stock-receipt.js';
 
 export interface NewOffer {
   readonly productId: string;
@@ -31,6 +32,8 @@ export interface OfferFilter {
   readonly sellerId?: string | undefined;
   readonly productId?: string | undefined;
   readonly status?: OfferStatus | undefined;
+  /** Only offers that are not withdrawn. */
+  readonly live?: boolean | undefined;
   /** The last id of the previous page. */
   readonly cursor?: string | undefined;
   readonly limit: number;
@@ -83,6 +86,40 @@ export interface StockRepository {
   lock(offerId: string): Promise<StockLevel | undefined>;
   setOnHand(offerId: string, onHand: number, now: Date): Promise<StockLevel>;
   setThreshold(offerId: string, lowStockThreshold: number, now: Date): Promise<StockLevel>;
+  /** After a receipt of own stock: the new count and the weighted average cost together. */
+  receive(offerId: string, onHand: number, averageCost: Money, now: Date): Promise<StockLevel>;
+}
+
+export interface NewStockReceipt {
+  readonly offerId: string;
+  readonly quantity: number;
+  readonly unitCost: Money;
+  readonly reference: string | null;
+  /** YYYY-MM-DD; null for today. */
+  readonly receivedOn: string | null;
+  readonly onHandAfter: number;
+  readonly averageCostAfter: Money;
+  readonly recordedBy: string;
+}
+
+export interface StockReceiptFilter {
+  readonly offerId?: string | undefined;
+  readonly sellerId?: string | undefined;
+  readonly productId?: string | undefined;
+  /** Received on this day or later, YYYY-MM-DD. */
+  readonly receivedFrom?: string | undefined;
+  /** Received on this day or earlier, YYYY-MM-DD. */
+  readonly receivedTo?: string | undefined;
+  /** The last id of the previous page. */
+  readonly cursor?: string | undefined;
+  readonly limit: number;
+}
+
+/** The append-only receipts of own stock: rows are inserted and read, never changed. */
+export interface StockReceiptsRepository {
+  insert(receipt: NewStockReceipt): Promise<StockReceipt>;
+  /** Newest first, `limit + 1` rows at most so the caller knows whether a next page exists. */
+  list(filter: StockReceiptFilter): Promise<readonly StockReceipt[]>;
 }
 
 export interface SellerCopiesRepository {
@@ -102,9 +139,40 @@ export interface SellerLookup {
   find(sellerId: string): Promise<{ readonly status: string } | undefined>;
 }
 
+/** What the offers file needs to know about a product: its barcode and its name in every language. */
+export interface LookupProduct {
+  readonly id: string;
+  readonly status: string;
+  readonly deletedAt: Date | null;
+  readonly barcode: string | null;
+  readonly translations: readonly { readonly languageCode: string; readonly name: string }[];
+}
+
+export interface ProductLookupFilter {
+  readonly includeDeleted: boolean;
+  readonly status?: 'published' | undefined;
+  /** Only these products. */
+  readonly ids?: readonly string[] | undefined;
+  /** A piece of a name in any language, or the whole barcode. */
+  readonly q?: string | undefined;
+  readonly limit: number;
+}
+
 /** What Catalog says about a product; bound to `CatalogProducts`, whose `get` answers 404 for an unknown id. */
 export interface ProductLookup {
   get(productId: string): Promise<{ readonly status: string; readonly deletedAt: Date | null }>;
+  list(filter: ProductLookupFilter): Promise<{ readonly products: readonly LookupProduct[] }>;
+}
+
+/** The languages to try, in order, when naming a product for a reader; bound to Platform's `Languages`. */
+export interface LanguageOrder {
+  order(requested: string): Promise<readonly string[]>;
+}
+
+/** The uploads bucket, behind a port: the offers file a seller uploaded, read back whole. */
+export interface ImportFiles {
+  /** Undefined when no object has the key; 422 `uploads.too_large` over `maxBytes`. */
+  read(key: string, maxBytes: number): Promise<Uint8Array | undefined>;
 }
 
 export interface RegionCheck {
@@ -124,3 +192,6 @@ export const SELLER_LOOKUP = Symbol('SellerLookup');
 export const PRODUCT_LOOKUP = Symbol('ProductLookup');
 export const REGION_CHECK = Symbol('RegionCheck');
 export const EVENT_PUBLISHER = Symbol('EventPublisher');
+export const STOCK_RECEIPTS_REPOSITORY = Symbol('StockReceiptsRepository');
+export const LANGUAGE_ORDER = Symbol('LanguageOrder');
+export const IMPORT_FILES = Symbol('ImportFiles');

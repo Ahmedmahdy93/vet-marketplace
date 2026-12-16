@@ -1,3 +1,4 @@
+import { auditEvent, type AuditRecord } from '../../../shared/events/audit.js';
 import {
   type Offer,
   offerEventPayload,
@@ -60,6 +61,21 @@ export class OfferEvents {
       sequenceNumber: await this.offers.nextEventSequence(offer.id),
       payload: stockLowPayload(offer, stock),
     });
+  }
+
+  /**
+   * The audit log entry of a change staff made to an offer (`offers.AuditRecorded`), numbered
+   * like every other event of the offer: by the next event sequence number.
+   */
+  async audit(offer: Offer, record: Omit<AuditRecord, 'entityType' | 'entityId'>): Promise<void> {
+    await this.events.publish(
+      auditEvent({
+        module: 'offers',
+        aggregateId: offer.id,
+        sequenceNumber: await this.offers.nextEventSequence(offer.id),
+        record: { ...record, entityType: 'offers.offer', entityId: offer.id },
+      }),
+    );
   }
 
   /** The offer with its tiers, stock and seller copy, reading what `known` does not give. */

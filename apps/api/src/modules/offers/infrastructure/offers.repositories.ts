@@ -6,11 +6,14 @@ import { DatabaseQueryError } from '../../../shared/database/index.js';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
 import type {
   NewOffer,
+  NewStockReceipt,
   OfferChanges,
   OfferFilter,
   OffersRepository,
   PriceTiersRepository,
   SellerCopiesRepository,
+  StockReceiptFilter,
+  StockReceiptsRepository,
   StockRepository,
 } from '../application/ports.js';
 import {
@@ -26,6 +29,7 @@ import {
   type SellerCopy,
   type SellerZone,
 } from '../domain/seller-copy.js';
+import type { StockReceipt } from '../domain/stock-receipt.js';
 import type { DB, PriceTiers, Sellers, SellerZones, StockLevels } from './database.types.js';
 
 /** Every column of an offer row, with the expiry dates as text so no time zone moves them. */
@@ -185,6 +189,7 @@ export class KyselyOffersRepository implements OffersRepository {
     if (filter.sellerId !== undefined) query = query.where('sellerId', '=', filter.sellerId);
     if (filter.productId !== undefined) query = query.where('productId', '=', filter.productId);
     if (filter.status !== undefined) query = query.where('status', '=', filter.status);
+    if (filter.live === true) query = query.where('status', '<>', 'withdrawn');
     if (filter.cursor !== undefined) query = query.where('id', '<', filter.cursor);
     const rows = await query.execute();
     return rows.map(toOffer);
@@ -390,6 +395,114 @@ export class KyselyStockRepository implements StockRepository {
       .returningAll()
       .executeTakeFirstOrThrow();
     return toStock(row);
+  }
+
+  async receive(
+    offerId: string,
+    onHand: number,
+    averageCost: Money,
+    now: Date,
+  ): Promise<StockLevel> {
+    const row = await this.db.query
+      .updateTable('stockLevels')
+      .set({ onHand, averageCost: averageCost.toJSON(), updatedAt: now })
+      .where('offerId', '=', offerId)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toStock(row);
+  }
+}
+
+/** Every column of a receipt, the day as text so no time zone moves it. */
+const RECEIPT_COLUMNS = [
+  'stockReceipts.id',
+  'stockReceipts.offerId',
+  'stockReceipts.quantity',
+  'stockReceipts.unitCost',
+  'stockReceipts.reference',
+  'stockReceipts.onHandAfter',
+  'stockReceipts.averageCostAfter',
+  'stockReceipts.recordedBy',
+  'stockReceipts.createdAt',
+] as const;
+const RECEIVED_ON = sql<string>`stock_receipts.received_on::text`.as('receivedOn');
+
+interface ReceiptRow {
+  readonly id: string;
+  readonly offerId: string;
+  readonly quantity: number;
+  readonly unitCost: string;
+  readonly reference: string | null;
+  readonly receivedOn: string;
+  readonly onHandAfter: number;
+  readonly averageCostAfter: string;
+  readonly recordedBy: string;
+  readonly createdAt: Date;
+}
+
+function toReceipt(row: ReceiptRow): StockReceipt {
+  return {
+    id: row.id,
+    offerId: row.offerId,
+    quantity: row.quantity,
+    unitCost: Money.of(row.unitCost),
+    reference: row.reference,
+    receivedOn: row.receivedOn,
+    onHandAfter: row.onHandAfter,
+    averageCostAfter: Money.of(row.averageCostAfter),
+    recordedBy: row.recordedBy,
+    createdAt: row.createdAt,
+  };
+}
+
+export class KyselyStockReceiptsRepository implements StockReceiptsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async insert(receipt: NewStockReceipt): Promise<StockReceipt> {
+    const row = await this.db.query
+      .insertInto('stockReceipts')
+      .values({
+        offerId: receipt.offerId,
+        quantity: receipt.quantity,
+        unitCost: receipt.unitCost.toJSON(),
+        reference: receipt.reference,
+        ...(receipt.receivedOn === null ? {} : { receivedOn: receipt.receivedOn }),
+        onHandAfter: receipt.onHandAfter,
+        averageCostAfter: receipt.averageCostAfter.toJSON(),
+        recordedBy: receipt.recordedBy,
+      })
+      .returning([...RECEIPT_COLUMNS, RECEIVED_ON])
+      .executeTakeFirstOrThrow();
+    return toReceipt(row);
+  }
+
+  async list(filter: StockReceiptFilter): Promise<readonly StockReceipt[]> {
+    let query = this.db.query
+      .selectFrom('stockReceipts')
+      .innerJoin('offers', 'offers.id', 'stockReceipts.offerId')
+      .select([...RECEIPT_COLUMNS, RECEIVED_ON])
+      .orderBy('stockReceipts.id', 'desc')
+      .limit(filter.limit + 1);
+    if (filter.offerId !== undefined) {
+      query = query.where('stockReceipts.offerId', '=', filter.offerId);
+    }
+    if (filter.sellerId !== undefined) query = query.where('offers.sellerId', '=', filter.sellerId);
+    if (filter.productId !== undefined) {
+      query = query.where('offers.productId', '=', filter.productId);
+    }
+    if (filter.receivedFrom !== undefined) {
+      query = query.where(
+        'stockReceipts.receivedOn',
+        '>=',
+        sql<Date>`${filter.receivedFrom}::date`,
+      );
+    }
+    if (filter.receivedTo !== undefined) {
+      query = query.where('stockReceipts.receivedOn', '<=', sql<Date>`${filter.receivedTo}::date`);
+    }
+    if (filter.cursor !== undefined) query = query.where('stockReceipts.id', '<', filter.cursor);
+    const rows = await query.execute();
+    return rows.map(toReceipt);
   }
 }
 

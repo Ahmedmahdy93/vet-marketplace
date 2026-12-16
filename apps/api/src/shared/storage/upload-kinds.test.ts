@@ -25,13 +25,13 @@ describe('upload kinds', () => {
     expect(uploadKeyPattern('claim_photo').test(`claim-photos/2026/12/${id}.pdf`)).toBe(false);
   });
 
-  it('caps every kind, takes images for documents and photos, and CSV only for catalog imports', () => {
+  it('caps every kind, takes images for documents and photos, and CSV only for imports', () => {
     for (const kind of UPLOAD_KIND_NAMES) {
       const rules = UPLOAD_KINDS[kind];
       expect(rules.maxBytes).toBeGreaterThan(0);
       expect(rules.maxBytes).toBeLessThanOrEqual(20 * 1024 * 1024);
       expect(rules.prefix).toMatch(/^[a-z-]+$/);
-      if (kind === 'catalog_import') {
+      if (kind === 'catalog_import' || kind === 'offer_import') {
         expect(rules.contentTypes).toContain('text/csv');
         expect(rules.contentTypes).not.toContain('image/jpeg');
       } else {
@@ -45,5 +45,7 @@ describe('upload kinds', () => {
     );
     expect(uploadKeyPattern('catalog_import').source).toContain('(csv)$');
     expect(uploadKeyPattern('catalog_import').test(`catalog-imports/2026/12/${id}.csv`)).toBe(true);
+    expect(uploadKeyPattern('offer_import').test(`offer-imports/2026/12/${id}.csv`)).toBe(true);
+    expect(uploadKeyPattern('offer_import').test(`catalog-imports/2026/12/${id}.csv`)).toBe(false);
   });
 });

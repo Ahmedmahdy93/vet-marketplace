@@ -938,6 +938,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/sellers/{sellerId}/offers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the seller's offers as a CSV file
+         * @description Every offer that is not withdrawn (or those in one status), in the columns the import takes, with a UTF-8 byte order mark so Excel reads Arabic: the offer and product ids, the barcode and the product name in the response language, status, prices and tiers ("10: 110.50; 50: 100.00"), minimum quantity, lead time, expiry window, note, the count on hand written as both on_hand and stock_seen, and the low-stock threshold. Count the shelf into on_hand, leave stock_seen as exported, and import the file back. template gives the header line alone.
+         */
+        get: operations["adminSellerOffers.exportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/sellers/{sellerId}/offers/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import offers from a CSV file
+         * @description The file is a CSV the browser uploaded with POST /v1/uploads (kind offer_import): UTF-8, a header line, one row per offer, the columns an export writes. A row with offer_id changes that offer; a row without names its product by product_id, barcode or product_name (the exact name in any language) and creates the offer, or changes the live offer the seller already has on that product. A cell left empty keeps what the offer has; a count in on_hand is written only while stock_seen still is the count on the shelf (the export fills both); status moves the offer with pause, resume or withdraw. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 offers.import_invalid lists each error in errors, with a pointer such as /rows/7/unit_price (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes.
+         */
+        post: operations["adminSellerOffers.importCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sellers/{sellerId}/reinstate": {
         parameters: {
             query?: never;
@@ -1030,6 +1070,30 @@ export interface paths {
          */
         put: operations["adminSettings.update"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/stock-receipts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The receipts of own stock
+         * @description Newest first; filter by offer, seller, product or the days received. Page with cursor.
+         */
+        get: operations["adminStock.list"];
+        put?: never;
+        /**
+         * Record a delivery of own stock
+         * @description Adds the packs to the offer's count on hand and folds their cost into the weighted average cost, which own-stock order lines carry. Only for an offer of the platform's store (409 offers.not_own_stock); a withdrawn offer answers 409 offers.offer_withdrawn. Receipts are never changed or deleted; a mistake is corrected by counting the shelf.
+         */
+        post: operations["adminStock.receive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2273,6 +2337,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sellers/{sellerId}/offers/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export the seller's offers as a CSV file
+         * @description Every offer that is not withdrawn (or those in one status), in the columns the import takes, with a UTF-8 byte order mark so Excel reads Arabic: the offer and product ids, the barcode and the product name in the response language, status, prices and tiers ("10: 110.50; 50: 100.00"), minimum quantity, lead time, expiry window, note, the count on hand written as both on_hand and stock_seen, and the low-stock threshold. Count the shelf into on_hand, leave stock_seen as exported, and import the file back. template gives the header line alone.
+         */
+        get: operations["sellerOffers.exportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/offers/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import offers from a CSV file
+         * @description The file is a CSV the browser uploaded with POST /v1/uploads (kind offer_import): UTF-8, a header line, one row per offer, the columns an export writes. A row with offer_id changes that offer; a row without names its product by product_id, barcode or product_name (the exact name in any language) and creates the offer, or changes the live offer the seller already has on that product. A cell left empty keeps what the offer has; a count in on_hand is written only while stock_seen still is the count on the shelf (the export fills both); status moves the offer with pause, resume or withdraw. Every row runs through the same rules as the editor, in one transaction. Any row with an error rolls the whole run back and 422 offers.import_invalid lists each error in errors, with a pointer such as /rows/7/unit_price (rows as a spreadsheet numbers them, the header being row 1). Mode validate runs the same check and never writes.
+         */
+        post: operations["sellerOffers.importCsv"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sellers/{sellerId}/status-changes": {
         parameters: {
             query?: never;
@@ -2722,6 +2826,17 @@ export interface components {
             };
             unitPrice: components["schemas"]["Money"];
         };
+        /** @description What the import did, or with mode validate, what it would do. */
+        OfferImportResult: {
+            created: number;
+            /** @enum {string} */
+            mode: "apply" | "validate";
+            /** @description Rows in the file, blank ones left out. */
+            rows: number;
+            /** @description Rows that matched an offer and changed nothing. */
+            unchanged: number;
+            updated: number;
+        };
         Organization: {
             /** @enum {string} */
             buyerType: "clinic" | "pet_shop" | "farm" | "consumer";
@@ -3167,6 +3282,30 @@ export interface components {
             onHand: number;
             /** @description Packs checkouts hold. */
             reserved: number;
+        };
+        /** @description One delivery of the platform's own stock into an offer; never changed. */
+        StockReceipt: {
+            /** @description The weighted average cost right after. */
+            averageCostAfter: components["schemas"]["Money"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            offerId: string;
+            /** @description Packs on hand right after the receipt. */
+            onHandAfter: number;
+            /** @description Packs received. */
+            quantity: number;
+            /** @description YYYY-MM-DD. */
+            receivedOn: string;
+            /**
+             * Format: uuid
+             * @description The staff member; names at GET /v1/admin/users.
+             */
+            recordedBy: string;
+            reference: string | null;
+            unitCost: components["schemas"]["Money"];
         };
         StopWords: {
             /** @description A language code from GET /v1/languages. */
@@ -6811,6 +6950,125 @@ export interface operations {
             };
         };
     };
+    "adminSellerOffers.exportCsv": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description Only offers in this status; every offer that is not withdrawn when left out. */
+                status?: "active" | "paused" | "withdrawn";
+                /** @description The header line only: an empty file to fill in. */
+                template?: string;
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    "adminSellerOffers.importCsv": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description validate runs every row and changes nothing; apply writes them all, or nothing when any row fails.
+                     * @default apply
+                     * @enum {string}
+                     */
+                    mode?: "apply" | "validate";
+                    /** @description The key POST /v1/uploads gave for an offer_import, once the file is uploaded. */
+                    uploadKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description What the import did, or would do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferImportResult"];
+                };
+            };
+        };
+    };
     "adminSellers.reinstate": {
         parameters: {
             query?: {
@@ -7148,6 +7406,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
+                };
+            };
+        };
+    };
+    "adminStock.list": {
+        parameters: {
+            query?: {
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                offerId?: string;
+                productId?: string;
+                /** @description Received on this day or later. */
+                receivedFrom?: string;
+                /** @description Received on this day or earlier. */
+                receivedTo?: string;
+                sellerId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One page of receipts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description Pass as cursor for the next page. */
+                        nextCursor: string | null;
+                        receipts: components["schemas"]["StockReceipt"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminStock.receive": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description An offer of the platform's own store.
+                     */
+                    offerId: string;
+                    /** @description Packs received. */
+                    quantity: number;
+                    /**
+                     * @description The day the packs came, YYYY-MM-DD; today when left out.
+                     * @default null
+                     */
+                    receivedOn?: string | null;
+                    /**
+                     * @description The supplier's invoice or delivery note number.
+                     * @default null
+                     */
+                    reference?: string | null;
+                    /** @description What each pack cost, in pounds with at most two decimals; zero for free goods (422 offers.invalid_cost otherwise). */
+                    unitCost: components["schemas"]["Money"];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The receipt and the offer with its stock now. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @description The offer with its stock as it is now. */
+                        offer: components["schemas"]["SellerOffer"];
+                        receipt: components["schemas"]["StockReceipt"];
+                    };
                 };
             };
         };
@@ -11493,6 +11890,125 @@ export interface operations {
             };
         };
     };
+    "sellerOffers.exportCsv": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description Only offers in this status; every offer that is not withdrawn when left out. */
+                status?: "active" | "paused" | "withdrawn";
+                /** @description The header line only: an empty file to fill in. */
+                template?: string;
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+        };
+    };
+    "sellerOffers.importCsv": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description validate runs every row and changes nothing; apply writes them all, or nothing when any row fails.
+                     * @default apply
+                     * @enum {string}
+                     */
+                    mode?: "apply" | "validate";
+                    /** @description The key POST /v1/uploads gave for an offer_import, once the file is uploaded. */
+                    uploadKey: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description What the import did, or would do. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfferImportResult"];
+                };
+            };
+        };
+    };
     "sellers.statusChanges": {
         parameters: {
             query?: {
@@ -11566,7 +12082,7 @@ export interface operations {
                      * @description What the file is for. Documents (verification_document, payment_proof) take PDF, JPEG, PNG and WebP up to 10 MB; claim_photo takes images up to 10 MB; product_image images up to 5 MB; catalog_import a CSV file (text/csv, application/vnd.ms-excel or text/plain) up to 20 MB.
                      * @enum {string}
                      */
-                    kind: "verification_document" | "payment_proof" | "claim_photo" | "product_image" | "catalog_import";
+                    kind: "verification_document" | "payment_proof" | "claim_photo" | "product_image" | "catalog_import" | "offer_import";
                     /** @description The file size. */
                     sizeBytes: number;
                 };

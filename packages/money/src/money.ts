@@ -75,6 +75,16 @@ export class Money {
     return new Money(this.value.neg());
   }
 
+  /**
+   * Divides by a whole quantity, such as the packs on a shelf, rounding half away from zero to
+   * `scale` decimals (the stored precision by default, at most 5): the one quotient the codebase
+   * takes, for a weighted average cost. Throws on zero.
+   */
+  dividedBy(quantity: bigint, scale: number = MAX_SCALE): Money {
+    if (quantity === 0n) throw new MoneyError('Money cannot be divided by zero');
+    return new Money(this.value.div(Big(quantity.toString())).round(scale, 1));
+  }
+
   /** The only rounding in the codebase: half away from zero, to whole piastres by default. */
   round(scale: number = PIASTRE_SCALE): Money {
     return new Money(this.value.round(scale, 1));

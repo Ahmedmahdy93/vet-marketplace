@@ -26,4 +26,26 @@ export const offers = {
   stock_changed: def<{ onHand: number }>(409),
   /** The count on hand cannot go below what buyers have reserved. */
   stock_below_reserved: def<{ reserved: number }>(422),
+  /** Receipts record the platform's own stock; the offer belongs to a marketplace seller. */
+  not_own_stock: def(409),
+  /** A unit cost that is negative or has more than two decimals. */
+  invalid_cost: def(422),
+  /** A CSV row names a product no published product matches. */
+  unknown_product: def<{ value: string }>(422),
+  /** A CSV row names a product by a name more than one product carries. */
+  ambiguous_product: def<{ value: string }>(422),
+  /** The offers file had rows that could not be imported; `errors[]` names each. */
+  import_invalid: def<{ count: number }>(422),
+  /** No file was uploaded under the key. */
+  import_upload_missing: def(422),
+  /** The file is not UTF-8 CSV. */
+  import_unreadable: def(422),
+  /** The file has no header line. */
+  import_empty: def(422),
+  /** A column the offers file does not take. */
+  import_unknown_column: def<{ column: string }>(422),
+  /** A column appears twice. */
+  import_duplicate_column: def<{ column: string }>(422),
+  /** More rows than one import takes. */
+  import_too_large: def<{ max: number }>(422),
 } as const;
