@@ -16,6 +16,7 @@ import { MeController } from './api/me.controller.js';
 import { Account } from './application/account.js';
 import { Consents } from './application/consents.js';
 import { ContactDirectory } from './application/contact-directory.js';
+import { UserAdministration } from './application/user-administration.js';
 import { UserDirectory } from './application/user-directory.js';
 import { RequestOtp, VerifyOtp } from './application/otp-sign-in.js';
 import { ConfirmPasswordReset, RequestPasswordReset } from './application/password-reset.js';
@@ -46,8 +47,10 @@ import {
   type SmsSender,
   TOKEN_ISSUER,
   type TokenIssuer,
+  USER_STATUS_CHANGES_REPOSITORY,
   USERS_REPOSITORY,
   type UsersRepository,
+  type UserStatusChangesRepository,
 } from './application/ports.js';
 import { RefreshSession } from './application/refresh-session.js';
 import { SessionOpener } from './application/sessions.js';
@@ -65,6 +68,7 @@ import {
   KyselyOtpCodesRepository,
   KyselySessionsRepository,
   KyselyUsersRepository,
+  KyselyUserStatusChangesRepository,
 } from './infrastructure/identity.repositories.js';
 import { ChannelSmsSender } from './infrastructure/sms-sender.js';
 import { OpenIdTokenVerifier } from './infrastructure/openid-token-verifier.js';
@@ -76,8 +80,9 @@ import {
 
 /**
  * Identity: users, credentials, sessions, staff roles (see "Modules and boundaries" in the
- * architecture doc). Use cases are plain classes wired here, so `application/` stays free
- * of the framework.
+ * architecture doc), and staff suspending and reinstating accounts. Publishes UserRegistered,
+ * SignUpRepeated, UserErased, UserSuspended, UserReinstated and AuditRecorded. Use cases are plain
+ * classes wired here, so `application/` stays free of the framework.
  */
 @Module({
   imports: [
@@ -145,6 +150,28 @@ import {
       provide: ContactDirectory,
       useFactory: (users: UsersRepository) => new ContactDirectory(users),
       inject: [USERS_REPOSITORY],
+    },
+    {
+      provide: USER_STATUS_CHANGES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyUserStatusChangesRepository(db),
+      inject: [ModuleDatabase],
+    },
+    {
+      provide: UserAdministration,
+      useFactory: (
+        users: UsersRepository,
+        sessions: SessionsRepository,
+        changes: UserStatusChangesRepository,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) => new UserAdministration(users, sessions, changes, uow, events),
+      inject: [
+        USERS_REPOSITORY,
+        SESSIONS_REPOSITORY,
+        USER_STATUS_CHANGES_REPOSITORY,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+      ],
     },
     { provide: SOCIAL_SIGN_IN_CONFIG, useFactory: () => socialSignInConfig() },
     {

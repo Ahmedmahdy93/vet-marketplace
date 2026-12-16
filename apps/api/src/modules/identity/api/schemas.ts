@@ -2,6 +2,7 @@ import { LANGUAGES } from '@vet/i18n';
 import { z } from 'zod';
 import { STAFF_ROLES } from '../../../shared/auth/principal.js';
 import { CONSENT_PURPOSES, VISITOR_ID_PATTERN } from '../domain/consent.js';
+import { STAFF_SET_STATUSES } from '../domain/user.js';
 
 const identifier = z.string().trim().min(3).max(254).meta({
   description: 'An email address, or a phone number such as 01012345678 or +201012345678.',
@@ -151,3 +152,57 @@ export const UserNameResponse = z
   .meta({ id: 'UserName', description: 'A display name, for staff screens.' });
 
 export const UserNameListResponse = z.object({ users: z.array(UserNameResponse) });
+
+export const UserIdParam = z.uuid();
+
+const version = z
+  .number()
+  .int()
+  .min(1)
+  .meta({ description: 'The version you read; 409 when it changed since.' });
+
+export const SuspendUserRequest = z.strictObject({
+  version,
+  reason: z.string().trim().min(1).max(500).meta({
+    description: 'Why, for the staff who read the account later; the person does not see it.',
+  }),
+});
+
+export const ReinstateUserRequest = z.strictObject({
+  version,
+  reason: z.string().trim().min(1).max(500).optional(),
+});
+
+export const UserStatusChangeResponse = z.object({
+  fromStatus: z.enum(STAFF_SET_STATUSES),
+  toStatus: z.enum(STAFF_SET_STATUSES),
+  reason: z.string().nullable(),
+  changedBy: z.uuid().meta({ description: 'The staff member; names from GET /v1/admin/users.' }),
+  at: z.iso.datetime({ offset: true }),
+});
+
+export const AdminUserResponse = z
+  .object({
+    id: z.uuid(),
+    name: z
+      .string()
+      .nullable()
+      .meta({ description: 'The display name; null when they set none or were erased.' }),
+    status: z.enum(['active', 'suspended', 'erased']).meta({
+      description:
+        "A suspended account cannot sign in or refresh its sessions; erased is the person's own step.",
+    }),
+    version: z.number().int(),
+    staffRole: z.enum(STAFF_ROLES).nullable(),
+    lastSeenAt: z.iso
+      .datetime({ offset: true })
+      .nullable()
+      .meta({ description: 'When any of their sessions was last used.' }),
+    statusChanges: z
+      .array(UserStatusChangeResponse)
+      .meta({ description: 'Every suspension and reinstatement, oldest first.' }),
+  })
+  .meta({
+    id: 'AdminUser',
+    description: 'An account as staff see it: never its email or phone number.',
+  });

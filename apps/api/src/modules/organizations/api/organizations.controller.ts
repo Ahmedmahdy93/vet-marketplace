@@ -20,6 +20,8 @@ export function organizationBody(view: OrganizationView): z.infer<typeof Organiz
     buyerType: view.buyerType,
     taxNumber: view.taxNumber,
     verificationStatus: view.verificationStatus,
+    status: view.status,
+    blockedReason: view.blockedReason,
     role: view.role,
     version: view.version,
     createdAt: view.createdAt.toISOString(),

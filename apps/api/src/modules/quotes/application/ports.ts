@@ -187,6 +187,12 @@ export interface VerificationCheck {
   isVerified(organizationId: string): Promise<boolean>;
 }
 
+/** Organizations' staff blocks, bound to `OrganizationStanding`. */
+export interface StandingCheck {
+  /** 403 `organizations.organization_blocked` when staff blocked it. */
+  assertMayOrder(organizationId: string): Promise<void>;
+}
+
 /** Platform's feature switches, bound to `FeatureSwitches`: `quotes` and `buyer_verification`. */
 export interface SwitchCheck {
   isEnabled(key: FeatureSwitchKey): Promise<boolean>;
@@ -232,6 +238,7 @@ export const STOCK_HOLDS = Symbol('StockHolds');
 export const PRODUCT_SOURCE = Symbol('ProductSource');
 export const ORGANIZATION_SOURCE = Symbol('OrganizationSource');
 export const VERIFICATION_CHECK = Symbol('VerificationCheck');
+export const STANDING_CHECK = Symbol('StandingCheck');
 export const SWITCH_CHECK = Symbol('SwitchCheck');
 export const ORDER_PLACER = Symbol('OrderPlacer');
 export const PAYMENT_OPENER = Symbol('PaymentOpener');

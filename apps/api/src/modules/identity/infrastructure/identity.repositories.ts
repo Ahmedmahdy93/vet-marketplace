@@ -8,7 +8,13 @@ import type { SocialProvider } from '../domain/external-login.js';
 import type { Identifier } from '../domain/identifier.js';
 import type { Lockout } from '../domain/lockout.js';
 import type { OtpCode, OtpPurpose } from '../domain/otp.js';
-import type { SessionRevokedReason, User, UserStatus } from '../domain/user.js';
+import {
+  isStaffSetStatus,
+  type SessionRevokedReason,
+  type User,
+  type UserStatus,
+  type UserStatusChange,
+} from '../domain/user.js';
 import type {
   ConsentsRepository,
   ExternalLoginsRepository,
@@ -17,14 +23,16 @@ import type {
   NewOtpCode,
   NewSession,
   NewUser,
+  NewUserStatusChange,
   OtpCodesRepository,
   ProfileChanges,
   RefreshTokenRecord,
   SessionsRepository,
   StoredRefreshToken,
   UsersRepository,
+  UserStatusChangesRepository,
 } from '../application/ports.js';
-import type { DB, Users } from './database.types.js';
+import type { DB, Users, UserStatusChanges } from './database.types.js';
 
 function toUser(row: Selectable<Users>): User {
   return {
@@ -172,6 +180,60 @@ export class KyselyUsersRepository implements UsersRepository {
       .executeTakeFirst();
     return row !== undefined && isStaffRole(row.role) ? row.role : undefined;
   }
+
+  async setStatus(
+    id: string,
+    from: UserStatus,
+    to: UserStatus,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<User | undefined> {
+    const row = await this.db.query
+      .updateTable('users')
+      .set({ status: to, version: sql`version + 1`, updatedAt: now })
+      .where('id', '=', id)
+      .where('status', '=', from)
+      .where('version', '=', String(expectedVersion))
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toUser(row);
+  }
+}
+
+function toStatusChange(row: Selectable<UserStatusChanges>): UserStatusChange {
+  return {
+    id: row.id,
+    userId: row.userId,
+    fromStatus: isStaffSetStatus(row.fromStatus) ? row.fromStatus : 'active',
+    toStatus: isStaffSetStatus(row.toStatus) ? row.toStatus : 'active',
+    reason: row.reason,
+    changedBy: row.changedBy,
+    createdAt: row.createdAt,
+  };
+}
+
+export class KyselyUserStatusChangesRepository implements UserStatusChangesRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async insert(change: NewUserStatusChange): Promise<UserStatusChange> {
+    const row = await this.db.query
+      .insertInto('userStatusChanges')
+      .values(change)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toStatusChange(row);
+  }
+
+  async list(userId: string): Promise<readonly UserStatusChange[]> {
+    const rows = await this.db.query
+      .selectFrom('userStatusChanges')
+      .selectAll()
+      .where('userId', '=', userId)
+      .orderBy('createdAt')
+      .orderBy('id')
+      .execute();
+    return rows.map(toStatusChange);
+  }
 }
 
 export class KyselySessionsRepository implements SessionsRepository {
@@ -270,6 +332,15 @@ export class KyselySessionsRepository implements SessionsRepository {
   async deleteUserSessions(userId: string): Promise<void> {
     // The refresh tokens go with their sessions (ON DELETE CASCADE).
     await this.db.query.deleteFrom('sessions').where('userId', '=', userId).execute();
+  }
+
+  async lastSeenAt(userId: string): Promise<Date | null> {
+    const row = await this.db.query
+      .selectFrom('sessions')
+      .select((eb) => eb.fn.max('lastSeenAt').as('lastSeenAt'))
+      .where('userId', '=', userId)
+      .executeTakeFirst();
+    return row?.lastSeenAt ?? null;
   }
 }
 

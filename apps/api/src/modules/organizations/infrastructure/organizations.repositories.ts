@@ -6,10 +6,13 @@ import {
   ERASED_ORGANIZATION_NAME,
   isBuyerType,
   isMemberRole,
+  isOrganizationStatus,
   isVerificationSource,
   isVerificationStatus,
   type Membership,
   type Organization,
+  type OrganizationStatus,
+  type OrganizationStatusChange,
   type VerificationChange,
   type VerificationStatus,
 } from '../domain/organization.js';
@@ -24,10 +27,14 @@ import type {
   NewDocument,
   NewInvite,
   NewOrganization,
+  NewOrganizationStatusChange,
   NewVerificationChange,
   OrganizationChanges,
   OrganizationsRepository,
   PendingVerification,
+  StaffOrganizationFilter,
+  StaffOrganizationRow,
+  StatusChangesRepository,
   VerificationChangesRepository,
 } from '../application/ports.js';
 import type {
@@ -36,6 +43,7 @@ import type {
   Invites,
   Members,
   Organizations,
+  StatusChanges,
   VerificationChanges,
   VerificationDocuments,
 } from './database.types.js';
@@ -49,9 +57,28 @@ function toOrganization(row: Selectable<Organizations>): Organization {
     verificationStatus: isVerificationStatus(row.verificationStatus)
       ? row.verificationStatus
       : 'unverified',
+    status: isOrganizationStatus(row.status) ? row.status : 'active',
+    blockedReason: row.blockedReason,
     version: Number(row.version),
     createdAt: row.createdAt,
   };
+}
+
+function toStatusChange(row: Selectable<StatusChanges>): OrganizationStatusChange {
+  return {
+    id: row.id,
+    organizationId: row.organizationId,
+    fromStatus: isOrganizationStatus(row.fromStatus) ? row.fromStatus : 'active',
+    toStatus: isOrganizationStatus(row.toStatus) ? row.toStatus : 'active',
+    reason: row.reason,
+    changedBy: row.changedBy,
+    createdAt: row.createdAt,
+  };
+}
+
+/** A LIKE pattern matching the text anywhere, with the pattern characters escaped. */
+function containsPattern(text: string): string {
+  return `%${text.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
 
 function toVerificationChange(row: Selectable<VerificationChanges>): VerificationChange {
@@ -228,6 +255,91 @@ export class KyselyOrganizationsRepository implements OrganizationsRepository {
       submittedAt: row.submittedAt,
       documentCount: Number(row.documentCount ?? 0),
     }));
+  }
+
+  async setStatus(
+    id: string,
+    change: {
+      readonly from: OrganizationStatus;
+      readonly to: OrganizationStatus;
+      readonly blockedReason: string | null;
+    },
+    expectedVersion: number,
+    now: Date,
+  ): Promise<Organization | undefined> {
+    const row = await this.db.query
+      .updateTable('organizations')
+      .set({
+        status: change.to,
+        blockedReason: change.blockedReason,
+        version: sql`version + 1`,
+        updatedAt: now,
+      })
+      .where('id', '=', id)
+      .where('status', '=', change.from)
+      .where('version', '=', String(expectedVersion))
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toOrganization(row);
+  }
+
+  async listForStaff(filter: StaffOrganizationFilter): Promise<readonly StaffOrganizationRow[]> {
+    let query = this.db.query
+      .selectFrom('organizations')
+      .selectAll('organizations')
+      .select((eb) =>
+        eb
+          .selectFrom('members')
+          .select(eb.fn.countAll<string>().as('count'))
+          .whereRef('members.organizationId', '=', 'organizations.id')
+          .as('memberCount'),
+      )
+      .orderBy('organizations.id', 'desc')
+      .limit(filter.limit + 1);
+    if (filter.buyerType !== undefined) query = query.where('buyerType', '=', filter.buyerType);
+    if (filter.verificationStatus !== undefined) {
+      query = query.where('verificationStatus', '=', filter.verificationStatus);
+    }
+    if (filter.status !== undefined) query = query.where('status', '=', filter.status);
+    if (filter.cursor !== undefined) query = query.where('organizations.id', '<', filter.cursor);
+    const q = filter.q?.trim() ?? '';
+    if (q !== '') {
+      const digits = q.replace(/[\s-]/g, '');
+      query = query.where((eb) =>
+        /^[0-9]{9}$/.test(digits)
+          ? eb.or([eb('name', 'ilike', containsPattern(q)), eb('taxNumber', '=', digits)])
+          : eb('name', 'ilike', containsPattern(q)),
+      );
+    }
+    const rows = await query.execute();
+    return rows.map((row) => ({
+      organization: toOrganization(row),
+      memberCount: Number(row.memberCount ?? 0),
+    }));
+  }
+}
+
+export class KyselyStatusChangesRepository implements StatusChangesRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async insert(change: NewOrganizationStatusChange): Promise<OrganizationStatusChange> {
+    const row = await this.db.query
+      .insertInto('statusChanges')
+      .values(change)
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toStatusChange(row);
+  }
+
+  async list(organizationId: string): Promise<readonly OrganizationStatusChange[]> {
+    const rows = await this.db.query
+      .selectFrom('statusChanges')
+      .selectAll()
+      .where('organizationId', '=', organizationId)
+      .orderBy('createdAt')
+      .orderBy('id')
+      .execute();
+    return rows.map(toStatusChange);
   }
 }
 

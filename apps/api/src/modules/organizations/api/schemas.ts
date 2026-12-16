@@ -4,6 +4,7 @@ import { INVITE_CODE_PATTERN } from '../application/invite-codes.js';
 import {
   BUYER_TYPES,
   MEMBER_ROLES,
+  ORGANIZATION_STATUSES,
   VERIFICATION_DECISIONS,
   VERIFICATION_SOURCES,
   VERIFICATION_STATUSES,
@@ -44,6 +45,14 @@ export const OrganizationResponse = z
     buyerType: z.enum(BUYER_TYPES),
     taxNumber: z.string().nullable(),
     verificationStatus: z.enum(VERIFICATION_STATUSES),
+    status: z.enum(ORGANIZATION_STATUSES).meta({
+      description:
+        'blocked: staff stopped it from checking out and asking for quotes; orders, payments and claims stay open.',
+    }),
+    blockedReason: z
+      .string()
+      .nullable()
+      .meta({ description: "Staff's reason for the block in force; null while active." }),
     role: z.enum(MEMBER_ROLES).meta({ description: 'Your role in it.' }),
     version: z.number().int(),
     createdAt: z.iso.datetime({ offset: true }),
@@ -210,3 +219,91 @@ export const DownloadUrlResponse = z
     expiresAt: z.iso.datetime({ offset: true }),
   })
   .meta({ id: 'DownloadUrl' });
+
+export const AdminOrganizationListQuery = z.strictObject({
+  q: z.string().trim().min(1).max(80).optional().meta({
+    description: 'Part of the name, or the whole tax number.',
+  }),
+  buyerType: z.enum(BUYER_TYPES).optional(),
+  verificationStatus: z.enum(VERIFICATION_STATUSES).optional(),
+  status: z.enum(ORGANIZATION_STATUSES).optional(),
+  cursor: z.uuid().optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+});
+
+export const AdminOrganizationSummaryResponse = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    buyerType: z.enum(BUYER_TYPES),
+    taxNumber: z.string().nullable(),
+    verificationStatus: z.enum(VERIFICATION_STATUSES),
+    status: z.enum(ORGANIZATION_STATUSES),
+    memberCount: z.number().int(),
+    createdAt: z.iso.datetime({ offset: true }),
+  })
+  .meta({ id: 'AdminOrganizationSummary' });
+
+export const AdminOrganizationPageResponse = z
+  .object({
+    organizations: z.array(AdminOrganizationSummaryResponse),
+    nextCursor: z.string().nullable().meta({ description: 'Pass as cursor for the next page.' }),
+  })
+  .meta({ id: 'AdminOrganizationPage' });
+
+export const OrganizationStatusChangeResponse = z.object({
+  fromStatus: z.enum(ORGANIZATION_STATUSES),
+  toStatus: z.enum(ORGANIZATION_STATUSES),
+  reason: z.string().nullable(),
+  changedBy: z.uuid().meta({ description: 'The staff member; names from GET /v1/admin/users.' }),
+  at: z.iso.datetime({ offset: true }),
+});
+
+export const AdminMemberResponse = z.object({
+  userId: z.uuid(),
+  name: z.string().nullable(),
+  role: z.enum(MEMBER_ROLES),
+  joinedAt: z.iso.datetime({ offset: true }),
+  accountStatus: z.enum(['active', 'suspended']).nullable().meta({
+    description: 'Whether the account may sign in; GET /v1/admin/users/{userId} tells more.',
+  }),
+});
+
+export const AdminOrganizationResponse = z
+  .object({
+    id: z.uuid(),
+    name: z.string(),
+    buyerType: z.enum(BUYER_TYPES),
+    taxNumber: z.string().nullable(),
+    verificationStatus: z.enum(VERIFICATION_STATUSES),
+    status: z.enum(ORGANIZATION_STATUSES),
+    blockedReason: z.string().nullable(),
+    version: z.number().int(),
+    createdAt: z.iso.datetime({ offset: true }),
+    documentCount: z.number().int().meta({ description: 'Verification documents attached.' }),
+    members: z.array(AdminMemberResponse),
+    addresses: z.array(AddressResponse),
+    verificationChanges: z.array(VerificationChangeResponse).meta({ description: 'Oldest first.' }),
+    statusChanges: z
+      .array(OrganizationStatusChangeResponse)
+      .meta({ description: 'Every block and unblock, oldest first.' }),
+  })
+  .meta({ id: 'AdminOrganization' });
+
+const version = z
+  .number()
+  .int()
+  .min(1)
+  .meta({ description: 'The version you read; 409 when it changed since.' });
+
+export const BlockOrganizationRequest = z.strictObject({
+  version,
+  reason: z.string().trim().min(1).max(500).meta({
+    description: "Why; the organization's members read it.",
+  }),
+});
+
+export const UnblockOrganizationRequest = z.strictObject({
+  version,
+  reason: z.string().trim().min(1).max(500).optional().meta({ description: 'For staff only.' }),
+});

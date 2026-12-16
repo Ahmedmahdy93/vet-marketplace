@@ -128,6 +128,16 @@ export interface Users {
   version: Generated<Int8>;
 }
 
+export interface UserStatusChanges {
+  changedBy: string;
+  createdAt: Generated<Timestamp>;
+  fromStatus: string;
+  id: Generated<string>;
+  reason: string | null;
+  toStatus: string;
+  userId: string;
+}
+
 export interface DB {
   consentRecords: ConsentRecords;
   externalLogins: ExternalLogins;
@@ -139,4 +149,5 @@ export interface DB {
   signInLockouts: SignInLockouts;
   staffRoles: StaffRoles;
   users: Users;
+  userStatusChanges: UserStatusChanges;
 }

@@ -6,6 +6,7 @@ import type {
   CartProductRecord,
   OfferSource,
   ProductSource,
+  StandingCheck,
   SwitchCheck,
   VerificationCheck,
 } from './ports.js';
@@ -36,6 +37,7 @@ export class CartPricing {
     private readonly addresses: AddressBook,
     private readonly switches: SwitchCheck,
     private readonly verification: VerificationCheck,
+    private readonly standing: StandingCheck,
   ) {}
 
   async price(items: readonly CartItem[], regionCode: string | null): Promise<CartPrices> {
@@ -93,6 +95,16 @@ export class CartPricing {
   async verificationRequired(organizationId: string): Promise<boolean> {
     if (!(await this.switches.isEnabled('buyer_verification'))) return false;
     return !(await this.verification.isVerified(organizationId));
+  }
+
+  /** True when staff blocked the organization from buying. */
+  organizationBlocked(organizationId: string): Promise<boolean> {
+    return this.standing.isBlocked(organizationId);
+  }
+
+  /** 403 `organizations.organization_blocked` when staff blocked the organization. */
+  assertMayOrder(organizationId: string): Promise<void> {
+    return this.standing.assertMayOrder(organizationId);
   }
 }
 

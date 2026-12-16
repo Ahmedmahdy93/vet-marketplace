@@ -85,7 +85,7 @@ export class QuoteAcceptance {
       const { request, quotes, quote } = await this.steps.lockFor(quoteId, ownedBy(actor));
       this.steps.expect(quote, input.version, ['submitted']);
       if (isDue(quote, request, now)) throw new DomainError('quotes.quote_expired');
-      await this.buyers.assertVerified(actor.organizationId);
+      await this.buyers.assertMayBuy(actor.organizationId);
       const address = await this.organizations.address(actor.organizationId, request.addressId);
       if (address?.regionCode !== request.regionCode) {
         throw new DomainError('quotes.address_changed');

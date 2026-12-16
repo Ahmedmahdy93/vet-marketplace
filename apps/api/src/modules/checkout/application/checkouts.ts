@@ -81,6 +81,7 @@ export class Checkouts {
     now: Date = new Date(),
   ): Promise<CompletedCheckout> {
     return this.uow.run(async () => {
+      await this.pricing.assertMayOrder(actor.organizationId);
       if (await this.pricing.verificationRequired(actor.organizationId)) {
         throw new DomainError('checkout.buyer_not_verified');
       }
@@ -94,6 +95,7 @@ export class Checkouts {
       const summary = buildCart(items, prices.lines, prices.sellers, {
         hasAddress: true,
         verificationRequired: false,
+        organizationBlocked: false,
       });
       if (summary.issues.length > 0) throw outOfDate(summary.issues);
       const sellerIds = summary.groups.map((group) => group.seller.sellerId);

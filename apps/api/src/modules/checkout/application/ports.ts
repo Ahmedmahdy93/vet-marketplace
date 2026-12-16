@@ -120,6 +120,13 @@ export interface VerificationCheck {
   isVerified(organizationId: string): Promise<boolean>;
 }
 
+/** Organizations' staff blocks, bound to `OrganizationStanding`. */
+export interface StandingCheck {
+  isBlocked(organizationId: string): Promise<boolean>;
+  /** 403 `organizations.organization_blocked` when staff blocked it. */
+  assertMayOrder(organizationId: string): Promise<void>;
+}
+
 /** Platform's feature switches, bound to `FeatureSwitches`. */
 export interface SwitchCheck {
   isEnabled(key: FeatureSwitchKey): Promise<boolean>;
@@ -168,6 +175,7 @@ export const PRODUCT_SOURCE = Symbol('ProductSource');
 export const PRODUCT_IMAGE_URLS = Symbol('ProductImageUrls');
 export const ADDRESS_BOOK = Symbol('AddressBook');
 export const VERIFICATION_CHECK = Symbol('VerificationCheck');
+export const STANDING_CHECK = Symbol('StandingCheck');
 export const SWITCH_CHECK = Symbol('SwitchCheck');
 export const ORDER_PLACER = Symbol('OrderPlacer');
 export const ORDER_HISTORY = Symbol('OrderHistory');

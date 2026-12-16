@@ -7,7 +7,13 @@ import type { Identifier } from '../domain/identifier.js';
 import type { Lockout } from '../domain/lockout.js';
 import type { ConsentPurpose, ConsentRecord, ConsentSubject } from '../domain/consent.js';
 import type { OtpCode, OtpPurpose } from '../domain/otp.js';
-import type { SessionRevokedReason, User } from '../domain/user.js';
+import type {
+  SessionRevokedReason,
+  StaffSetStatus,
+  User,
+  UserStatus,
+  UserStatusChange,
+} from '../domain/user.js';
 
 /** Argon2id behind a port, so use cases stay testable without hashing. */
 export interface PasswordHasher {
@@ -59,8 +65,35 @@ export interface UsersRepository {
   /** A no-op when the phone is already verified. */
   markPhoneVerified(id: string, now: Date): Promise<void>;
   staffRoleOf(userId: string): Promise<StaffRole | undefined>;
+  /**
+   * Moves the status from `from` to `to` and bumps `version`, while the user is still at `from`
+   * and at `expectedVersion`; undefined when either changed.
+   */
+  setStatus(
+    id: string,
+    from: UserStatus,
+    to: UserStatus,
+    expectedVersion: number,
+    now: Date,
+  ): Promise<User | undefined>;
 }
 export const USERS_REPOSITORY = Symbol('UsersRepository');
+
+export interface NewUserStatusChange {
+  readonly userId: string;
+  readonly fromStatus: StaffSetStatus;
+  readonly toStatus: StaffSetStatus;
+  readonly reason: string | null;
+  readonly changedBy: string;
+}
+
+/** Staff suspending and reinstating accounts; the rows are append-only. */
+export interface UserStatusChangesRepository {
+  insert(change: NewUserStatusChange): Promise<UserStatusChange>;
+  /** Oldest first. */
+  list(userId: string): Promise<readonly UserStatusChange[]>;
+}
+export const USER_STATUS_CHANGES_REPOSITORY = Symbol('UserStatusChangesRepository');
 
 /** Google and Apple subject ids and the users they belong to. */
 export interface ExternalLoginsRepository {
@@ -128,6 +161,8 @@ export interface SessionsRepository {
   ): Promise<void>;
   /** Erasure: the user's sessions and their refresh tokens are deleted, not just revoked. */
   deleteUserSessions(userId: string): Promise<void>;
+  /** When any of the user's sessions was last used; null when they never signed in or were erased. */
+  lastSeenAt(userId: string): Promise<Date | null>;
 }
 export const SESSIONS_REPOSITORY = Symbol('SessionsRepository');
 

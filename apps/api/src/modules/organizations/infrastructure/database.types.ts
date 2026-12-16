@@ -63,10 +63,12 @@ export interface Members {
 }
 
 export interface Organizations {
+  blockedReason: string | null;
   buyerType: string;
   createdAt: Generated<Timestamp>;
   id: Generated<string>;
   name: string;
+  status: Generated<string>;
   taxNumber: string | null;
   updatedAt: Generated<Timestamp>;
   verificationStatus: Generated<string>;
@@ -91,6 +93,16 @@ export interface ProcessedEvents {
   consumer: string;
   eventId: string;
   processedAt: Generated<Timestamp>;
+}
+
+export interface StatusChanges {
+  changedBy: string;
+  createdAt: Generated<Timestamp>;
+  fromStatus: string;
+  id: Generated<string>;
+  organizationId: string;
+  reason: string | null;
+  toStatus: string;
 }
 
 export interface VerificationChanges {
@@ -122,6 +134,7 @@ export interface DB {
   organizations: Organizations;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  statusChanges: StatusChanges;
   verificationChanges: VerificationChanges;
   verificationDocuments: VerificationDocuments;
 }

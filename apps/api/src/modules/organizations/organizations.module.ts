@@ -8,6 +8,7 @@ import { OBJECT_STORAGE } from '../../shared/storage/object-storage.js';
 import { IdentityModule, UserDirectory } from '../identity/index.js';
 import { FeatureSwitches, PlatformModule, Regions } from '../platform/index.js';
 import { AddressesController } from './api/addresses.controller.js';
+import { AdminOrganizationsController } from './api/admin-organizations.controller.js';
 import { AdminVerificationsController } from './api/admin-verifications.controller.js';
 import { DocumentsController } from './api/documents.controller.js';
 import { InvitesController, JoinController } from './api/invites.controller.js';
@@ -22,7 +23,9 @@ import { Documents } from './application/documents.js';
 import { UserErasure } from './application/erasure.js';
 import { Invites } from './application/invites.js';
 import { Members } from './application/members.js';
+import { OrganizationAdministration } from './application/organization-admin.js';
 import { Organizations } from './application/organizations.js';
+import { OrganizationStanding } from './application/standing.js';
 import { BuyerVerification } from './application/verification.js';
 import {
   ADDRESSES_REPOSITORY,
@@ -45,6 +48,8 @@ import {
   type OrganizationsRepository,
   REGION_CHECK,
   type RegionCheck,
+  STATUS_CHANGES_REPOSITORY,
+  type StatusChangesRepository,
   VERIFICATION_CHANGES_REPOSITORY,
   type VerificationChangesRepository,
 } from './application/ports.js';
@@ -56,16 +61,18 @@ import {
   KyselyInvitesRepository,
   KyselyMembersRepository,
   KyselyOrganizationsRepository,
+  KyselyStatusChangesRepository,
   KyselyVerificationChangesRepository,
 } from './infrastructure/organizations.repositories.js';
 
 /**
  * Organizations module. Owns the `organizations` database schema; no other module may read its
  * tables. Owns: buyer organizations (clinics, shops, farms, consumers), buyer type, members and
- * invites, addresses, verification documents and history. Publishes: OrganizationCreated,
- * MemberJoined, MemberRoleChanged, MemberRemoved, BuyerVerificationRequested, BuyerVerified,
- * BuyerVerificationRejected. Consumes: identity.UserErased. Asks Identity for display names
- * through `UserDirectory` and Platform for the buyer_verification switch.
+ * invites, addresses, verification documents and history, staff blocks. Publishes:
+ * OrganizationCreated, MemberJoined, MemberRoleChanged, MemberRemoved, BuyerVerificationRequested,
+ * BuyerVerified, BuyerVerificationRejected, OrganizationBlocked, OrganizationUnblocked,
+ * AuditRecorded. Consumes: identity.UserErased. Asks Identity for display names and account
+ * status through `UserDirectory` and Platform for the buyer_verification switch.
  */
 @Module({
   imports: [
@@ -83,6 +90,7 @@ import {
     DocumentsController,
     VerificationController,
     AdminVerificationsController,
+    AdminOrganizationsController,
   ],
   providers: [
     {
@@ -218,9 +226,56 @@ import {
       ) => new OrganizationDirectory(organizations, members, addresses),
       inject: [ORGANIZATIONS_REPOSITORY, MEMBERS_REPOSITORY, ADDRESSES_REPOSITORY],
     },
+    {
+      provide: STATUS_CHANGES_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyStatusChangesRepository(db),
+      inject: [ModuleDatabase],
+    },
+    {
+      provide: OrganizationStanding,
+      useFactory: (organizations: OrganizationsRepository) =>
+        new OrganizationStanding(organizations),
+      inject: [ORGANIZATIONS_REPOSITORY],
+    },
+    {
+      provide: OrganizationAdministration,
+      useFactory: (
+        organizations: OrganizationsRepository,
+        members: MembersRepository,
+        addresses: AddressesRepository,
+        documents: DocumentsRepository,
+        verificationChanges: VerificationChangesRepository,
+        statusChanges: StatusChangesRepository,
+        directory: MemberDirectory,
+        uow: UnitOfWork,
+        events: EventPublisher,
+      ) =>
+        new OrganizationAdministration(
+          organizations,
+          members,
+          addresses,
+          documents,
+          verificationChanges,
+          statusChanges,
+          directory,
+          uow,
+          events,
+        ),
+      inject: [
+        ORGANIZATIONS_REPOSITORY,
+        MEMBERS_REPOSITORY,
+        ADDRESSES_REPOSITORY,
+        DOCUMENTS_REPOSITORY,
+        VERIFICATION_CHANGES_REPOSITORY,
+        STATUS_CHANGES_REPOSITORY,
+        MEMBER_DIRECTORY,
+        UNIT_OF_WORK,
+        EVENT_PUBLISHER,
+      ],
+    },
     OnUserErased,
     OrganizationScope,
   ],
-  exports: [BuyerVerification, OrganizationDirectory, OrganizationAccess],
+  exports: [BuyerVerification, OrganizationDirectory, OrganizationAccess, OrganizationStanding],
 })
 export class OrganizationsModule {}
