@@ -37,6 +37,26 @@ function step(
   };
 }
 
+const requestedBy = '0193a5c0-1111-7aaa-8bbb-000000000007';
+
+function quote(type: string, extra: Record<string, unknown> = {}) {
+  return {
+    type,
+    payload: {
+      quoteId: paymentId,
+      requestId: proofId,
+      requestNumber: '1001',
+      organizationId,
+      requestedBy,
+      sellerId,
+      sellerName: 'Nile Vet',
+      status: 'submitted',
+      revision: 1,
+      ...extra,
+    },
+  };
+}
+
 function payment(type: string, extra: Record<string, unknown> = {}) {
   return {
     type,
@@ -387,6 +407,127 @@ describe('triggersOf', () => {
     ).toBeUndefined();
   });
 
+  it("asks the store's team for a quote, with the Cairo day to answer by", () => {
+    expect(
+      triggersOf(
+        quote('quotes.QuoteRequested', {
+          status: 'requested',
+          revision: 0,
+          itemCount: 3,
+          // 23:30 on 20 January in UTC is already the 21st in Cairo.
+          answerBy: '2027-01-20T23:30:00.000Z',
+        }),
+      ),
+    ).toEqual([
+      {
+        templateKey: 'quote_requested',
+        audience: 'seller_team',
+        sellerId,
+        organizationId,
+        values: { requestNumber: '1001', itemCount: 3, answerBy: '2027-01-21' },
+      },
+    ] satisfies Trigger[]);
+  });
+
+  it("tells the member who asked and the owners of a store's answer", () => {
+    const buyer = {
+      audience: 'buyer',
+      sellerId,
+      organizationId,
+      buyerUserId: requestedBy,
+    } as const;
+    expect(
+      triggersOf(
+        quote('quotes.QuoteSubmitted', {
+          total: '18450.00',
+          validUntil: '2027-01-28T10:00:00.000Z',
+        }),
+      ),
+    ).toEqual([
+      {
+        ...buyer,
+        templateKey: 'quote_submitted',
+        values: {
+          requestNumber: '1001',
+          storeName: 'Nile Vet',
+          total: '18450.00',
+          validUntil: '2027-01-28',
+          revised: 'no',
+        },
+      },
+    ] satisfies Trigger[]);
+    expect(
+      triggersOf(
+        quote('quotes.QuoteSubmitted', {
+          revision: 2,
+          total: '18000.00',
+          validUntil: '2027-01-28T10:00:00.000Z',
+        }),
+      )?.[0]?.values.revised,
+    ).toBe('yes');
+    expect(
+      triggersOf(
+        quote('quotes.QuoteDeclined', { status: 'declined', revision: 0, reason: 'No stock' }),
+      ),
+    ).toEqual([
+      {
+        ...buyer,
+        templateKey: 'quote_declined',
+        values: {
+          requestNumber: '1001',
+          storeName: 'Nile Vet',
+          hasReason: 'yes',
+          reason: 'No stock',
+        },
+      },
+    ] satisfies Trigger[]);
+    expect(triggersOf(quote('quotes.QuoteWithdrawn', { status: 'withdrawn' }))).toEqual([
+      {
+        ...buyer,
+        templateKey: 'quote_withdrawn',
+        values: { requestNumber: '1001', storeName: 'Nile Vet' },
+      },
+    ] satisfies Trigger[]);
+  });
+
+  it("tells the store's team when the buyer closes its quote, and sends nothing on acceptance or expiry", () => {
+    const store = {
+      templateKey: 'quote_closed',
+      audience: 'seller_team',
+      sellerId,
+      organizationId,
+    } as const;
+    expect(triggersOf(quote('quotes.QuoteRejected', { status: 'rejected', reason: null }))).toEqual(
+      [
+        {
+          ...store,
+          values: { requestNumber: '1001', why: 'rejected', hasReason: 'no', reason: '' },
+        },
+      ] satisfies Trigger[],
+    );
+    expect(
+      triggersOf(
+        quote('quotes.QuoteCancelled', {
+          status: 'cancelled',
+          cancelledBecause: 'another_quote_accepted',
+        }),
+      ),
+    ).toEqual([
+      {
+        ...store,
+        values: {
+          requestNumber: '1001',
+          why: 'another_quote_accepted',
+          hasReason: 'no',
+          reason: '',
+        },
+      },
+    ] satisfies Trigger[]);
+    expect(triggersOf(quote('quotes.QuoteAccepted', { status: 'accepted' }))).toBeUndefined();
+    expect(triggersOf(quote('quotes.QuoteExpired', { status: 'expired' }))).toBeUndefined();
+    expect(triggersOf(quote('quotes.QuoteCancelled', { status: 'cancelled' }))).toBeUndefined();
+  });
+
   it('ignores an event of another kind or with a payload it cannot read', () => {
     expect(
       triggersOf({ type: 'sellers.SellerUpdated', payload: { sellerId, name: 'Nile' } }),
@@ -468,10 +609,21 @@ describe('triggersOf', () => {
         },
       },
     };
+    const quoteExtras: Record<string, Record<string, unknown>> = {
+      'quotes.QuoteRequested': { itemCount: 1, answerBy: '2027-01-21T10:00:00.000Z' },
+      'quotes.QuoteSubmitted': { total: '10.00', validUntil: '2027-01-28T10:00:00.000Z' },
+      'quotes.QuoteDeclined': { reason: null },
+      'quotes.QuoteRejected': { reason: 'R' },
+      'quotes.QuoteCancelled': { cancelledBecause: 'request_cancelled' },
+    };
     for (const type of NOTIFIED_EVENTS) {
       const event =
         payloads[type] ??
-        (type.startsWith('payments.') ? payment(type) : step(type, 'staff', { reason: 'R' }));
+        (type.startsWith('payments.')
+          ? payment(type)
+          : type.startsWith('quotes.')
+            ? quote(type, quoteExtras[type])
+            : step(type, 'staff', { reason: 'R' }));
       const triggers = triggersOf(event);
       expect(triggers, type).toBeDefined();
       expect(triggers?.length, type).toBeGreaterThan(0);

@@ -10,6 +10,7 @@ import { orders } from './orders.js';
 import { organizations } from './organizations.js';
 import { payments } from './payments.js';
 import { platform } from './platform.js';
+import { quotes } from './quotes.js';
 import { search } from './search.js';
 import { sellers } from './sellers.js';
 import { uploads } from './uploads.js';
@@ -30,6 +31,7 @@ export const catalogs = {
   organizations,
   payments,
   platform,
+  quotes,
   search,
   sellers,
   uploads,

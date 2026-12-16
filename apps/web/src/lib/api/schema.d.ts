@@ -918,6 +918,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/quote-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every request for quote
+         * @description Newest first, with the items and every quote. Filter by status, organization or a store asked; page with nextCursor.
+         */
+        get: operations["adminQuotes.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/quote-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One request for quote */
+        get: operations["adminQuotes.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/search/rebuild": {
         parameters: {
             query?: never;
@@ -2800,6 +2837,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/quote-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization's requests for quote
+         * @description Newest first, each with its items and every store's quote. Filter by status; page with nextCursor.
+         */
+        get: operations["buyerQuotes.list"];
+        put?: never;
+        /**
+         * Ask stores for a price
+         * @description Asks up to 5 stores for a price on up to 20 products for one of the organization's addresses; each store gets a quote to answer within 7 days and is told. 403 platform.feature_disabled while quotes are switched off, 403 quotes.buyer_not_verified while buyer verification is on and the organization is not verified, 422 common.validation_failed listing every problem by pointer: quotes.duplicate_item, quotes.duplicate_seller, quotes.unknown_address, quotes.unknown_product (not a published product), quotes.seller_not_available (no offer on the products delivering to the address).
+         */
+        post: operations["buyerQuotes.create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/quote-requests/{requestId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One request for quote
+         * @description The request with its items (product names in the response language) and every store's quote with its lines and totals; each quote lists the reader's nextActions. 404 for another organization's request.
+         */
+        get: operations["buyerQuotes.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/quote-requests/{requestId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a request
+         * @description Cancels every quote still waiting (each store is told) and closes the request. 409 quotes.request_not_open once it is closed, 409 common.version_conflict for a stale version.
+         */
+        post: operations["buyerQuotes.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/quotes/{quoteId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a quote
+         * @description Turns a submitted quote into an order in one transaction, as checkout does: each line's offer is checked again for the request's governorate, the order is placed at the quoted prices (or the offer's own price for that many packs when it has dropped below the quote) with the quoted delivery fee, the stock is held and the payment opened. The request's other quotes still waiting are cancelled unless closeOtherQuotes is false. 409 quotes.quote_out_of_date lists every line that changed by itemId (offers.offer_unavailable, offers.not_delivered_here, offers.only_available, quotes.product_unavailable); 409 quotes.quote_expired, quotes.quote_not_open, quotes.address_changed (the address was removed or moved to another governorate), common.version_conflict; 422 quotes.payment_method_unavailable; 403 as for asking.
+         */
+        post: operations["buyerQuotes.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/quotes/{quoteId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn a quote down
+         * @description The store is told, with the reason if one is given; the request closes once no quote waits. 409 quotes.quote_not_open unless the quote is submitted, 409 common.version_conflict for a stale version.
+         */
+        post: operations["buyerQuotes.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/verification": {
         parameters: {
             query?: never;
@@ -3603,6 +3744,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/sellers/{sellerId}/quotes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's quotes
+         * @description Newest first, one per request that asked the store, with the request's items and the buyer's note. Filter by status; page with nextCursor.
+         */
+        get: operations["sellerQuotes.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/quotes/{quoteId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One quote
+         * @description The quote with the request's items and, for each, the store's offer that can price it (the most it may quote for those packs, what is available) and the store's delivery fee to the governorate. 404 for another store's quote.
+         */
+        get: operations["sellerQuotes.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/quotes/{quoteId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline to quote
+         * @description Before the store answered: the buyer is told, with the reason if one is given. 409 quotes.quote_not_open once answered or closed, 409 common.version_conflict for a stale version.
+         */
+        post: operations["sellerQuotes.decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/quotes/{quoteId}/submit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer with prices
+         * @description Prices the items the store sells on its own offers, with a delivery fee and a time the prices hold; the buyer is told. While the buyer has not decided, submitting again replaces the prices (a new revision). 422 common.validation_failed listing every problem by pointer: quotes.unknown_item, quotes.duplicate_item, quotes.invalid_offer (not the store's live offer on the item's product delivering to the request's governorate), quotes.price_above_list (above the offer's own price for those packs), quotes.invalid_amount, quotes.invalid_validity; 409 quotes.answer_window_closed after the request's answerBy, quotes.quote_expired, quotes.quote_not_open, common.version_conflict; 403 platform.feature_disabled while quotes are switched off.
+         */
+        post: operations["sellerQuotes.submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/quotes/{quoteId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a quote
+         * @description Takes back prices the buyer has not accepted yet; the buyer is told. 409 quotes.quote_not_open unless the quote is submitted, 409 common.version_conflict for a stale version.
+         */
+        post: operations["sellerQuotes.withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sellers/{sellerId}/statements": {
         parameters: {
             query?: never;
@@ -3687,6 +3928,28 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptedQuote: {
+            deliveryFee: components["schemas"]["Money"];
+            /** @description Where to transfer an InstaPay order; null for cash on delivery. */
+            instapayAddress: string | null;
+            lineCount: number;
+            linesTotal: components["schemas"]["Money"];
+            /** Format: uuid */
+            orderId: string;
+            orderNumber: string;
+            /** Format: uuid */
+            paymentId: string;
+            /** @enum {string} */
+            paymentMethod: "cod" | "instapay";
+            /** Format: uuid */
+            quoteId: string;
+            /** Format: uuid */
+            requestId: string;
+            /** Format: uuid */
+            sellerId: string;
+            sellerName: string;
+            totalDue: components["schemas"]["Money"];
+        };
         Address: {
             addressLine: string;
             city: string;
@@ -4296,7 +4559,7 @@ export interface components {
             description: string;
             enabled: boolean;
             /** @enum {string} */
-            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
+            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
             /** @description The values the message carries, which its texts may use as {name}. */
             params: string[];
             /** @description Keyed by language code. */
@@ -4869,6 +5132,148 @@ export interface components {
             /** @description Staff roles; empty for buyers and sellers. */
             roles: ("ops" | "admin")[];
         };
+        Quote: {
+            cancelledBecause: ("request_cancelled" | "another_quote_accepted") | null;
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            deliveryFee: components["schemas"]["Money"] | null;
+            /** Format: uuid */
+            id: string;
+            /** @description The current revision's lines. */
+            lines: components["schemas"]["QuoteLine"][];
+            /** @description What the reader may do now. */
+            nextActions: ("submit" | "decline" | "withdraw" | "accept" | "reject")[];
+            /** @description The store's note, as written. */
+            note: string | null;
+            noteLanguage: string | null;
+            /** @description The order an accepted quote became. */
+            orderId: string | null;
+            /** @description The store's words for declining, or the buyer's for rejecting. */
+            reason: string | null;
+            /** Format: uuid */
+            requestId: string;
+            /** @description How many times the store answered; 0 until it does. */
+            revision: number;
+            /** Format: uuid */
+            sellerId: string;
+            /** @description The store's name when the buyer asked. */
+            sellerName: string;
+            /**
+             * @description requested until the store answers; submitted with prices (or declined); then withdrawn by the store, accepted or rejected by the buyer, expired when its time ran out, or cancelled with the request or when another quote was accepted.
+             * @enum {string}
+             */
+            status: "requested" | "submitted" | "declined" | "withdrawn" | "accepted" | "rejected" | "expired" | "cancelled";
+            submittedAt: string | null;
+            /** @description What an order from the quote costs as quoted; null until answered. */
+            totals: {
+                deliveryFee: components["schemas"]["Money"];
+                linesTotal: components["schemas"]["Money"];
+                total: components["schemas"]["Money"];
+            } | null;
+            /** Format: date-time */
+            updatedAt: string;
+            validUntil: string | null;
+            version: number;
+        };
+        QuoteLine: {
+            /** Format: uuid */
+            itemId: string;
+            lineTotal: components["schemas"]["Money"];
+            /** @description The offer's own price for that many packs when quoted. */
+            listUnitPrice: components["schemas"]["Money"];
+            /** Format: uuid */
+            offerId: string;
+            position: number;
+            /** Format: uuid */
+            productId: string;
+            quantity: number;
+            /** @description The quoted price per pack. */
+            unitPrice: components["schemas"]["Money"];
+        };
+        QuoteProduct: {
+            /** @description The language of the name. */
+            language: string;
+            name: string;
+            packQuantity: number | null;
+            packUnitCode: string | null;
+            slug: string;
+        };
+        QuoteRequest: {
+            /** Format: uuid */
+            addressId: string;
+            /**
+             * Format: date-time
+             * @description When the stores' time to answer ends.
+             */
+            answerBy: string;
+            canCancel: boolean;
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["QuoteRequestItem"][];
+            note: string | null;
+            noteLanguage: string | null;
+            /** @description The number people say, from 1001. */
+            number: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** @description One per store asked. */
+            quotes: components["schemas"]["Quote"][];
+            /** @description The address's governorate. */
+            regionCode: string;
+            /**
+             * @description open while a quote waits for the store or the buyer.
+             * @enum {string}
+             */
+            status: "open" | "closed";
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        QuoteRequestForSeller: {
+            /**
+             * Format: date-time
+             * @description When the stores' time to answer ends.
+             */
+            answerBy: string;
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            note: string | null;
+            noteLanguage: string | null;
+            /** @description The number people say, from 1001. */
+            number: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** @description The address's governorate. */
+            regionCode: string;
+            /**
+             * @description open while a quote waits for the store or the buyer.
+             * @enum {string}
+             */
+            status: "open" | "closed";
+        };
+        QuoteRequestItem: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            /** @description The product's name in the request's language, else the next one there is. */
+            product: components["schemas"]["QuoteProduct"] | null;
+            /** Format: uuid */
+            productId: string;
+            quantity: number;
+        };
+        QuoteRequestPage: {
+            items: components["schemas"]["QuoteRequest"][];
+            nextCursor: string | null;
+        };
         Region: {
             /** @description ISO 3166-2, such as EG-C for Cairo. */
             code: string;
@@ -5033,6 +5438,127 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             version: number;
+        };
+        SellerQuote: {
+            cancelledBecause: ("request_cancelled" | "another_quote_accepted") | null;
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            deliveryFee: components["schemas"]["Money"] | null;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["QuoteRequestItem"][];
+            /** @description The current revision's lines. */
+            lines: components["schemas"]["QuoteLine"][];
+            /** @description What the reader may do now. */
+            nextActions: ("submit" | "decline" | "withdraw" | "accept" | "reject")[];
+            /** @description The store's note, as written. */
+            note: string | null;
+            noteLanguage: string | null;
+            /** @description The order an accepted quote became. */
+            orderId: string | null;
+            /** @description The store's words for declining, or the buyer's for rejecting. */
+            reason: string | null;
+            request: components["schemas"]["QuoteRequestForSeller"];
+            /** Format: uuid */
+            requestId: string;
+            /** @description How many times the store answered; 0 until it does. */
+            revision: number;
+            /** Format: uuid */
+            sellerId: string;
+            /** @description The store's name when the buyer asked. */
+            sellerName: string;
+            /**
+             * @description requested until the store answers; submitted with prices (or declined); then withdrawn by the store, accepted or rejected by the buyer, expired when its time ran out, or cancelled with the request or when another quote was accepted.
+             * @enum {string}
+             */
+            status: "requested" | "submitted" | "declined" | "withdrawn" | "accepted" | "rejected" | "expired" | "cancelled";
+            submittedAt: string | null;
+            /** @description What an order from the quote costs as quoted; null until answered. */
+            totals: {
+                deliveryFee: components["schemas"]["Money"];
+                linesTotal: components["schemas"]["Money"];
+                total: components["schemas"]["Money"];
+            } | null;
+            /** Format: date-time */
+            updatedAt: string;
+            validUntil: string | null;
+            version: number;
+        };
+        SellerQuoteDetail: {
+            cancelledBecause: ("request_cancelled" | "another_quote_accepted") | null;
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** @description The store's fee to the request's governorate, used when a quote names none. */
+            defaultDeliveryFee: components["schemas"]["Money"] | null;
+            deliveryFee: components["schemas"]["Money"] | null;
+            /** Format: uuid */
+            id: string;
+            items: components["schemas"]["SellerQuoteItem"][];
+            /** @description The current revision's lines. */
+            lines: components["schemas"]["QuoteLine"][];
+            /** @description What the reader may do now. */
+            nextActions: ("submit" | "decline" | "withdraw" | "accept" | "reject")[];
+            /** @description The store's note, as written. */
+            note: string | null;
+            noteLanguage: string | null;
+            /** @description The order an accepted quote became. */
+            orderId: string | null;
+            /** @description The store's words for declining, or the buyer's for rejecting. */
+            reason: string | null;
+            request: components["schemas"]["QuoteRequestForSeller"];
+            /** Format: uuid */
+            requestId: string;
+            /** @description How many times the store answered; 0 until it does. */
+            revision: number;
+            /** Format: uuid */
+            sellerId: string;
+            /** @description The store's name when the buyer asked. */
+            sellerName: string;
+            /**
+             * @description requested until the store answers; submitted with prices (or declined); then withdrawn by the store, accepted or rejected by the buyer, expired when its time ran out, or cancelled with the request or when another quote was accepted.
+             * @enum {string}
+             */
+            status: "requested" | "submitted" | "declined" | "withdrawn" | "accepted" | "rejected" | "expired" | "cancelled";
+            submittedAt: string | null;
+            /** @description What an order from the quote costs as quoted; null until answered. */
+            totals: {
+                deliveryFee: components["schemas"]["Money"];
+                linesTotal: components["schemas"]["Money"];
+                total: components["schemas"]["Money"];
+            } | null;
+            /** Format: date-time */
+            updatedAt: string;
+            validUntil: string | null;
+            version: number;
+        };
+        SellerQuoteItem: {
+            /** Format: uuid */
+            id: string;
+            /** @description The store's offer that can price the item; null when it has none delivering to the governorate. */
+            offer: {
+                /** @description Packs on hand that no order holds. */
+                available: number;
+                /** @description The offer's base price per pack. */
+                listUnitPrice: components["schemas"]["Money"];
+                minOrderQuantity: number;
+                /** Format: uuid */
+                offerId: string;
+                tierMinQuantity: number | null;
+                /** @description The offer's price per pack for the item's packs after tiers: the most the store may quote. */
+                unitPrice: components["schemas"]["Money"];
+            } | null;
+            position: number;
+            /** @description The product's name in the request's language, else the next one there is. */
+            product: components["schemas"]["QuoteProduct"] | null;
+            /** Format: uuid */
+            productId: string;
+            quantity: number;
+        };
+        SellerQuotePage: {
+            items: components["schemas"]["SellerQuote"][];
+            nextCursor: string | null;
         };
         SellerStatusChange: {
             /** Format: date-time */
@@ -7310,7 +7836,7 @@ export interface operations {
                 lang?: "ar" | "en";
                 limit?: number;
                 status?: "queued" | "sending" | "sent" | "failed" | "skipped";
-                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
+                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
                 userId?: string;
             };
             header?: never;
@@ -7521,7 +8047,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
             };
             cookie?: never;
         };
@@ -7572,7 +8098,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
             };
             cookie?: never;
         };
@@ -7637,7 +8163,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
             };
             cookie?: never;
         };
@@ -8541,6 +9067,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaymentPage"];
+                };
+            };
+        };
+    };
+    "adminQuotes.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                organizationId?: string;
+                /** @description Requests that asked this store. */
+                sellerId?: string;
+                status?: "open" | "closed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequestPage"];
+                };
+            };
+        };
+    };
+    "adminQuotes.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequest"];
                 };
             };
         };
@@ -14892,6 +15525,376 @@ export interface operations {
             };
         };
     };
+    "buyerQuotes.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                status?: "open" | "closed";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of requests. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequestPage"];
+                };
+            };
+        };
+    };
+    "buyerQuotes.create": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description One of the organization's addresses: the stores price delivery to its governorate, and an order from a quote goes there.
+                     */
+                    addressId: string;
+                    /** @description The products and how many packs of each, each product once. */
+                    items: {
+                        /** Format: uuid */
+                        productId: string;
+                        quantity: number;
+                    }[];
+                    /** @description Anything the stores should know, in any language; they read it as written. */
+                    note?: string | null;
+                    /** @description The stores to ask, each once: each must have an offer on one of the products that delivers to the address. */
+                    sellerIds: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequest"];
+                };
+            };
+        };
+    };
+    "buyerQuotes.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequest"];
+                };
+            };
+        };
+    };
+    "buyerQuotes.cancel": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                requestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The request's version as read; it grows with every step on its quotes, so a store's answer the caller has not seen answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The closed request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequest"];
+                };
+            };
+        };
+    };
+    "buyerQuotes.accept": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header: {
+                /** @description A key the client makes once per intended action (a UUID) and sends again on every retry of it. The same key with the same request answers the saved response (header Idempotent-Replayed: true) for 24 hours; with another request, 422 common.idempotency_key_reused; while the first request still runs, 409 common.idempotency_key_in_use with Retry-After. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * @description Cancel the request's other quotes still waiting (the default). false keeps them open, to order some items from another store.
+                     * @default true
+                     */
+                    closeOtherQuotes?: boolean;
+                    /**
+                     * @description How the buyer pays the order: a method the store takes.
+                     * @enum {string}
+                     */
+                    paymentMethod: "cod" | "instapay";
+                    /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The order the quote became; replayed with Idempotent-Replayed: true for a repeated key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptedQuote"];
+                };
+            };
+        };
+    };
+    "buyerQuotes.reject": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+                quoteId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why, for the other side to read. */
+                    reason?: string | null;
+                    /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuoteRequest"];
+                };
+            };
+        };
+    };
     "verification.get": {
         parameters: {
             query?: {
@@ -17651,6 +18654,319 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProductRequest"];
+                };
+            };
+        };
+    };
+    "sellerQuotes.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description requested: waiting for the store; submitted: waiting for the buyer. A quote whose time ran out may still read as requested or submitted here for up to 15 minutes, though its body says expired. */
+                status?: "requested" | "submitted" | "declined" | "withdrawn" | "accepted" | "rejected" | "expired" | "cancelled";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of quotes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerQuotePage"];
+                };
+            };
+        };
+    };
+    "sellerQuotes.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                quoteId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The quote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerQuoteDetail"];
+                };
+            };
+        };
+    };
+    "sellerQuotes.decline": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                quoteId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why, for the other side to read. */
+                    reason?: string | null;
+                    /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The quote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerQuoteDetail"];
+                };
+            };
+        };
+    };
+    "sellerQuotes.submit": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                quoteId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The delivery fee for the order, at most two decimals; the store's fee to the request's governorate when left out. */
+                    deliveryFee?: components["schemas"]["Money"] | null;
+                    /** @description One line per item the store quotes; items left out are not quoted. */
+                    lines: {
+                        /**
+                         * Format: uuid
+                         * @description The request's item the line prices.
+                         */
+                        itemId: string;
+                        /**
+                         * Format: uuid
+                         * @description The store's own offer on the item's product, delivering to the request's governorate: an order from the quote holds its stock.
+                         */
+                        offerId: string;
+                        /** @description Packs quoted; the item's quantity when left out. */
+                        quantity?: number;
+                        /** @description The price per pack, above zero with at most two decimals, and no more than the offer's own price for that many packs. */
+                        unitPrice: components["schemas"]["Money"];
+                    }[];
+                    /** @description For the buyer, in any language. */
+                    note?: string | null;
+                    /**
+                     * Format: date-time
+                     * @description Until when the prices hold: later than now and at most 30 days ahead.
+                     */
+                    validUntil: string;
+                    /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The quote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerQuoteDetail"];
+                };
+            };
+        };
+    };
+    "sellerQuotes.withdraw": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                quoteId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The quote. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SellerQuoteDetail"];
                 };
             };
         };

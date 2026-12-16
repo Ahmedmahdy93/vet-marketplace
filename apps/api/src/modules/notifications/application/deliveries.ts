@@ -310,7 +310,8 @@ export class Deliveries {
   /** Who the event is for: a seller's whole team, or an organization's owners. */
   /**
    * The people a message goes to: the seller's whole team, the organization's owners, or an
-   * order's buyer (the member who placed it while still a member, then the owners, once each).
+   * order's buyer (the member who placed it, or who asked for the quote, while still a member,
+   * then the owners, once each).
    */
   private async audience(
     trigger: Trigger,
@@ -328,7 +329,7 @@ export class Deliveries {
       .filter((member) => member.role === 'owner')
       .map((member) => member.userId);
     if (trigger.audience === 'organization_owners') return owners;
-    const placedBy = order?.placedBy;
+    const placedBy = order?.placedBy ?? trigger.buyerUserId;
     const placer =
       placedBy !== undefined && members.some((member) => member.userId === placedBy)
         ? [placedBy]

@@ -389,6 +389,52 @@ so a later change of address redirects only later orders.
 - Events carry ids, numbers, the method, amounts and statuses, never the InstaPay address (it may
   be a person's mobile number); the audit log keeps it masked (`maskInstapayAddress`).
 
+## Requests for quote
+
+A buyer asks up to `MAX_REQUEST_SELLERS` (5) stores for a price on up to `MAX_REQUEST_ITEMS` (20)
+products for one of its addresses (`quotes.quote_requests` + `request_items`, numbered from 1001);
+each store gets one quote (`quotes.quotes`) to answer within `ANSWER_DAYS` (7). A store can be
+asked only when it has an offer on one of the products that sells to the address's governorate
+(Offers' `OfferCatalog.forProducts`, `canSell()` included), and it quotes only on its own offers,
+so an accepted quote holds real stock.
+
+| From        | To                       | Who                                                                      |
+| ----------- | ------------------------ | ------------------------------------------------------------------------ |
+| `requested` | `submitted`, `declined`  | the store's team, until the request's `answer_by`                        |
+| `submitted` | `submitted`, `withdrawn` | the store's team, while the quote is valid (a new revision of the lines) |
+| `submitted` | `accepted`, `rejected`   | any member of the buyer's organization, while the quote is valid         |
+| `requested` | `expired`                | the worker job `quotes.expire` (every 15 minutes), after `answer_by`     |
+| `submitted` | `expired`                | the same job, after the quote's `valid_until`                            |
+| open        | `cancelled`              | the buyer closing the request, or accepting another store's quote        |
+
+- Every step locks the request, then all its quotes in id order (`QuoteSteps`), takes the quote's
+  `version` (409 `common.version_conflict`), publishes `quotes.Quote<Step>` (aggregate `quote`,
+  sequence = the quote's version) and bumps the request's version, so a buyer who closes a request
+  after an answer it has not seen gets 409. The request closes once no quote waits.
+- A line prices a request item on the store's live offer for the item's product, at most the
+  offer's own price for that many packs after tiers (422 `quotes.price_above_list`); the store may
+  leave items out or change the packs. Lines are kept per revision (`quote_lines`, primary key
+  quote, revision, item); the quote's `revision` names the current one. The delivery fee defaults
+  to the store's fee for the governorate; a quote holds at most `MAX_VALIDITY_DAYS` (30).
+- Accepting (`QuoteAcceptance.accept`, with an `Idempotency-Key` in `quotes.idempotency_keys`)
+  works like checkout in one transaction: `OfferCatalog.check` again for the governorate, Catalog's
+  status of each product, then `OrderPlacement.place()` with its own checkout number, the quoted
+  delivery fee and each line at the quoted price or the offer's current price for those packs when
+  that is lower (`orderUnitPrice`; `order_lines.quote_id` names the quote), then Offers holds the
+  stock (`StockReservations.reserve()`) and Payments opens the payment (`OrderPayments.open()`).
+  Anything that changed answers 409 `quotes.quote_out_of_date` with one item per line (`itemId`).
+  The offer's minimum quantity and the store's minimum order value do not apply to a quote's
+  order: the store agreed to it.
+- `closeOtherQuotes` (default true) cancels the request's other waiting quotes on acceptance;
+  false keeps them, so a buyer can take different items from different stores.
+- The `quotes` switch gates asking, answering with prices and accepting; declining, withdrawing,
+  rejecting, closing and reading stay open. While `buyer_verification` is on, an unverified
+  organization can neither ask nor accept (403 `quotes.buyer_not_verified`).
+- Reads (`QuoteReads`): buyers see every store's quote with `nextActions`; a store sees only its
+  own quote, the items and the buyer's note (never the address or the other stores) with its
+  offer per item and its default fee; ops read everything at `/v1/admin/quote-requests`. An open
+  quote whose time ran out reads `expired` before the job marks it.
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first
@@ -499,6 +545,11 @@ and _which values_ it carries, staff decide _the words_.
   only), `payment_proof_rejected` and `payment_refunded`. A store's team also gets
   `settlement_issued` when its monthly statement is out, with the month and the due date written
   out in each person's language (`dates` in `MESSAGE_KINDS`, through `withDates`).
+- The messages about requests for quote: to the store's team `quote_requested` (with the Cairo day
+  to answer by) and `quote_closed` (the buyer turned its quote down, closed the request or took
+  another store's quote); to the buyer (the member who asked, `Trigger.buyerUserId`, and the
+  owners) `quote_submitted` (also for a new revision), `quote_declined` and `quote_withdrawn`. An
+  accepted quote speaks through its order's `order_placed`; an expiry sends nothing.
 - Texts are ICU messages (`intl-messageformat`), so counts use `plural` with Arabic's six forms.
   Staff edit them at `PUT /v1/admin/notifications/templates/{key}`; a text that does not compile or
   names a value the kind does not carry is refused, and an enabled template must be complete.
@@ -531,7 +582,7 @@ and _which values_ it carries, staff decide _the words_.
 | `checkout`      | Carts, and checkout that splits into one order per seller                                                                                                                    | CheckoutCompleted                                                                                                                                           |
 | `orders`        | Orders, lines (price, tier, VAT, commission and product names frozen at checkout), status history, shipments                                                                 | OrderPlaced, OrderAccepted, OrderRejected, OrderShipped, OrderDelivered, OrderDeliveryFailed, OrderCancelled, OrderClosed, OrderOverdue, AuditRecorded      |
 | `payments`      | One payment per order (COD, InstaPay now; gateways later), InstaPay proofs and their review, confirmation, refunds, sellers' InstaPay addresses                              | PaymentOpened, PaymentConfirmed, PaymentFailed, PaymentRefundDue, PaymentRefunded, PaymentProofSubmitted, PaymentProofRejected, AuditRecorded               |
-| `quotes`        | Requests for quote, seller quotes on their own offers, expiry, conversion to order                                                                                           | QuoteRequested, QuoteAccepted                                                                                                                               |
+| `quotes`        | Requests for quote, seller quotes on their own offers with revisions, expiry, conversion to order                                                                            | QuoteRequested, QuoteSubmitted, QuoteDeclined, QuoteWithdrawn, QuoteAccepted, QuoteRejected, QuoteExpired, QuoteCancelled                                   |
 | `claims`        | Defect and expiry claims, photos, resolution                                                                                                                                 | ClaimOpened, ClaimResolved                                                                                                                                  |
 | `commission`    | Commission agreements and promo periods (append-only), commission calculation, monthly statements, adjustments, seller payments                                              | AuditRecorded, SettlementIssued, SettlementPaymentRecorded, SettlementOverdue                                                                               |
 | `notifications` | SMS, WhatsApp, email, later push; templates with one translation row per language; deliveries                                                                                | AuditRecorded                                                                                                                                               |

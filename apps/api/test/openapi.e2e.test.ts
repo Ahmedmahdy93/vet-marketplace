@@ -151,6 +151,7 @@ describe('OpenAPI from the route schemas', () => {
       expect(operation.responses).toMatchObject({ '4XX': problem, '5XX': problem });
     }
     expect(Object.keys(document.components?.schemas ?? {})).toEqual([
+      'AcceptedQuote',
       'Address',
       'AuditEntry',
       'BestOffer',
@@ -235,6 +236,13 @@ describe('OpenAPI from the route schemas', () => {
       'ProductTranslation',
       'ProductTranslationInput',
       'Profile',
+      'Quote',
+      'QuoteLine',
+      'QuoteProduct',
+      'QuoteRequest',
+      'QuoteRequestForSeller',
+      'QuoteRequestItem',
+      'QuoteRequestPage',
       'Region',
       'SearchFacets',
       'SearchResult',
@@ -243,6 +251,10 @@ describe('OpenAPI from the route schemas', () => {
       'SellerInviteCreated',
       'SellerMember',
       'SellerOffer',
+      'SellerQuote',
+      'SellerQuoteDetail',
+      'SellerQuoteItem',
+      'SellerQuotePage',
       'SellerStatusChange',
       'Session',
       'Settings',

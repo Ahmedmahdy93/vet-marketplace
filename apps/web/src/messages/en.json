@@ -1108,7 +1108,12 @@
           "paymentConfirmed": "Payment confirmed (to the buyer)",
           "paymentProofRejected": "Transfer proof not accepted (to the buyer)",
           "paymentRefunded": "Refund made (to the buyer)",
-          "settlementIssued": "Statement issued (to the store)"
+          "settlementIssued": "Statement issued (to the store)",
+          "quoteRequested": "Request for quote (to the store)",
+          "quoteClosed": "Quote closed by the buyer (to the store)",
+          "quoteSubmitted": "Quote sent or changed (to the buyer)",
+          "quoteDeclined": "Store declined to quote (to the buyer)",
+          "quoteWithdrawn": "Quote withdrawn (to the buyer)"
         },
         "enabled": "On",
         "disabled": "Off",
