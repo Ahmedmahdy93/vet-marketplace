@@ -59,6 +59,7 @@ interface OrderBody extends SummaryBody {
     reason: string | null;
   }[];
   shipment: { courierName: string | null; trackingNumber: string | null; shippedAt: string } | null;
+  awaitingPayment: boolean;
   nextStatuses: string[];
   lines: { commissionPercent?: string }[];
 }
@@ -433,6 +434,11 @@ describe('order lifecycle: the seller’s steps, cancellations, stock moves, lat
     await zones(storeId, [{ regionCode: 'EG-C', mode: 'courier', fee: '25' }]);
     store = await approve(storeId);
     await deliverSellerEvents(store.id);
+    const instapay = await request(server())
+      .put(`/v1/admin/sellers/${store.id}/payment-methods/instapay`)
+      .set(bearer(admin))
+      .send({ address: 'grepti.store@instapay', version: 0 });
+    expect(instapay.status, JSON.stringify(instapay.body)).toBe(200);
 
     const applied = await request(server())
       .post('/v1/sellers')
@@ -832,7 +838,23 @@ describe('order lifecycle: the seller’s steps, cancellations, stock moves, lat
       reason: 'Own stock: the order manager accepts by phone',
     });
     expect(seen.lines[0]?.commissionPercent).toBe('0.00');
-    expect(seen.nextStatuses).toEqual(['shipped', 'cancelled']);
+    // An InstaPay order ships once its payment is confirmed: staff confirm the platform store's.
+    expect(seen).toMatchObject({ awaitingPayment: true, nextStatuses: ['cancelled'] });
+    const unpaid = await staffStep(own.id, {
+      version: 2,
+      status: 'shipped',
+      reason: 'Handed to Bosta',
+    });
+    expect(unpaid.status).toBe(409);
+    expect((unpaid.body as ProblemBody).code).toBe('orders.payment_not_confirmed');
+    const paid = await request(server())
+      .post(`/v1/admin/orders/${own.id}/payment/confirm`)
+      .set(bearer(ops))
+      .send({ version: 1 });
+    expect(paid.status, JSON.stringify(paid.body)).toBe(200);
+    const ready = (await request(server()).get(`/v1/admin/orders/${own.id}`).set(bearer(ops)))
+      .body as OrderBody;
+    expect(ready).toMatchObject({ awaitingPayment: false, nextStatuses: ['shipped', 'cancelled'] });
     const shipped = await staffStep(own.id, {
       version: 2,
       status: 'shipped',

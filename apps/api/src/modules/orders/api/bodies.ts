@@ -158,6 +158,7 @@ export function orderBody(
     lines: view.lines.map((line) => lineBody(line, audience, languageOrder)),
     statusChanges: view.statusChanges.map((change) => statusChangeBody(change, audience)),
     shipment: view.shipment === null ? null : shipmentBody(view.shipment),
-    nextStatuses: nextStatuses(order.status, audience),
+    awaitingPayment: view.awaitingPayment,
+    nextStatuses: nextStatuses(order.status, audience, view.awaitingPayment),
   };
 }

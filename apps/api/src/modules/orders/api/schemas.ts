@@ -238,6 +238,10 @@ export const OrderResponse = z
     shipment: OrderShipmentResponse.nullable().meta({
       description: 'The courier and tracking number, once the order shipped.',
     }),
+    awaitingPayment: z.boolean().meta({
+      description:
+        "True while an InstaPay order waits for its payment's confirmation (the order's payment route has it); it cannot ship until then.",
+    }),
     nextStatuses: z.array(z.enum(TARGET_STATUSES)).meta({
       description: 'The steps the reader may take now, which the order screens offer as buttons.',
     }),

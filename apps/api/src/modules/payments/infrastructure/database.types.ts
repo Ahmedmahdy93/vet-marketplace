@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,25 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface IdempotencyKeys {
+  caller: string;
+  createdAt: Generated<Timestamp>;
+  idempotencyKey: string;
+  operation: string;
+  requestHash: string;
+  responseBody: Json;
+  responseStatus: number;
+}
+
+export interface InstapayAccounts {
+  address: string | null;
+  createdAt: Generated<Timestamp>;
+  sellerId: string;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: string;
+  version: Generated<number>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -42,6 +62,45 @@ export interface OutboxEvents {
   sequenceNumber: Int8;
 }
 
+export interface PaymentProofs {
+  contentType: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  paymentId: string;
+  reference: string | null;
+  rejectionReason: string | null;
+  reviewedAt: Timestamp | null;
+  reviewedBy: string | null;
+  sizeBytes: number | null;
+  status: Generated<string>;
+  storageKey: string | null;
+  submittedBy: string;
+}
+
+export interface Payments {
+  amount: DecimalString;
+  checkoutId: string;
+  closedReason: string | null;
+  confirmedAt: Timestamp | null;
+  confirmedBy: string | null;
+  confirmedByKind: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  instapayAddress: string | null;
+  method: string;
+  orderId: string;
+  orderNumber: string;
+  organizationId: string;
+  refundedAt: Timestamp | null;
+  refundedBy: string | null;
+  refundReference: string | null;
+  sellerId: string;
+  sellerIsPlatform: boolean;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface ProcessedEvents {
   consumer: string;
   eventId: string;
@@ -49,6 +108,10 @@ export interface ProcessedEvents {
 }
 
 export interface DB {
+  idempotencyKeys: IdempotencyKeys;
+  instapayAccounts: InstapayAccounts;
   outboxEvents: OutboxEvents;
+  paymentProofs: PaymentProofs;
+  payments: Payments;
   processedEvents: ProcessedEvents;
 }

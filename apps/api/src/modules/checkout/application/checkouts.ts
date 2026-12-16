@@ -18,6 +18,7 @@ import type {
   CartsRepository,
   EventPublisher,
   OrderPlacer,
+  PaymentOpener,
   StockHolds,
 } from './ports.js';
 
@@ -34,6 +35,9 @@ export interface CompletedOrder {
   readonly sellerId: string;
   readonly sellerName: string;
   readonly paymentMethod: PaymentMethod;
+  readonly paymentId: string;
+  /** Where to transfer an InstaPay order; null for cash on delivery. */
+  readonly instapayAddress: string | null;
   readonly linesTotal: Money;
   readonly deliveryFee: Money;
   readonly totalDue: Money;
@@ -52,8 +56,9 @@ export interface CompletedCheckout {
  * Checkout (architecture doc, "Checkout"), in one transaction: the cart is locked, Offers re-checks
  * every line for the address (price, tier, `canSell()`, delivery, minimum, stock) and Catalog each
  * product, each seller's part must reach its minimum order value, then one order per seller is
- * placed with the seller's delivery fee and its stock held; the cart closes and
- * `checkout.CheckoutCompleted` goes out with the orders' `orders.OrderPlaced`. Any line that fails
+ * placed with the seller's delivery fee, its stock held and its payment opened (Payments freezes
+ * the seller's InstaPay address on it); the cart closes and `checkout.CheckoutCompleted` goes out
+ * with the orders' `orders.OrderPlaced` and the payments' `payments.PaymentOpened`. Any line that fails
  * rolls everything back with 409 `checkout.cart_out_of_date`, listing every affected line by
  * `lineId` (and seller by `sellerId`), as the cart's `issues` list them. Run inside the caller's
  * idempotency key, so a retried request answers the first checkout.
@@ -65,6 +70,7 @@ export class Checkouts {
     private readonly addresses: AddressBook,
     private readonly orders: OrderPlacer,
     private readonly stock: StockHolds,
+    private readonly payments: PaymentOpener,
     private readonly uow: UnitOfWork,
     private readonly events: EventPublisher,
   ) {}
@@ -90,20 +96,29 @@ export class Checkouts {
         verificationRequired: false,
       });
       if (summary.issues.length > 0) throw outOfDate(summary.issues);
-      const payments = paymentIssues(
-        summary.groups.map((group) => group.seller.sellerId),
-        input.payments,
-      );
+      const sellerIds = summary.groups.map((group) => group.seller.sellerId);
+      const methods = await this.payments.methodsFor(sellerIds);
+      const payments = paymentIssues(sellerIds, input.payments, methods);
       if (payments.length > 0) {
         throw new DomainError('common.validation_failed', { count: payments.length }, payments);
       }
 
       const checkoutId = uuidv7(now.getTime());
-      const placed: { group: CartGroup; order: PlacedOrder }[] = [];
+      const placed: { group: CartGroup; order: PlacedOrder; payment: OpenedPayment }[] = [];
       for (const group of summary.groups) {
         const order = await this.placeOrder(checkoutId, actor, input, group, now);
         await this.hold(order, group, now);
-        placed.push({ group, order });
+        const payment = await this.payments.open({
+          orderId: order.order.id,
+          orderNumber: order.order.number,
+          checkoutId,
+          organizationId: actor.organizationId,
+          sellerId: order.order.sellerId,
+          sellerIsPlatform: order.order.sellerIsPlatform,
+          method: order.order.paymentMethod,
+          amount: order.totals.totalDue,
+        });
+        placed.push({ group, order, payment });
       }
       const first = placed[0];
       if (first === undefined) throw new Error('A checkout with lines placed no order');
@@ -123,12 +138,14 @@ export class Checkouts {
       });
       await this.carts.checkOut(cart.id, checkoutId, now);
 
-      const orders = placed.map(({ order }): CompletedOrder => ({
+      const orders = placed.map(({ order, payment }): CompletedOrder => ({
         orderId: order.order.id,
         number: order.order.number,
         sellerId: order.order.sellerId,
         sellerName: order.order.sellerName,
         paymentMethod: order.order.paymentMethod,
+        paymentId: payment.id,
+        instapayAddress: payment.instapayAddress,
         linesTotal: order.totals.linesTotal,
         deliveryFee: order.totals.deliveryFee,
         totalDue: order.totals.totalDue,
@@ -151,6 +168,7 @@ export class Checkouts {
             number: order.number,
             sellerId: order.sellerId,
             paymentMethod: order.paymentMethod,
+            paymentId: order.paymentId,
             totalDue: order.totalDue.toJSON(),
           })),
         },
@@ -231,6 +249,9 @@ export class Checkouts {
     }
   }
 }
+
+/** The payment Payments opened for a placed order. */
+type OpenedPayment = Awaited<ReturnType<PaymentOpener['open']>>;
 
 function outOfDate(issues: readonly DomainErrorItem[]): DomainError {
   return new DomainError('checkout.cart_out_of_date', { count: issues.length }, issues);

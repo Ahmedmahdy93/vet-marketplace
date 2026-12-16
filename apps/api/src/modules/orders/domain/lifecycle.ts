@@ -67,8 +67,25 @@ export function canMove(from: OrderStatus, to: TargetStatus, actor: StatusActorK
 }
 
 /** The steps `actor` may take from `from`, in the order of TARGET_STATUSES. */
-export function nextStatuses(from: OrderStatus, actor: StatusActorKind): TargetStatus[] {
-  return TARGET_STATUSES.filter((to) => canMove(from, to, actor));
+export function nextStatuses(
+  from: OrderStatus,
+  actor: StatusActorKind,
+  awaitingPayment = false,
+): TargetStatus[] {
+  return TARGET_STATUSES.filter(
+    (to) => canMove(from, to, actor) && !(to === 'shipped' && awaitingPayment),
+  );
+}
+
+/**
+ * Whether the order's shipping waits for its payment (architecture doc, "Payments": an InstaPay
+ * order ships only once its payment is confirmed): an InstaPay order not shipped yet. Cash on
+ * delivery is paid at the door.
+ */
+export function shipsAfterPayment(order: Order): boolean {
+  return (
+    order.paymentMethod === 'instapay' && (order.status === 'placed' || order.status === 'accepted')
+  );
 }
 
 /**

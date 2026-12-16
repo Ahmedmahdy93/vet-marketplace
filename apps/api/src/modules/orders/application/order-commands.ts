@@ -5,6 +5,7 @@ import {
   canMove,
   reasonFor,
   type Shipment,
+  shipsAfterPayment,
   type ShipmentDetails,
   STATUS_EVENTS,
   statusAudit,
@@ -12,7 +13,7 @@ import {
   type TargetStatus,
 } from '../domain/lifecycle.js';
 import type { Order, StatusActorKind } from '../domain/order.js';
-import type { EventPublisher, OrdersRepository } from './ports.js';
+import type { EventPublisher, OrdersRepository, PaymentCheck } from './ports.js';
 
 /** Who takes a step, and through which door: the buyer's organization, the seller's team, staff or a job. */
 export type OrderSide =
@@ -38,7 +39,8 @@ const NO_SHIPMENT: ShipmentDetails = { courierName: null, trackingNumber: null }
  * one transaction: the order must belong to the caller's side (404 otherwise, as if it did not
  * exist), be at the version the caller read (409 `common.version_conflict`) and allow the step
  * for that side (409 `orders.invalid_status_transition`); a step that needs a reason refuses to go
- * without one (422 `orders.reason_required`). The status and version move together, the history
+ * without one (422 `orders.reason_required`), and an InstaPay order ships only once Payments has
+ * its payment confirmed (409 `orders.payment_not_confirmed`). The status and version move together, the history
  * gets its row, a shipment is recorded when the order ships, and the step's event and its audit
  * record are published with the new version as their sequence. Offers moves the stock on the
  * shipped, rejected, cancelled and delivery-failed events.
@@ -46,6 +48,7 @@ const NO_SHIPMENT: ShipmentDetails = { courierName: null, trackingNumber: null }
 export class OrderCommands {
   constructor(
     private readonly orders: OrdersRepository,
+    private readonly payments: PaymentCheck,
     private readonly uow: UnitOfWork,
     private readonly events: EventPublisher,
   ) {}
@@ -69,6 +72,13 @@ export class OrderCommands {
         throw new DomainError('orders.reason_required', {}, [
           { pointer: '/reason', code: 'orders.reason_required' },
         ]);
+      }
+      if (
+        command.to === 'shipped' &&
+        shipsAfterPayment(order) &&
+        !(await this.payments.isConfirmed(order.id))
+      ) {
+        throw new DomainError('orders.payment_not_confirmed');
       }
       const updated = await this.orders.updateStatus(
         order.id,

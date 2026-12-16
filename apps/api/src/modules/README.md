@@ -254,7 +254,10 @@ the one way an order moves.
 
 - Every call carries the `version` the caller read (409 `common.version_conflict` when stale); a
   step the side may not take answers 409 `orders.invalid_status_transition` with the status and
-  the step; staff always give a reason (422 `orders.reason_required` otherwise). The step updates
+  the step; staff always give a reason (422 `orders.reason_required` otherwise). An InstaPay order
+  ships only once Payments has its payment confirmed (409 `orders.payment_not_confirmed`, asked
+  through a port bound to `OrderPayments`); its body says `awaitingPayment` and leaves `shipped`
+  out of `nextStatuses` until then. The step updates
   `status` and `version` together, writes the `status_changes` row and publishes the step's event
   (`orders.OrderAccepted` … `OrderClosed`, sequence = the new version; ids, number, amounts,
   reason, courier details, never the address or the buyer's people) plus `orders.AuditRecorded`
@@ -312,6 +315,49 @@ saves nothing. The body must be the same in every language, since a retry may co
 The worker's `IdempotencyCleanup` deletes keys older than 24 hours in every schema that has the
 table, at 04:40 Cairo time.
 
+## Payments
+
+An order's payment (`payments.payments`) is opened in the checkout's transaction: checkout asks
+`OrderPayments.methodsFor(sellerIds)` which methods each seller takes (cash on delivery always,
+InstaPay while the seller has an address in `payments.instapay_accounts`; 422
+`checkout.payment_method_unavailable` otherwise, and the cart lists `paymentMethods` per seller)
+and calls `OrderPayments.open()` after each order is placed and its stock held. The payment copies
+the order's number, buyer, seller, total due and, for InstaPay, the seller's address of that moment,
+so a later change of address redirects only later orders.
+
+| From         | To           | Who                                                                            |
+| ------------ | ------------ | ------------------------------------------------------------------------------ |
+| `pending`    | `confirmed`  | the seller's team (InstaPay), staff (the platform store's own payments only)   |
+| `pending`    | `confirmed`  | the order's delivery, for a marketplace seller's cash on delivery (`delivery`) |
+| `pending`    | `failed`     | the order ending: rejected, cancelled or not delivered                         |
+| `confirmed`  | `refund_due` | the order ending after the money came in                                       |
+| `failed`     | `refund_due` | the seller or staff confirming an InstaPay transfer that came anyway           |
+| `refund_due` | `refunded`   | the seller's team, staff (own stock), with the transfer's reference if any     |
+
+- People's steps (`PaymentCommands.confirm|refund|rejectProof`) carry the payment's `version` and
+  publish the status's event (`payments.PaymentConfirmed|PaymentRefundDue|PaymentRefunded`,
+  sequence = the new version) and `payments.AuditRecorded`; staff acting on a marketplace seller's
+  payment get 409 `payments.not_own_stock`, a marketplace seller confirming cash by hand 409
+  `payments.cod_confirmed_by_delivery`. Payments' consumer of the order events
+  (`infrastructure/on-order-step.ts`, consumer `payments`) locks the payment row first and moves
+  it from its status only, so a person's step at the same moment is never lost and a redelivery
+  changes nothing.
+- Proofs: the buyer sends the InstaPay transfer's reference, a `payment_proof` upload or both
+  (`POST /v1/organizations/{id}/orders/{orderId}/payment/proofs`, with an `Idempotency-Key`, kept
+  in `payments.idempotency_keys`); the file is checked with `head()` before the key's transaction.
+  Up to `MAX_PROOFS` (5) per payment, while it is pending or failed. Confirming accepts the waiting
+  proofs; rejecting one says why (`payments.PaymentProofRejected`, the buyer reads the reason).
+- Routes: buyers read `/v1/organizations/{id}/payments` and `.../orders/{orderId}/payment`; the
+  seller's team reads `/v1/sellers/{id}/payments` and posts `confirm`, `refund` and
+  `proofs/{proofId}/reject` under `.../orders/{orderId}/payment/`; owners set the address with
+  `PUT /v1/sellers/{id}/payment-methods/instapay { address | null, version }` (0 for a seller that
+  never had one); ops work the payments desk at `/v1/admin/payments` (`ownStock`,
+  `proofSubmitted`, status, method, seller, organization) and the same steps under
+  `/v1/admin/orders/{orderId}/payment/`; admins set any seller's address under
+  `/v1/admin/sellers/{id}/payment-methods/instapay`. Every payment body lists `nextActions`.
+- Events carry ids, numbers, the method, amounts and statuses, never the InstaPay address (it may
+  be a person's mobile number); the audit log keeps it masked (`maskInstapayAddress`).
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first
@@ -361,9 +407,9 @@ outbox row, and dropped with a warning while Redis is down.
 
 ```ts
 @Injectable()
-@Subscribes({ consumer: 'payments', events: ['orders.OrderPlaced'] })
-export class OpenPaymentForOrder implements EventHandler<OrderPlacedPayload> {
-  async handle(event: DomainEvent<OrderPlacedPayload>): Promise<void> { ... }
+@Subscribes({ consumer: 'payments', events: ['orders.OrderDelivered', 'orders.OrderCancelled'] })
+export class OnOrderStep implements EventHandler {
+  async handle(event: DomainEvent): Promise<void> { ... }
 }
 ```
 
@@ -434,7 +480,7 @@ and _which values_ it carries, staff decide _the words_.
 | `search`        | One search document per product and language, built from Catalog and Offers events; stop words and synonyms                                                                  | SearchPerformed (transient)                                                                                                                                 |
 | `checkout`      | Carts, and checkout that splits into one order per seller                                                                                                                    | CheckoutCompleted                                                                                                                                           |
 | `orders`        | Orders, lines (price, tier, VAT, commission and product names frozen at checkout), status history, shipments                                                                 | OrderPlaced, OrderAccepted, OrderRejected, OrderShipped, OrderDelivered, OrderDeliveryFailed, OrderCancelled, OrderClosed                                   |
-| `payments`      | Payment methods (COD, InstaPay now; gateways later), payment proofs and their review, confirmation                                                                           | PaymentConfirmed, PaymentProofRejected                                                                                                                      |
+| `payments`      | One payment per order (COD, InstaPay now; gateways later), InstaPay proofs and their review, confirmation, refunds, sellers' InstaPay addresses                              | PaymentOpened, PaymentConfirmed, PaymentFailed, PaymentRefundDue, PaymentRefunded, PaymentProofSubmitted, PaymentProofRejected, AuditRecorded               |
 | `quotes`        | Requests for quote, seller quotes on their own offers, expiry, conversion to order                                                                                           | QuoteRequested, QuoteAccepted                                                                                                                               |
 | `claims`        | Defect and expiry claims, photos, resolution                                                                                                                                 | ClaimOpened, ClaimResolved                                                                                                                                  |
 | `commission`    | Commission agreements and promo periods (append-only), commission calculation, monthly statements, adjustments, seller payments                                              | AuditRecorded, SettlementIssued, SettlementPaymentRecorded, SettlementOverdue                                                                               |

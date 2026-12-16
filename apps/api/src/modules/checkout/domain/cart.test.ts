@@ -161,6 +161,11 @@ describe('buildCart', () => {
 });
 
 describe('paymentIssues', () => {
+  const methods = new Map<string, readonly ('cod' | 'instapay')[]>([
+    ['s1', ['cod', 'instapay']],
+    ['s2', ['cod']],
+  ]);
+
   it('asks for one method per seller in the cart', () => {
     expect(
       paymentIssues(
@@ -170,6 +175,7 @@ describe('paymentIssues', () => {
           { sellerId: 's3', method: 'instapay' },
           { sellerId: 's1', method: 'instapay' },
         ],
+        methods,
       ),
     ).toEqual([
       { pointer: '/payments/1/sellerId', code: 'checkout.seller_not_in_cart' },
@@ -180,7 +186,27 @@ describe('paymentIssues', () => {
         records: { sellerId: 's2' },
       },
     ]);
-    expect(paymentIssues(['s1'], [{ sellerId: 's1', method: 'cod' }])).toEqual([]);
+    expect(paymentIssues(['s1'], [{ sellerId: 's1', method: 'cod' }], methods)).toEqual([]);
+  });
+
+  it('refuses a method the seller does not take', () => {
+    expect(
+      paymentIssues(
+        ['s1', 's2'],
+        [
+          { sellerId: 's1', method: 'instapay' },
+          { sellerId: 's2', method: 'instapay' },
+        ],
+        methods,
+      ),
+    ).toEqual([
+      {
+        pointer: '/payments/1/method',
+        code: 'checkout.payment_method_unavailable',
+        params: { method: 'instapay' },
+        records: { sellerId: 's2' },
+      },
+    ]);
   });
 });
 

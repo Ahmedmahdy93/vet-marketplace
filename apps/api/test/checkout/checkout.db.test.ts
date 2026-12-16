@@ -60,6 +60,7 @@ interface CartGroupBody {
   seller: { id: string; name: string | null; minOrderValue: string };
   delivery: { mode: string; fee: string } | null;
   lines: CartLineBody[];
+  paymentMethods: string[];
   subtotal: string;
   total: string | null;
 }
@@ -414,6 +415,11 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
     ]);
     store = await approve(storeId);
     await deliverSellerEvents(store.id);
+    const instapay = await request(server())
+      .put(`/v1/admin/sellers/${store.id}/payment-methods/instapay`)
+      .set(bearer(admin))
+      .send({ address: 'grepti.store@instapay', version: 0 });
+    expect(instapay.status, JSON.stringify(instapay.body)).toBe(200);
 
     const applied = await request(server())
       .post('/v1/sellers')
@@ -515,7 +521,9 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
       delivery: { mode: 'courier', fee: '45.00' },
       subtotal: '1100.00',
       total: '1145.00',
+      paymentMethods: ['cod'],
     });
+    expect(cart.groups[1]?.paymentMethods).toEqual(['cod', 'instapay']);
     expect(lineOf(cart, nileAmoxi.id)).toMatchObject({
       quantity: 10,
       unitPrice: '110.00',
@@ -707,6 +715,7 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
           sellerId: nile.id,
           sellerName: 'Nile Vet Supplies',
           paymentMethod: 'cod',
+          instapayAddress: null,
           linesTotal: '1150.00',
           deliveryFee: '45.00',
           totalDue: '1195.00',
@@ -717,6 +726,7 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
           sellerId: store.id,
           sellerName: 'Grepti Store',
           paymentMethod: 'instapay',
+          instapayAddress: 'grepti.store@instapay',
           linesTotal: '50.00',
           deliveryFee: '40.00',
           totalDue: '90.00',
@@ -770,6 +780,36 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
       'select number::text, order_count, total_due::text from checkout.checkouts',
     );
     expect(checkouts).toEqual([{ number: '1001', order_count: 2, total_due: '1285.00000' }]);
+    const payments = await master<{
+      order_number: string;
+      method: string;
+      amount: string;
+      status: string;
+      instapay_address: string | null;
+    }>(
+      'select order_number, method, amount::text, status, instapay_address from payments.payments order by order_number',
+    );
+    expect(payments).toEqual([
+      {
+        order_number: '1001-1',
+        method: 'cod',
+        amount: '1195.00000',
+        status: 'pending',
+        instapay_address: null,
+      },
+      {
+        order_number: '1001-2',
+        method: 'instapay',
+        amount: '90.00000',
+        status: 'pending',
+        instapay_address: 'grepti.store@instapay',
+      },
+    ]);
+    const opened = await master<{ event_type: string; payload: Record<string, unknown> }>(
+      "select event_type, payload from payments.outbox_events where event_type = 'payments.PaymentOpened'",
+    );
+    expect(opened).toHaveLength(2);
+    expect(JSON.stringify(opened)).not.toContain('grepti.store@instapay');
     const events = await master<{ event_type: string; payload: Record<string, unknown> }>(
       'select event_type, payload from checkout.outbox_events',
     );
@@ -804,6 +844,18 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
         { pointer: '/payments', code: 'checkout.payment_method_missing', sellerId: nile.id },
       ],
     });
+    const noInstapay = await checkout(clinicMember, 'member-checkout-0001', {
+      addressId: alexandria.id,
+      payments: [{ sellerId: nile.id, method: 'instapay' }],
+    });
+    expect(noInstapay.status).toBe(422);
+    expect((noInstapay.body as ProblemBody).errors).toEqual([
+      expect.objectContaining({
+        pointer: '/payments/0/method',
+        code: 'checkout.payment_method_unavailable',
+        sellerId: nile.id,
+      }),
+    ]);
     const stranger = await checkout(clinicMember, 'member-checkout-0001', {
       addressId: alexandria.id,
       payments: [
@@ -1026,10 +1078,11 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
     );
     expect(Number(saved[0]?.n)).toBeGreaterThan(0);
     const early = await app.get(IdempotencyCleanup).deleteExpired(new Date());
-    expect(early).toEqual({ checkout: 0 });
+    // Every module with keyed operations: checkout's, and payments' proof uploads.
+    expect(early).toEqual({ checkout: 0, payments: 0 });
     const later = await app
       .get(IdempotencyCleanup)
       .deleteExpired(new Date(Date.now() + 25 * 60 * 60 * 1000));
-    expect(later).toEqual({ checkout: Number(saved[0]?.n) });
+    expect(later).toEqual({ checkout: Number(saved[0]?.n), payments: 0 });
   });
 });

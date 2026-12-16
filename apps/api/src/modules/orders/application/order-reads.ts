@@ -1,7 +1,12 @@
 import { DomainError } from '@vet/contracts';
-import { openFlag, type OverdueFlag, type Shipment } from '../domain/lifecycle.js';
+import {
+  openFlag,
+  type OverdueFlag,
+  type Shipment,
+  shipsAfterPayment,
+} from '../domain/lifecycle.js';
 import type { Order, OrderLine, OrderTotals, StatusChange } from '../domain/order.js';
-import type { OrderFilter, OrdersRepository, StaffOrderFilter } from './ports.js';
+import type { OrderFilter, OrdersRepository, PaymentCheck, StaffOrderFilter } from './ports.js';
 
 export interface OrderSummary {
   readonly order: Order;
@@ -15,6 +20,8 @@ export interface OrderView extends OrderSummary {
   readonly statusChanges: readonly StatusChange[];
   /** Recorded when the order shipped. */
   readonly shipment: Shipment | null;
+  /** True while an InstaPay order waits for its payment's confirmation; it cannot ship until then. */
+  readonly awaitingPayment: boolean;
 }
 
 export interface OrderPage {
@@ -29,7 +36,10 @@ export interface OrderPage {
  * An order that belongs to another organization or seller answers 404, as if it did not exist.
  */
 export class OrderReads {
-  constructor(private readonly orders: OrdersRepository) {}
+  constructor(
+    private readonly orders: OrdersRepository,
+    private readonly payments: PaymentCheck,
+  ) {}
 
   async listForOrganization(organizationId: string, filter: OrderFilter): Promise<OrderPage> {
     return this.page(await this.orders.list({ ...filter, organizationId }), filter.limit);
@@ -88,6 +98,7 @@ export class OrderReads {
       overdue: openFlag(order, flags.get(order.id) ?? []),
       statusChanges: await this.orders.statusChangesOf(order.id),
       shipment: (await this.orders.shipmentOf(order.id)) ?? null,
+      awaitingPayment: shipsAfterPayment(order) && !(await this.payments.isConfirmed(order.id)),
     };
   }
 }

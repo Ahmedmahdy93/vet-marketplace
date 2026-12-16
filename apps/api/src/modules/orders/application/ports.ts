@@ -231,6 +231,11 @@ export interface SettingsSource {
   current(): Promise<{ readonly orderAcceptHours: number; readonly claimWindowDays: number }>;
 }
 
+/** Payments, bound to `OrderPayments`: whether an order's payment is in, which an InstaPay order needs to ship. */
+export interface PaymentCheck {
+  isConfirmed(orderId: string): Promise<boolean>;
+}
+
 /** Platform's languages: the order to try when picking a name for a response. */
 export interface LanguageOrder {
   order(requested: string): Promise<readonly string[]>;
@@ -250,4 +255,5 @@ export const ORGANIZATION_ACCESS = Symbol('OrganizationAccessPort');
 export const SELLER_ACCESS = Symbol('SellerAccessPort');
 export const LANGUAGE_ORDER = Symbol('LanguageOrder');
 export const SETTINGS_SOURCE = Symbol('SettingsSource');
+export const PAYMENT_CHECK = Symbol('PaymentCheck');
 export const EVENT_PUBLISHER = Symbol('EventPublisher');

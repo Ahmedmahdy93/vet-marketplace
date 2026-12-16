@@ -8,8 +8,9 @@ import type {
   ReserveStockInput,
 } from '../../offers/index.js';
 import type { OrderView, PlacedOrder, PlaceOrderInput } from '../../orders/index.js';
+import type { OpenPaymentInput } from '../../payments/index.js';
 import type { FeatureSwitchKey } from '../../platform/index.js';
-import type { Cart, CartItem } from '../domain/cart.js';
+import type { Cart, CartItem, PaymentMethod } from '../domain/cart.js';
 
 export interface NewCartItem {
   readonly cartId: string;
@@ -129,6 +130,18 @@ export interface OrderPlacer {
   place(input: PlaceOrderInput, now: Date): Promise<PlacedOrder>;
 }
 
+/**
+ * Payments, bound to `OrderPayments`: the methods each seller takes, and the payment each placed
+ * order opens inside the checkout's transaction.
+ */
+export interface PaymentOpener {
+  methodsFor(sellerIds: readonly string[]): Promise<ReadonlyMap<string, readonly PaymentMethod[]>>;
+  open(input: OpenPaymentInput): Promise<{
+    readonly id: string;
+    readonly instapayAddress: string | null;
+  }>;
+}
+
 /** Orders' reads, bound to `OrderReads`: a past order to repeat. */
 export interface OrderHistory {
   forOrganization(organizationId: string, orderId: string): Promise<OrderView>;
@@ -158,6 +171,7 @@ export const VERIFICATION_CHECK = Symbol('VerificationCheck');
 export const SWITCH_CHECK = Symbol('SwitchCheck');
 export const ORDER_PLACER = Symbol('OrderPlacer');
 export const ORDER_HISTORY = Symbol('OrderHistory');
+export const PAYMENT_OPENER = Symbol('PaymentOpener');
 export const ORGANIZATION_ACCESS = Symbol('OrganizationAccessPort');
 export const LANGUAGE_ORDER = Symbol('LanguageOrder');
 export const EVENT_PUBLISHER = Symbol('EventPublisher');
