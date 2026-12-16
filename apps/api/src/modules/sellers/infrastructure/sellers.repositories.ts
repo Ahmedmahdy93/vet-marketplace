@@ -12,6 +12,7 @@ import type {
   SellerChanges,
   SellerFilter,
   SellersRepository,
+  SettlementStandingsRepository,
   StatusChangesRepository,
 } from '../application/ports.js';
 import type { Invite } from '../domain/invite.js';
@@ -530,5 +531,48 @@ export class KyselyStatusChangesRepository implements StatusChangesRepository {
       .orderBy('createdAt')
       .execute();
     return rows.map(toStatusChange);
+  }
+
+  async latest(sellerId: string): Promise<StatusChange | undefined> {
+    const row = await this.db.query
+      .selectFrom('statusChanges')
+      .selectAll()
+      .where('sellerId', '=', sellerId)
+      .orderBy('createdAt', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    return row === undefined ? undefined : toStatusChange(row);
+  }
+}
+
+export class KyselySettlementStandingsRepository implements SettlementStandingsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
+
+  async save(
+    sellerId: string,
+    overdueCount: number,
+    sequence: number,
+  ): Promise<number | undefined> {
+    const inserted = await this.db.query
+      .insertInto('settlementStandings')
+      .values({ sellerId, overdueCount, sequenceNumber: sequence })
+      .onConflict((conflict) => conflict.column('sellerId').doNothing())
+      .returning('sellerId')
+      .executeTakeFirst();
+    if (inserted !== undefined) return 0;
+    const held = await this.db.query
+      .selectFrom('settlementStandings')
+      .select(['overdueCount', 'sequenceNumber'])
+      .where('sellerId', '=', sellerId)
+      .forUpdate()
+      .executeTakeFirstOrThrow();
+    if (held.sequenceNumber >= sequence) return undefined;
+    await this.db.query
+      .updateTable('settlementStandings')
+      .set({ overdueCount, sequenceNumber: sequence, updatedAt: sql<Date>`now()` })
+      .where('sellerId', '=', sellerId)
+      .execute();
+    return held.overdueCount;
   }
 }

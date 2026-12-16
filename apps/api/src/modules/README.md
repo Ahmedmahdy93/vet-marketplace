@@ -216,11 +216,54 @@ platform collects its sales itself.
   after its month's statement is out goes on the next one, never lost. A line joins one statement
   once and never changes after (the `statement_lines_history_guard` trigger); statement amounts
   are whole piastres and `total_due = commission_total + adjustments_total + vat_amount` is a
-  CHECK. Adjustments, payments against a statement and the overdue suspension come in Phase 8.
+  CHECK, never below zero.
 - Routes: the seller's team reads `GET /v1/sellers/{id}/statements[/{statementId}]`; ops read
-  `GET /v1/admin/statements[/{statementId}]` (filters `sellerId`, `month`, `status`, cursor
-  pages); admins queue a month that has ended again with `POST /v1/admin/statements/runs { month }`
-  (202, the sellers queued; 422 `commission.month_not_over` for the running month).
+  `GET /v1/admin/statements[/{statementId}]` (filters `sellerId`, `month`, `status`, `overdue`,
+  cursor pages); admins queue a month that has ended again with
+  `POST /v1/admin/statements/runs { month }` (202, the sellers queued; 422
+  `commission.month_not_over` for the running month).
+
+### Adjustments, payments and the overdue suspension
+
+What a statement takes besides its lines, what stores pay against it and what happens when they do
+not (architecture doc, "Monthly settlement"):
+
+- Adjustments (`commission.statement_adjustments`, `application/statement-adjustments.ts`, signed,
+  whole piastres) wait on no statement until the seller's next one takes them, like late lines:
+  `claim_refund` from `claims.ClaimClosed` (`infrastructure/on-claim-closed.ts`; a refund that
+  stands credits back `commissionOn(refund, the percent the line froze)`, negative, once per
+  claim; nothing for the platform's own store, a replacement, a rejection or 0%), `correction`
+  (`POST /v1/admin/statement-adjustments { sellerId, amount, reason }`, admins, audited
+  `adjustment.recorded`; 409 `commission.own_store_not_billed`) and `carried_credit`. VAT is
+  charged on the commission and the adjustments together; credits never take a statement below
+  zero: what they leave over is carried out as a positive row on it and into the next statement
+  as a negative row that waits (`carried_from_statement_id`). A seller with only carried credit
+  waiting gets no statement. `commission.SettlementIssued` lists the adjustments it took. Reads:
+  `GET /v1/admin/statement-adjustments` (ops; `sellerId`, `kind`, `waiting`) and
+  `GET /v1/sellers/{id}/statement-adjustments` (the team).
+- Payments (`commission.settlement_payments`, `application/settlement-payments.ts`, insert and
+  read only): admins record what a store paid with
+  `POST /v1/admin/statements/{statementId}/payments { version, amount, method, reference?, receivedOn }`
+  (an `Idempotency-Key`, `commission.idempotency_keys`; at most the balance, 422
+  `commission.payment_too_large { balance }`, 409 `commission.statement_settled`, 422
+  `commission.invalid_received_on` for a day after today) and reverse one typed wrong with
+  `POST .../payments/{paymentId}/reverse { version, reason }` (a negative row naming it, once).
+  The paid total is the sum of the rows, never stored; the statement is `settled` once its balance
+  is zero and `open` again when a reversal leaves it owing. Each step raises the statement's
+  `version`, publishes `commission.SettlementPaymentRecorded` and is audited.
+- Overdue: every day at 03:30 Cairo time the worker job `commission.overdue`
+  (`application/overdue-statements.ts`) marks each open statement whose due date and
+  `settlementGraceDays` have passed (`overdue_at`, kept as history once paid) and publishes
+  `commission.SettlementOverdue`, each statement in its own transaction. Every step that may change
+  a store's overdue count recounts it under a lock in `commission.seller_standings`, whose
+  `version` grows only when the count does, and both events carry `overdueCount` and
+  `standingVersion`.
+- Sellers keeps a copy of the standing (`sellers.settlement_standings`, the sequence rule) through
+  `infrastructure/on-settlement-standing.ts` (consumer `sellers`) and moves the store only when the
+  count changes: a rising count suspends an active store with source `settlement` and a reason in
+  both languages; a count of zero reinstates a store whose latest suspension was the settlement's.
+  A staff decision in between stands until the next change. `SellerSuspended` and
+  `SellerReinstated` say who moved the store (`source`).
 
 ## Orders and stock reservations
 
@@ -593,7 +636,9 @@ and _which values_ it carries, staff decide _the words_.
   `order_delivered`, `order_delivery_failed`, `order_cancelled`, `payment_confirmed` (InstaPay
   only), `payment_proof_rejected` and `payment_refunded`. A store's team also gets
   `settlement_issued` when its monthly statement is out, with the month and the due date written
-  out in each person's language (`dates` in `MESSAGE_KINDS`, through `withDates`).
+  out in each person's language (`dates` in `MESSAGE_KINDS`, through `withDates`), and
+  `settlement_overdue`, `settlement_payment_recorded` and `settlement_payment_reversed` as it is
+  found unpaid and as staff record or reverse its payments.
 - The messages about requests for quote: to the store's team `quote_requested` (with the Cairo day
   to answer by) and `quote_closed` (the buyer turned its quote down, closed the request or took
   another store's quote); to the buyer (the member who asked, `Trigger.buyerUserId`, and the
@@ -628,7 +673,7 @@ and _which values_ it carries, staff decide _the words_.
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `identity`      | Users, credentials, social logins, sessions, OTP, staff roles, language preference, consent records                                                                          | UserRegistered, UserErased                                                                                                                                  |
 | `organizations` | Buyer organizations (clinics, shops, farms), buyer type, members and invites, addresses, verification documents and history                                                  | OrganizationCreated, MemberJoined, MemberRoleChanged, MemberRemoved, BuyerVerificationRequested, BuyerVerified, BuyerVerificationRejected, AuditRecorded    |
-| `sellers`       | Seller profiles, location, delivery regions and fees, team members, status and its history, tax and VAT registration                                                         | SellerUpdated, SellerApproved, SellerSuspended, SellerReinstated, SellerClosed                                                                              |
+| `sellers`       | Seller profiles, location, delivery regions and fees, team members, status and its history, tax and VAT registration, settlement standing copy                               | SellerUpdated, SellerApproved, SellerSuspended, SellerReinstated, SellerClosed                                                                              |
 | `catalog`       | Products, categories, brands, manufacturers, species, active ingredients, pack units, tax categories, product requests, duplicates and merges, translations and slug history | ProductPublished, ProductUpdated, ProductMerged, ProductRequestSubmitted, ProductRequestWithdrawn, ProductRequestDecided, CatalogTermUpdated, AuditRecorded |
 | `offers`        | Seller offers on products: price, tiers, MOQ, expiry; stock levels, reservations and own-stock receipts; offers CSV files; read copies of seller status and delivery regions | OfferChanged, StockLow, AuditRecorded                                                                                                                       |
 | `search`        | One search document per product and language, built from Catalog and Offers events; stop words and synonyms                                                                  | SearchPerformed (transient)                                                                                                                                 |

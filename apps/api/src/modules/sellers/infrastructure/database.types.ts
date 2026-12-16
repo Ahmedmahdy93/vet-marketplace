@@ -98,6 +98,13 @@ export interface Sellers {
   version: Generated<Int8>;
 }
 
+export interface SettlementStandings {
+  overdueCount: number;
+  sellerId: string;
+  sequenceNumber: number;
+  updatedAt: Generated<Timestamp>;
+}
+
 export interface StatusChanges {
   changedBy: string | null;
   createdAt: Generated<Timestamp>;
@@ -116,5 +123,6 @@ export interface DB {
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
   sellers: Sellers;
+  settlementStandings: SettlementStandings;
   statusChanges: StatusChanges;
 }

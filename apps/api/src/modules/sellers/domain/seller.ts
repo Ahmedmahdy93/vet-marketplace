@@ -22,6 +22,14 @@ export type MemberRole = (typeof MEMBER_ROLES)[number];
 export const STATUS_CHANGE_SOURCES = ['staff', 'settlement'] as const;
 export type StatusChangeSource = (typeof STATUS_CHANGE_SOURCES)[number];
 
+/**
+ * The reason a store reads when it is suspended for an unpaid statement, in Arabic and English:
+ * the status history keeps one text, and both languages read it.
+ */
+export function settlementSuspensionReason(month: string): string {
+  return `لم يُسدَّد كشف حساب ${month} بعد موعد استحقاقه / The ${month} statement is unpaid past its due date`;
+}
+
 /** The only ways a seller's status changes. */
 export const SELLER_COMMANDS = ['approve', 'suspend', 'reinstate', 'close'] as const;
 export type SellerCommand = (typeof SELLER_COMMANDS)[number];

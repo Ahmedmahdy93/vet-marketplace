@@ -154,8 +154,21 @@ export interface StatusChangesRepository {
   insert(change: NewStatusChange): Promise<StatusChange>;
   /** Oldest first. */
   list(sellerId: string): Promise<readonly StatusChange[]>;
+  /** The seller's latest status change. */
+  latest(sellerId: string): Promise<StatusChange | undefined>;
 }
 export const STATUS_CHANGES_REPOSITORY = Symbol('SellerStatusChangesRepository');
+
+/** The copy of each seller's settlement standing from Commission's events, kept by the sequence rule. */
+export interface SettlementStandingsRepository {
+  /**
+   * Keeps the standing when `sequence` is newer than the one held and answers the overdue count
+   * held before (0 for a seller seen the first time); undefined for an older or equal sequence,
+   * which changes nothing. The row stays locked for the rest of the transaction.
+   */
+  save(sellerId: string, overdueCount: number, sequence: number): Promise<number | undefined>;
+}
+export const SETTLEMENT_STANDINGS_REPOSITORY = Symbol('SellerSettlementStandingsRepository');
 
 /** Identity's directory, behind a port: display names for the team list, never contact data. */
 export interface MemberDirectory {

@@ -43,6 +43,16 @@ export interface Agreements {
   version: Generated<Int8>;
 }
 
+export interface IdempotencyKeys {
+  caller: string;
+  createdAt: Generated<Timestamp>;
+  idempotencyKey: string;
+  operation: string;
+  requestHash: string;
+  responseBody: Json;
+  responseStatus: number;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -76,6 +86,28 @@ export interface PromoPeriods {
   version: Generated<Int8>;
 }
 
+export interface SellerStandings {
+  overdueCount: number;
+  sellerId: string;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface SettlementPayments {
+  amount: DecimalString;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  method: string | null;
+  reason: string | null;
+  receivedOn: Timestamp | null;
+  recordedBy: string;
+  reference: string | null;
+  reversesPaymentId: string | null;
+  sellerId: string;
+  statementId: string;
+}
+
 export interface SettlementStatements {
   adjustmentsTotal: Generated<DecimalString>;
   commissionTotal: DecimalString;
@@ -84,6 +116,7 @@ export interface SettlementStatements {
   id: Generated<string>;
   issuedAt: Timestamp;
   lineCount: number;
+  overdueAt: Timestamp | null;
   periodMonth: Timestamp;
   salesTotal: DecimalString;
   sellerId: string;
@@ -94,6 +127,24 @@ export interface SettlementStatements {
   vatAmount: DecimalString;
   vatPercent: DecimalString | null;
   version: Generated<number>;
+}
+
+export interface StatementAdjustments {
+  amount: DecimalString;
+  carriedFromStatementId: string | null;
+  claimId: string | null;
+  claimNumber: string | null;
+  commissionPercent: DecimalString | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  kind: string;
+  orderNumber: string | null;
+  reason: string | null;
+  recordedAt: Generated<Timestamp>;
+  recordedBy: string | null;
+  refundAmount: DecimalString | null;
+  sellerId: string;
+  statementId: string | null;
 }
 
 export interface StatementLines {
@@ -117,9 +168,13 @@ export interface StatementLines {
 
 export interface DB {
   agreements: Agreements;
+  idempotencyKeys: IdempotencyKeys;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
   promoPeriods: PromoPeriods;
+  sellerStandings: SellerStandings;
+  settlementPayments: SettlementPayments;
   settlementStatements: SettlementStatements;
+  statementAdjustments: StatementAdjustments;
   statementLines: StatementLines;
 }

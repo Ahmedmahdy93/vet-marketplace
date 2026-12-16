@@ -22194,7 +22194,7 @@
     },
     "/v1/admin/statements": {
       "get": {
-        "description": "Newest first, without their lines. Filter by seller, month (yyyy-mm) and status; page with nextCursor.",
+        "description": "Newest first, without their lines. Filter by seller, month (yyyy-mm), status and whether they are overdue; page with nextCursor.",
         "operationId": "adminStatements.list",
         "parameters": [
           {
@@ -22216,6 +22216,16 @@
             "schema": {
               "type": "string",
               "enum": ["open", "settled"]
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "true: only statements overdue now (open past the due date and the grace days); false: only the others.",
+            "schema": {
+              "description": "true: only statements overdue now (open past the due date and the grace days); false: only the others.",
+              "type": "string"
             }
           },
           {
@@ -22334,7 +22344,7 @@
     },
     "/v1/admin/statements/{statementId}": {
       "get": {
-        "description": "Every order line it bills with the price charged, the line total, the commission percent and amount, and the promo period or agreement that set the percent.",
+        "description": "Every order line it bills with the price charged, the line total, the commission percent and amount, and the promo period or agreement that set the percent; the claim credits, corrections and carried credit it took; the payments and reversals recorded against it.",
         "operationId": "adminStatements.get",
         "parameters": [
           {
@@ -22424,13 +22434,300 @@
             "bearer": []
           }
         ],
-        "summary": "A statement with its lines",
+        "summary": "A statement with its lines, adjustments and payments",
+        "tags": ["AdminStatements"]
+      }
+    },
+    "/v1/admin/statements/{statementId}/payments": {
+      "post": {
+        "description": "What the store paid, how and on which Cairo day, with the transfer's or receipt's number when there is one. The statement is settled once the payments cover it; a store suspended for overdue statements is reinstated once none is left. 409 common.version_conflict, 409 commission.statement_settled, 422 commission.invalid_amount (not above zero or not whole piastres), commission.payment_too_large (more than the balance) or commission.invalid_received_on (a day after today).",
+        "operationId": "adminStatements.recordPayment",
+        "parameters": [
+          {
+            "name": "statementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key the client makes once per intended action (a UUID) and sends again on every retry of it. The same key with the same request answers the saved response (header Idempotent-Replayed: true) for 24 hours; with another request, 422 common.idempotency_key_reused; while the first request still runs, 409 common.idempotency_key_in_use with Retry-After.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The statement's version as read."
+                  },
+                  "amount": {
+                    "description": "Above zero, whole piastres, at most the balance.",
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "method": {
+                    "type": "string",
+                    "enum": ["instapay", "bank_transfer", "cash"]
+                  },
+                  "reference": {
+                    "default": null,
+                    "description": "The transfer's number or the receipt's, when there is one.",
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "receivedOn": {
+                    "type": "string",
+                    "format": "date",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+                    "description": "The Cairo day the money arrived: today or earlier."
+                  }
+                },
+                "required": ["version", "amount", "method", "receivedOn"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The statement with the payment; replayed with Idempotent-Replayed: true for a repeated key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementStatementDetail"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Record a payment against a statement",
+        "tags": ["AdminStatements"]
+      }
+    },
+    "/v1/admin/statements/{statementId}/payments/{paymentId}/reverse": {
+      "post": {
+        "description": "Records a negative row that takes the payment back, with the reason; nothing is ever changed or deleted. A statement left owing is open again, and counts as overdue again if it was. 404 for another statement's payment, 409 common.version_conflict, 409 commission.payment_not_reversible for a reversal, 409 commission.payment_already_reversed.",
+        "operationId": "adminStatements.reversePayment",
+        "parameters": [
+          {
+            "name": "statementId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "paymentId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The statement's version as read."
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": ["version", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The statement.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettlementStatementDetail"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Reverse a payment typed wrong",
         "tags": ["AdminStatements"]
       }
     },
     "/v1/admin/statements/runs": {
       "post": {
-        "description": "Queues one job per seller with order lines waiting for a statement that closed by the end of the month. The worker issues each seller's statement for that month unless it has one; the run on the 1st does the same for the month that ended. 422 commission.month_not_over for the running month or a later one.",
+        "description": "Queues one job per seller with order lines that closed by the end of the month, or claim credits or corrections recorded by then, waiting for a statement. The worker issues each seller's statement for that month unless it has one; the run on the 1st does the same for the month that ended. 422 commission.month_not_over for the running month or a later one.",
         "operationId": "adminStatements.queue",
         "parameters": [
           {
@@ -22536,7 +22833,7 @@
     },
     "/v1/sellers/{sellerId}/statements": {
       "get": {
-        "description": "Newest first, without their lines. Filter by month (yyyy-mm) and status; page with nextCursor.",
+        "description": "Newest first, without their lines. Filter by month (yyyy-mm), status and whether they are overdue; page with nextCursor.",
         "operationId": "sellerStatements.list",
         "parameters": [
           {
@@ -22568,6 +22865,16 @@
             "schema": {
               "type": "string",
               "enum": ["open", "settled"]
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "true: only statements overdue now (open past the due date and the grace days); false: only the others.",
+            "schema": {
+              "description": "true: only statements overdue now (open past the due date and the grace days); false: only the others.",
+              "type": "string"
             }
           },
           {
@@ -22676,7 +22983,7 @@
     },
     "/v1/sellers/{sellerId}/statements/{statementId}": {
       "get": {
-        "description": "Every order line it bills: the price charged, the line total, the commission percent and amount, and what set the percent. 404 for another store's statement.",
+        "description": "Every order line it bills: the price charged, the line total, the commission percent and amount, and what set the percent; the claim credits, corrections and carried credit it took; the payments recorded. 404 for another store's statement.",
         "operationId": "sellerStatements.get",
         "parameters": [
           {
@@ -22778,6 +23085,395 @@
         ],
         "summary": "One of your statements with its lines",
         "tags": ["SellerStatements"]
+      }
+    },
+    "/v1/sellers/{sellerId}/statement-adjustments": {
+      "get": {
+        "description": "Claim refunds whose commission comes back to you, corrections staff set and credit carried between statements, newest first; waiting=true for those your next statement will take.",
+        "operationId": "sellerStatements.adjustmentList",
+        "parameters": [
+          {
+            "name": "sellerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["claim_refund", "correction", "carried_credit"]
+            }
+          },
+          {
+            "name": "waiting",
+            "required": false,
+            "in": "query",
+            "description": "true: only those waiting for a statement; false: only those on one.",
+            "schema": {
+              "description": "true: only those waiting for a statement; false: only those on one.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The nextCursor of the previous page.",
+            "schema": {
+              "description": "The nextCursor of the previous page.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of adjustments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementAdjustmentPage"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Your store's statement adjustments",
+        "tags": ["SellerStatements"]
+      }
+    },
+    "/v1/admin/statement-adjustments": {
+      "get": {
+        "description": "Newest first. Filter by seller, kind and whether they wait for a statement; page with nextCursor.",
+        "operationId": "adminAdjustments.list",
+        "parameters": [
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": ["claim_refund", "correction", "carried_credit"]
+            }
+          },
+          {
+            "name": "waiting",
+            "required": false,
+            "in": "query",
+            "description": "true: only those waiting for a statement; false: only those on one.",
+            "schema": {
+              "description": "true: only those waiting for a statement; false: only those on one.",
+              "type": "string"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "The nextCursor of the previous page.",
+            "schema": {
+              "description": "The nextCursor of the previous page.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 50,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200
+            }
+          },
+          {
+            "name": "sellerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of adjustments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementAdjustmentPage"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Statement adjustments",
+        "tags": ["AdminAdjustments"]
+      },
+      "post": {
+        "description": "A signed amount in whole piastres (negative credits the store, positive charges it) with the reason the store reads; the store's next statement takes it, and VAT applies to it as to the commission. Audited. 404 for an unknown store, 409 commission.own_store_not_billed for the platform's own store, 422 commission.invalid_amount for zero or part of a piastre.",
+        "operationId": "adminAdjustments.correct",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "sellerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "amount": {
+                    "description": "Signed, whole piastres, not zero: negative credits the store, positive charges it. The seller's next statement takes it.",
+                    "$ref": "#/components/schemas/Money"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500,
+                    "description": "Why, in words the store reads on its statement."
+                  }
+                },
+                "required": ["sellerId", "amount", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The correction.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatementAdjustment"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Set a correction for a store's next statement",
+        "tags": ["AdminAdjustments"]
       }
     },
     "/v1/organizations/{organizationId}/payments": {
@@ -28826,6 +29522,9 @@
                 "payment_proof_rejected",
                 "payment_refunded",
                 "settlement_issued",
+                "settlement_overdue",
+                "settlement_payment_recorded",
+                "settlement_payment_reversed",
                 "quote_requested",
                 "quote_closed",
                 "quote_submitted",
@@ -28954,6 +29653,9 @@
                 "payment_proof_rejected",
                 "payment_refunded",
                 "settlement_issued",
+                "settlement_overdue",
+                "settlement_payment_recorded",
+                "settlement_payment_reversed",
                 "quote_requested",
                 "quote_closed",
                 "quote_submitted",
@@ -29132,6 +29834,9 @@
                 "payment_proof_rejected",
                 "payment_refunded",
                 "settlement_issued",
+                "settlement_overdue",
+                "settlement_payment_recorded",
+                "settlement_payment_reversed",
                 "quote_requested",
                 "quote_closed",
                 "quote_submitted",
@@ -29436,6 +30141,9 @@
                 "payment_proof_rejected",
                 "payment_refunded",
                 "settlement_issued",
+                "settlement_overdue",
+                "settlement_payment_recorded",
+                "settlement_payment_reversed",
                 "quote_requested",
                 "quote_closed",
                 "quote_submitted",
@@ -32768,6 +33476,9 @@
               "payment_proof_rejected",
               "payment_refunded",
               "settlement_issued",
+              "settlement_overdue",
+              "settlement_payment_recorded",
+              "settlement_payment_reversed",
               "quote_requested",
               "quote_closed",
               "quote_submitted",
@@ -36763,6 +37474,113 @@
         "additionalProperties": false,
         "description": "The platform settings, one typed value each. defaultCommissionPercent is the rate a new seller agreement starts from."
       },
+      "SettlementPayment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "statementId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["payment", "reversal"],
+            "description": "payment: money the store paid; reversal: takes back a payment typed wrong."
+          },
+          "amount": {
+            "description": "A payment is positive, a reversal negative.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["instapay", "bank_transfer", "cash"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for a reversal."
+          },
+          "reference": {
+            "type": ["string", "null"]
+          },
+          "receivedOn": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Cairo day the money arrived; null for a reversal."
+          },
+          "reversesPaymentId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The payment a reversal takes back."
+          },
+          "reversedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reversal that took this payment back; null while it stands."
+          },
+          "reason": {
+            "description": "Why a reversal was needed.",
+            "type": ["string", "null"]
+          },
+          "recordedBy": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          }
+        },
+        "required": [
+          "id",
+          "statementId",
+          "kind",
+          "amount",
+          "method",
+          "reference",
+          "receivedOn",
+          "reversesPaymentId",
+          "reversedBy",
+          "reason",
+          "recordedBy",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      },
       "SettlementRunQueued": {
         "type": "object",
         "properties": {
@@ -36776,7 +37594,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "The sellers queued: those with order lines waiting for a statement."
+            "description": "The sellers queued: those with order lines, claim credits or corrections waiting for a statement."
           }
         },
         "required": ["month", "sellers"],
@@ -36819,7 +37637,7 @@
             "$ref": "#/components/schemas/Money"
           },
           "adjustmentsTotal": {
-            "description": "Claims and corrections; zero until they exist.",
+            "description": "Signed: claim refunds' commission credited back and credit carried in (negative), staff corrections (either sign), and credit carried out to the next statement when the credits passed the commission (positive).",
             "$ref": "#/components/schemas/Money"
           },
           "vatPercent": {
@@ -36831,13 +37649,13 @@
                 "type": "null"
               }
             ],
-            "description": "The standard VAT rate of the issue day, charged on the commission; null when no rate was on record, and the VAT is then zero."
+            "description": "The standard VAT rate of the issue day, charged on the commission and adjustments; null when no rate was on record, and the VAT is then zero."
           },
           "vatAmount": {
             "$ref": "#/components/schemas/Money"
           },
           "totalDue": {
-            "description": "Commission, adjustments and VAT: what the store pays.",
+            "description": "Commission, adjustments and VAT: what the store pays; never below zero.",
             "$ref": "#/components/schemas/Money"
           },
           "dueDate": {
@@ -36849,7 +37667,7 @@
           "status": {
             "type": "string",
             "enum": ["open", "settled"],
-            "description": "open: money is due; settled: nothing is."
+            "description": "open: money is due; settled: nothing is, or the payments cover it."
           },
           "issuedAt": {
             "type": "string",
@@ -36859,7 +37677,33 @@
           "version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Send it back with a payment or a reversal; grows with each."
+          },
+          "paidTotal": {
+            "description": "The payments recorded against it, less their reversals.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "balance": {
+            "description": "What is still due: total due less the paid total.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Unpaid after the due date and the grace days: the store is suspended for it."
+          },
+          "overdueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was found overdue; kept once it is paid."
           }
         },
         "required": [
@@ -36877,7 +37721,11 @@
           "dueDate",
           "status",
           "issuedAt",
-          "version"
+          "version",
+          "paidTotal",
+          "balance",
+          "overdue",
+          "overdueAt"
         ],
         "additionalProperties": false
       },
@@ -36918,7 +37766,7 @@
             "$ref": "#/components/schemas/Money"
           },
           "adjustmentsTotal": {
-            "description": "Claims and corrections; zero until they exist.",
+            "description": "Signed: claim refunds' commission credited back and credit carried in (negative), staff corrections (either sign), and credit carried out to the next statement when the credits passed the commission (positive).",
             "$ref": "#/components/schemas/Money"
           },
           "vatPercent": {
@@ -36930,13 +37778,13 @@
                 "type": "null"
               }
             ],
-            "description": "The standard VAT rate of the issue day, charged on the commission; null when no rate was on record, and the VAT is then zero."
+            "description": "The standard VAT rate of the issue day, charged on the commission and adjustments; null when no rate was on record, and the VAT is then zero."
           },
           "vatAmount": {
             "$ref": "#/components/schemas/Money"
           },
           "totalDue": {
-            "description": "Commission, adjustments and VAT: what the store pays.",
+            "description": "Commission, adjustments and VAT: what the store pays; never below zero.",
             "$ref": "#/components/schemas/Money"
           },
           "dueDate": {
@@ -36948,7 +37796,7 @@
           "status": {
             "type": "string",
             "enum": ["open", "settled"],
-            "description": "open: money is due; settled: nothing is."
+            "description": "open: money is due; settled: nothing is, or the payments cover it."
           },
           "issuedAt": {
             "type": "string",
@@ -36958,7 +37806,33 @@
           "version": {
             "type": "integer",
             "minimum": 1,
-            "maximum": 9007199254740991
+            "maximum": 9007199254740991,
+            "description": "Send it back with a payment or a reversal; grows with each."
+          },
+          "paidTotal": {
+            "description": "The payments recorded against it, less their reversals.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "balance": {
+            "description": "What is still due: total due less the paid total.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "overdue": {
+            "type": "boolean",
+            "description": "Unpaid after the due date and the grace days: the store is suspended for it."
+          },
+          "overdueAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was found overdue; kept once it is paid."
           },
           "lines": {
             "type": "array",
@@ -36966,6 +37840,20 @@
               "$ref": "#/components/schemas/SettlementStatementLine"
             },
             "description": "Oldest closing first."
+          },
+          "adjustments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementAdjustment"
+            },
+            "description": "The claim credits, corrections and carried credit it took, oldest first."
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SettlementPayment"
+            },
+            "description": "Payments and reversals recorded against it, oldest first."
           }
         },
         "required": [
@@ -36984,7 +37872,13 @@
           "status",
           "issuedAt",
           "version",
-          "lines"
+          "paidTotal",
+          "balance",
+          "overdue",
+          "overdueAt",
+          "lines",
+          "adjustments",
+          "payments"
         ],
         "additionalProperties": false
       },
@@ -37106,6 +38000,153 @@
           }
         },
         "required": ["id", "name", "language", "code"],
+        "additionalProperties": false
+      },
+      "StatementAdjustment": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sellerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["claim_refund", "correction", "carried_credit"],
+            "description": "claim_refund: the commission on a closed claim's refund, credited back; correction: an amount staff set with their reason; carried_credit: credit a statement could not use, carried out of it (positive) and into the next one (negative)."
+          },
+          "amount": {
+            "description": "Signed, whole piastres: a credit to the store is negative.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "reason": {
+            "description": "Staff's words for a correction.",
+            "type": ["string", "null"]
+          },
+          "claim": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StatementClaimCredit"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "carriedFromStatementId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For credit carried in: the statement it was carried out of."
+          },
+          "recordedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The admin who set a correction."
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+            "description": "The statement of this month, or the seller's next one, takes it."
+          },
+          "statementId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null while it waits for a statement."
+          }
+        },
+        "required": [
+          "id",
+          "sellerId",
+          "kind",
+          "amount",
+          "reason",
+          "claim",
+          "carriedFromStatementId",
+          "recordedBy",
+          "recordedAt",
+          "statementId"
+        ],
+        "additionalProperties": false
+      },
+      "StatementAdjustmentPage": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StatementAdjustment"
+            }
+          },
+          "nextCursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": ["items", "nextCursor"],
+        "additionalProperties": false
+      },
+      "StatementClaimCredit": {
+        "type": "object",
+        "properties": {
+          "claimId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "claimNumber": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "refundAmount": {
+            "description": "What the store refunded the buyer.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "commissionPercent": {
+            "description": "The percent the order line froze, credited back on the refund.",
+            "$ref": "#/components/schemas/Percent"
+          }
+        },
+        "required": ["claimId", "claimNumber", "orderNumber", "refundAmount", "commissionPercent"],
         "additionalProperties": false
       },
       "StockLevel": {

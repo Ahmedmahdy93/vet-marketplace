@@ -1,8 +1,17 @@
-import type { Percent } from '@vet/money';
+import type { Money, Percent } from '@vet/money';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { PublishInput } from '../../../shared/events/module-outbox.js';
 import type { TaxCategory } from '../../platform/index.js';
 import type { Agreement, PromoPeriod } from '../domain/period.js';
+import type {
+  Adjustment,
+  AdjustmentKind,
+  ClaimCredit,
+  PaymentKind,
+  PaymentMethod,
+  SettlementPayment,
+  Standing,
+} from '../domain/settlement.js';
 import type {
   Statement,
   StatementDraft,
@@ -60,6 +69,7 @@ export interface SettingsSource {
     readonly defaultCommissionPercent: Percent;
     readonly promoMonths: number;
     readonly settlementDueDays: number;
+    readonly settlementGraceDays: number;
   }>;
 }
 
@@ -99,6 +109,8 @@ export interface StatementFilter {
   /** `yyyy-mm`. */
   readonly month?: string | undefined;
   readonly status?: StatementStatus | undefined;
+  /** true: only statements overdue now; false: only the others. */
+  readonly overdue?: boolean | undefined;
   /** The last id of the previous page. */
   readonly cursor?: string | undefined;
   readonly limit: number;
@@ -108,7 +120,11 @@ export interface StatementFilter {
 export interface StatementsRepository {
   /** Inserts the lines a statement has not seen yet; a line already recorded stays as it is. Answers how many were new. */
   recordLines(lines: readonly NewStatementLine[]): Promise<number>;
-  /** The sellers with lines on no statement that closed before `month` ended in Cairo. */
+  /**
+   * The sellers with something for the month's statement: lines on no statement that closed
+   * before `month` ended in Cairo, or a claim credit or correction recorded by then that waits.
+   * Credit carried from an earlier statement alone waits for the next sale.
+   */
   sellersToBill(month: string): Promise<readonly string[]>;
   /** The seller's lines on no statement that closed before `month` ended in Cairo, locked for the statement; oldest closing first. */
   unbilledLines(sellerId: string, month: string): Promise<readonly StatementLine[]>;
@@ -118,10 +134,90 @@ export interface StatementsRepository {
   /** Puts the lines on the statement; answers how many moved. */
   attachLines(statementId: string, orderLineIds: readonly string[]): Promise<number>;
   find(statementId: string): Promise<Statement | undefined>;
+  /** The statement locked for a payment, a reversal or the overdue check. */
+  lock(statementId: string): Promise<Statement | undefined>;
+  /**
+   * Changes the status or marks the statement overdue at `expectedVersion`, raising the version;
+   * undefined when the version moved meanwhile.
+   */
+  update(
+    statementId: string,
+    expectedVersion: number,
+    change: { readonly status?: StatementStatus; readonly overdueAt?: Date },
+  ): Promise<Statement | undefined>;
+  /**
+   * Open statements not yet found overdue whose due date and `graceDays` passed before the Cairo
+   * day `today`, oldest due first: their ids.
+   */
+  pastGrace(today: string, graceDays: number, limit: number): Promise<readonly string[]>;
   /** The statement's lines, oldest closing first. */
   linesOf(statementId: string): Promise<readonly StatementLine[]>;
   /** Newest first, `limit + 1` rows at most so the caller knows whether a next page exists. */
   list(filter: StatementFilter): Promise<readonly Statement[]>;
+}
+
+export interface NewAdjustment {
+  readonly sellerId: string;
+  readonly kind: AdjustmentKind;
+  readonly amount: Money;
+  readonly reason: string | null;
+  readonly claim: ClaimCredit | null;
+  readonly carriedFromStatementId: string | null;
+  readonly recordedBy: string | null;
+  /** Set only for credit carried out of a statement, which it joins at once. */
+  readonly statementId: string | null;
+}
+
+export interface AdjustmentFilter {
+  readonly sellerId?: string | undefined;
+  readonly kind?: AdjustmentKind | undefined;
+  /** true: only those waiting for a statement; false: only those on one. */
+  readonly waiting?: boolean | undefined;
+  /** The last id of the previous page. */
+  readonly cursor?: string | undefined;
+  readonly limit: number;
+}
+
+/** Statement adjustments: inserted once, attached to one statement once. */
+export interface AdjustmentsRepository {
+  /** Inserts the adjustment; undefined when its claim has one already. */
+  insert(adjustment: NewAdjustment): Promise<Adjustment | undefined>;
+  /** The seller's adjustments on no statement recorded before `month` ended in Cairo, locked; oldest first. */
+  waiting(sellerId: string, month: string): Promise<readonly Adjustment[]>;
+  /** Puts the adjustments on the statement; answers how many moved. */
+  attach(statementId: string, adjustmentIds: readonly string[]): Promise<number>;
+  /** The statement's adjustments, oldest first. */
+  listOf(statementId: string): Promise<readonly Adjustment[]>;
+  /** Newest first, `limit + 1` rows at most. */
+  list(filter: AdjustmentFilter): Promise<readonly Adjustment[]>;
+}
+
+export interface NewPayment {
+  readonly statementId: string;
+  readonly sellerId: string;
+  readonly kind: PaymentKind;
+  readonly amount: Money;
+  readonly method: PaymentMethod | null;
+  readonly reference: string | null;
+  readonly receivedOn: string | null;
+  readonly reversesPaymentId: string | null;
+  readonly reason: string | null;
+  readonly recordedBy: string;
+}
+
+/** Payments and reversals against statements: inserted and read only. */
+export interface PaymentsRepository {
+  /** Inserts the row; undefined for a reversal of a payment reversed already. */
+  insert(payment: NewPayment): Promise<SettlementPayment | undefined>;
+  find(paymentId: string): Promise<SettlementPayment | undefined>;
+  /** The statement's payments and reversals, oldest first. */
+  listOf(statementId: string): Promise<readonly SettlementPayment[]>;
+}
+
+/** Each seller's settlement standing, counted again under a lock whenever a statement's overdue state may have changed. */
+export interface StandingsRepository {
+  /** Locks the seller's standing, counts its overdue statements and raises the version when the count changed. */
+  recount(sellerId: string): Promise<Standing>;
 }
 
 /** The worker's queue of statements to issue, one job per seller and month at a time. */
@@ -144,3 +240,6 @@ export const EVENT_PUBLISHER = Symbol('EventPublisher');
 export const VAT_RATE_SOURCE = Symbol('VatRateSource');
 export const STATEMENTS_REPOSITORY = Symbol('StatementsRepository');
 export const STATEMENT_QUEUE = Symbol('StatementQueue');
+export const ADJUSTMENTS_REPOSITORY = Symbol('AdjustmentsRepository');
+export const PAYMENTS_REPOSITORY = Symbol('SettlementPaymentsRepository');
+export const STANDINGS_REPOSITORY = Symbol('StandingsRepository');

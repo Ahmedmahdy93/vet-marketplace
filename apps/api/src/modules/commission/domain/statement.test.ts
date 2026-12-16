@@ -67,6 +67,7 @@ describe('draftStatement', () => {
     // 03:00 on 1 February in Cairo.
     issuedAt: new Date('2027-02-01T01:00:00Z'),
     dueDays: 10,
+    adjustments: [],
   };
 
   it("sums the lines' stored commission without rounding again, then adds VAT on it", () => {
@@ -130,6 +131,48 @@ describe('draftStatement', () => {
     });
     expect(statement.dueDate).toBe('2027-02-16');
   });
+
+  it('takes the adjustments into the amount VAT is charged on', () => {
+    // A claim's credit of 12.00 and a correction of 5.50 on 32.64 of commission.
+    const statement = draftStatement({
+      ...base,
+      lines: [line('452.50', '22.63'), line('200.20', '10.01')],
+      adjustments: [{ amount: Money.of('-12.00') }, { amount: Money.of('5.50') }],
+      vatPercent: Percent.of('14'),
+    });
+    expect(statement.adjustmentsTotal.toJSON()).toBe('-6.50');
+    // 14% of 26.14 is 3.6596.
+    expect(statement.vatAmount.toJSON()).toBe('3.66');
+    expect(statement.totalDue.toJSON()).toBe('29.80');
+    expect(statement.carriedCredit.isZero()).toBe(true);
+    expect(statement.status).toBe('open');
+  });
+
+  it('ends at zero when the credits pass the commission, and carries the rest', () => {
+    const statement = draftStatement({
+      ...base,
+      lines: [line('100.00', '5.00')],
+      adjustments: [{ amount: Money.of('-12.00') }],
+      vatPercent: Percent.of('14'),
+    });
+    expect(statement.carriedCredit.toJSON()).toBe('7.00');
+    // The credit of 12.00 and the 7.00 carried out of it.
+    expect(statement.adjustmentsTotal.toJSON()).toBe('-5.00');
+    expect(statement.vatAmount.isZero()).toBe(true);
+    expect(statement.totalDue.isZero()).toBe(true);
+    expect(statement.status).toBe('settled');
+
+    // A month with no sales and only a credit is a statement too, which carries all of it.
+    const empty = draftStatement({
+      ...base,
+      lines: [],
+      adjustments: [{ amount: Money.of('-3.20') }],
+      vatPercent: Percent.of('14'),
+    });
+    expect(empty.lineCount).toBe(0);
+    expect(empty.carriedCredit.toJSON()).toBe('3.20');
+    expect(empty.totalDue.isZero()).toBe(true);
+  });
 });
 
 describe('issuedPayload', () => {
@@ -141,14 +184,24 @@ describe('issuedPayload', () => {
       issuedAt: new Date('2027-02-01T01:00:00Z'),
       dueDays: 10,
       lines: [line('452.50', '22.63')],
+      adjustments: [{ amount: Money.of('-1.25') }],
       vatPercent: Percent.of('14'),
     });
     const statement: Statement = {
       ...draft,
       id: '0193a5c0-1111-7aaa-8bbb-00000000000f',
       version: 1,
+      paidTotal: Money.zero(),
+      balance: draft.totalDue,
+      overdueAt: null,
     };
-    expect(issuedPayload(statement)).toEqual({
+    const adjustment = {
+      id: '0193a5c0-1111-7aaa-8bbb-000000000010',
+      kind: 'claim_refund',
+      amount: Money.of('-1.25'),
+      claimId: '0193a5c0-1111-7aaa-8bbb-000000000011',
+    };
+    expect(issuedPayload(statement, [adjustment])).toEqual({
       statementId: statement.id,
       sellerId,
       sellerName: 'Nile Vet',
@@ -156,13 +209,22 @@ describe('issuedPayload', () => {
       lineCount: 1,
       salesTotal: '452.50',
       commissionTotal: '22.63',
-      adjustmentsTotal: '0.00',
+      adjustmentsTotal: '-1.25',
       vatPercent: '14.00',
-      vatAmount: '3.17',
-      totalDue: '25.80',
+      // 14% of 21.38 is 2.9932.
+      vatAmount: '2.99',
+      totalDue: '24.37',
       dueDate: '2027-02-11',
       status: 'open',
       issuedAt: '2027-02-01T01:00:00.000Z',
+      adjustments: [
+        {
+          adjustmentId: adjustment.id,
+          kind: 'claim_refund',
+          amount: '-1.25',
+          claimId: adjustment.claimId,
+        },
+      ],
     });
   });
 });

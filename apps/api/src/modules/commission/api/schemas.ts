@@ -1,11 +1,18 @@
 import { MoneyAmount, PercentAmount } from '@vet/contracts';
 import { z } from 'zod';
 import { COMMISSION_SOURCE_KINDS, MAX_REASON_LENGTH } from '../domain/period.js';
+import {
+  ADJUSTMENT_KINDS,
+  MAX_REFERENCE_LENGTH,
+  PAYMENT_KINDS,
+  PAYMENT_METHODS,
+} from '../domain/settlement.js';
 import { MONTH_PATTERN, STATEMENT_STATUSES } from '../domain/statement.js';
 
 export const SellerIdParam = z.uuid();
 export const PeriodIdParam = z.uuid();
 export const StatementIdParam = z.uuid();
+export const PaymentIdParam = z.uuid();
 
 const moment = z.iso.datetime({ offset: true });
 const reason = z.string().trim().min(1).max(MAX_REASON_LENGTH).nullable();
@@ -101,11 +108,18 @@ const month = z
   .regex(MONTH_PATTERN)
   .meta({ description: 'A Cairo calendar month, yyyy-mm.', examples: ['2027-01'] });
 
+const cursor = z.uuid().optional().meta({ description: 'The nextCursor of the previous page.' });
+const limit = z.coerce.number().int().min(1).max(200).default(50);
+
 const statementListFields = {
   month: month.optional(),
   status: z.enum(STATEMENT_STATUSES).optional(),
-  cursor: z.uuid().optional().meta({ description: 'The nextCursor of the previous page.' }),
-  limit: z.coerce.number().int().min(1).max(200).default(50),
+  overdue: z.stringbool().optional().meta({
+    description:
+      'true: only statements overdue now (open past the due date and the grace days); false: only the others.',
+  }),
+  cursor,
+  limit,
 };
 
 export const SellerStatementListQuery = z.strictObject(statementListFields);
@@ -126,22 +140,35 @@ const statementFields = {
     description: "The lines' commission as each order stored it, summed without rounding again.",
   }),
   adjustmentsTotal: MoneyAmount.meta({
-    description: 'Claims and corrections; zero until they exist.',
+    description:
+      "Signed: claim refunds' commission credited back and credit carried in (negative), staff corrections (either sign), and credit carried out to the next statement when the credits passed the commission (positive).",
   }),
   vatPercent: PercentAmount.nullable().meta({
     description:
-      'The standard VAT rate of the issue day, charged on the commission; null when no rate was on record, and the VAT is then zero.',
+      'The standard VAT rate of the issue day, charged on the commission and adjustments; null when no rate was on record, and the VAT is then zero.',
   }),
   vatAmount: MoneyAmount,
   totalDue: MoneyAmount.meta({
-    description: 'Commission, adjustments and VAT: what the store pays.',
+    description: 'Commission, adjustments and VAT: what the store pays; never below zero.',
   }),
   dueDate: z.iso.date().meta({ description: 'The Cairo day by which the store pays.' }),
   status: z.enum(STATEMENT_STATUSES).meta({
-    description: 'open: money is due; settled: nothing is.',
+    description: 'open: money is due; settled: nothing is, or the payments cover it.',
   }),
   issuedAt: moment,
-  version: z.int().min(1),
+  version: z.int().min(1).meta({
+    description: 'Send it back with a payment or a reversal; grows with each.',
+  }),
+  paidTotal: MoneyAmount.meta({
+    description: 'The payments recorded against it, less their reversals.',
+  }),
+  balance: MoneyAmount.meta({ description: 'What is still due: total due less the paid total.' }),
+  overdue: z.boolean().meta({
+    description: 'Unpaid after the due date and the grace days: the store is suspended for it.',
+  }),
+  overdueAt: moment.nullable().meta({
+    description: 'When it was found overdue; kept once it is paid.',
+  }),
 };
 
 export const StatementResponse = z
@@ -171,10 +198,77 @@ export const StatementLineResponse = z
   })
   .meta({ id: 'SettlementStatementLine' });
 
+export const ClaimCreditResponse = z
+  .strictObject({
+    claimId: z.uuid(),
+    claimNumber: z.string(),
+    orderNumber: z.string(),
+    refundAmount: MoneyAmount.meta({ description: 'What the store refunded the buyer.' }),
+    commissionPercent: PercentAmount.meta({
+      description: 'The percent the order line froze, credited back on the refund.',
+    }),
+  })
+  .meta({ id: 'StatementClaimCredit' });
+
+export const AdjustmentResponse = z
+  .strictObject({
+    id: z.uuid(),
+    sellerId: z.uuid(),
+    kind: z.enum(ADJUSTMENT_KINDS).meta({
+      description:
+        "claim_refund: the commission on a closed claim's refund, credited back; correction: an amount staff set with their reason; carried_credit: credit a statement could not use, carried out of it (positive) and into the next one (negative).",
+    }),
+    amount: MoneyAmount.meta({
+      description: 'Signed, whole piastres: a credit to the store is negative.',
+    }),
+    reason: z.string().nullable().meta({ description: "Staff's words for a correction." }),
+    claim: ClaimCreditResponse.nullable(),
+    carriedFromStatementId: z.uuid().nullable().meta({
+      description: 'For credit carried in: the statement it was carried out of.',
+    }),
+    recordedBy: z.uuid().nullable().meta({ description: 'The admin who set a correction.' }),
+    recordedAt: moment.meta({
+      description: "The statement of this month, or the seller's next one, takes it.",
+    }),
+    statementId: z.uuid().nullable().meta({ description: 'null while it waits for a statement.' }),
+  })
+  .meta({ id: 'StatementAdjustment' });
+
+export const SettlementPaymentResponse = z
+  .strictObject({
+    id: z.uuid(),
+    statementId: z.uuid(),
+    kind: z.enum(PAYMENT_KINDS).meta({
+      description: 'payment: money the store paid; reversal: takes back a payment typed wrong.',
+    }),
+    amount: MoneyAmount.meta({ description: 'A payment is positive, a reversal negative.' }),
+    method: z.enum(PAYMENT_METHODS).nullable().meta({ description: 'null for a reversal.' }),
+    reference: z.string().nullable(),
+    receivedOn: z.iso.date().nullable().meta({
+      description: 'The Cairo day the money arrived; null for a reversal.',
+    }),
+    reversesPaymentId: z.uuid().nullable().meta({
+      description: 'The payment a reversal takes back.',
+    }),
+    reversedBy: z.uuid().nullable().meta({
+      description: 'The reversal that took this payment back; null while it stands.',
+    }),
+    reason: z.string().nullable().meta({ description: 'Why a reversal was needed.' }),
+    recordedBy: z.uuid(),
+    createdAt: moment,
+  })
+  .meta({ id: 'SettlementPayment' });
+
 export const StatementDetailResponse = z
   .strictObject({
     ...statementFields,
     lines: z.array(StatementLineResponse).meta({ description: 'Oldest closing first.' }),
+    adjustments: z.array(AdjustmentResponse).meta({
+      description: 'The claim credits, corrections and carried credit it took, oldest first.',
+    }),
+    payments: z.array(SettlementPaymentResponse).meta({
+      description: 'Payments and reversals recorded against it, oldest first.',
+    }),
   })
   .meta({ id: 'SettlementStatementDetail' });
 
@@ -193,7 +287,61 @@ export const StatementRunResponse = z
   .strictObject({
     month,
     sellers: z.int().min(0).meta({
-      description: 'The sellers queued: those with order lines waiting for a statement.',
+      description:
+        'The sellers queued: those with order lines, claim credits or corrections waiting for a statement.',
     }),
   })
   .meta({ id: 'SettlementRunQueued' });
+
+const adjustmentListFields = {
+  kind: z.enum(ADJUSTMENT_KINDS).optional(),
+  waiting: z.stringbool().optional().meta({
+    description: 'true: only those waiting for a statement; false: only those on one.',
+  }),
+  cursor,
+  limit,
+};
+
+export const SellerAdjustmentListQuery = z.strictObject(adjustmentListFields);
+
+export const StaffAdjustmentListQuery = z.strictObject({
+  ...adjustmentListFields,
+  sellerId: z.uuid().optional(),
+});
+
+export const AdjustmentPageResponse = z
+  .strictObject({
+    items: z.array(AdjustmentResponse),
+    nextCursor: z.uuid().nullable(),
+  })
+  .meta({ id: 'StatementAdjustmentPage' });
+
+export const CorrectionRequest = z.strictObject({
+  sellerId: z.uuid(),
+  amount: MoneyAmount.meta({
+    description:
+      "Signed, whole piastres, not zero: negative credits the store, positive charges it. The seller's next statement takes it.",
+  }),
+  reason: z.string().trim().min(1).max(MAX_REASON_LENGTH).meta({
+    description: 'Why, in words the store reads on its statement.',
+  }),
+});
+
+export const PaymentRequest = z.strictObject({
+  version: z.int().min(1).meta({ description: "The statement's version as read." }),
+  amount: MoneyAmount.meta({
+    description: 'Above zero, whole piastres, at most the balance.',
+  }),
+  method: z.enum(PAYMENT_METHODS),
+  reference: z.string().trim().min(1).max(MAX_REFERENCE_LENGTH).nullable().default(null).meta({
+    description: "The transfer's number or the receipt's, when there is one.",
+  }),
+  receivedOn: z.iso
+    .date()
+    .meta({ description: 'The Cairo day the money arrived: today or earlier.' }),
+});
+
+export const ReversalRequest = z.strictObject({
+  version: z.int().min(1).meta({ description: "The statement's version as read." }),
+  reason: z.string().trim().min(1).max(MAX_REASON_LENGTH),
+});

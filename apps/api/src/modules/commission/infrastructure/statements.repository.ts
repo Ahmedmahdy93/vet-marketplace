@@ -1,5 +1,5 @@
 import { Money, Percent } from '@vet/money';
-import { type RawBuilder, sql } from 'kysely';
+import { type ExpressionBuilder, type RawBuilder, sql } from 'kysely';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
 import type {
   NewStatementLine,
@@ -24,7 +24,7 @@ function firstDay(month: string): RawBuilder<Date> {
 }
 
 /** The moment the Cairo month ends: midnight in Cairo on the first day of the next one. */
-function monthEnd(month: string): RawBuilder<Date> {
+export function monthEnd(month: string): RawBuilder<Date> {
   return sql<Date>`((${`${month}-01`}::date + interval '1 month')::timestamp at time zone ${CAIRO})`;
 }
 
@@ -44,7 +44,17 @@ const statementColumns = [
   'status',
   'issuedAt',
   'version',
+  'overdueAt',
 ] as const;
+
+/** The payments recorded against the statement, less their reversals: summed, never stored. */
+function paidTotal(eb: ExpressionBuilder<DB, 'settlementStatements'>) {
+  return eb
+    .selectFrom('settlementPayments')
+    .select(sql<string>`coalesce(sum(amount), 0)`.as('paid'))
+    .whereRef('settlementPayments.statementId', '=', 'settlementStatements.id')
+    .as('paidTotal');
+}
 
 interface StatementRow {
   id: string;
@@ -62,6 +72,8 @@ interface StatementRow {
   status: string;
   issuedAt: Date;
   version: number;
+  overdueAt: Date | null;
+  paidTotal: string | null;
 }
 
 function statementStatus(value: string): StatementStatus {
@@ -70,6 +82,8 @@ function statementStatus(value: string): StatementStatus {
 }
 
 function toStatement(row: StatementRow): Statement {
+  const totalDue = Money.of(row.totalDue);
+  const paid = Money.of(row.paidTotal ?? '0');
   return {
     id: row.id,
     sellerId: row.sellerId,
@@ -81,11 +95,14 @@ function toStatement(row: StatementRow): Statement {
     adjustmentsTotal: Money.of(row.adjustmentsTotal),
     vatPercent: row.vatPercent === null ? null : Percent.of(row.vatPercent),
     vatAmount: Money.of(row.vatAmount),
-    totalDue: Money.of(row.totalDue),
+    totalDue,
     dueDate: row.dueDate,
     status: statementStatus(row.status),
     issuedAt: row.issuedAt,
     version: row.version,
+    paidTotal: paid,
+    balance: totalDue.minus(paid),
+    overdueAt: row.overdueAt,
   };
 }
 
@@ -181,15 +198,24 @@ export class KyselyStatementsRepository implements StatementsRepository {
   }
 
   async sellersToBill(month: string): Promise<readonly string[]> {
-    const rows = await this.db.query
-      .selectFrom('statementLines')
-      .select('sellerId')
-      .distinct()
-      .where('statementId', 'is', null)
-      .where('closedAt', '<', monthEnd(month))
-      .orderBy('sellerId')
-      .execute();
-    return rows.map((row) => row.sellerId);
+    const [lines, adjustments] = await Promise.all([
+      this.db.query
+        .selectFrom('statementLines')
+        .select('sellerId')
+        .distinct()
+        .where('statementId', 'is', null)
+        .where('closedAt', '<', monthEnd(month))
+        .execute(),
+      this.db.query
+        .selectFrom('statementAdjustments')
+        .select('sellerId')
+        .distinct()
+        .where('statementId', 'is', null)
+        .where('kind', '<>', 'carried_credit')
+        .where('recordedAt', '<', monthEnd(month))
+        .execute(),
+    ]);
+    return [...new Set([...lines, ...adjustments].map((row) => row.sellerId))].sort();
   }
 
   async unbilledLines(sellerId: string, month: string): Promise<readonly StatementLine[]> {
@@ -207,10 +233,16 @@ export class KyselyStatementsRepository implements StatementsRepository {
     return rows.map(toLine);
   }
 
-  async findForMonth(sellerId: string, month: string): Promise<Statement | undefined> {
-    const row = await this.db.query
+  /** Statements with their paid totals. */
+  private statements() {
+    return this.db.query
       .selectFrom('settlementStatements')
       .select(statementColumns)
+      .select((eb) => paidTotal(eb));
+  }
+
+  async findForMonth(sellerId: string, month: string): Promise<Statement | undefined> {
+    const row = await this.statements()
       .where('sellerId', '=', sellerId)
       .where('periodMonth', '=', firstDay(month))
       .executeTakeFirst();
@@ -238,7 +270,8 @@ export class KyselyStatementsRepository implements StatementsRepository {
       .onConflict((conflict) => conflict.columns(['sellerId', 'periodMonth']).doNothing())
       .returning(statementColumns)
       .executeTakeFirst();
-    return row === undefined ? undefined : toStatement(row);
+    // Nothing is paid on a statement that was just issued.
+    return row === undefined ? undefined : toStatement({ ...row, paidTotal: null });
   }
 
   async attachLines(statementId: string, orderLineIds: readonly string[]): Promise<number> {
@@ -254,12 +287,50 @@ export class KyselyStatementsRepository implements StatementsRepository {
   }
 
   async find(statementId: string): Promise<Statement | undefined> {
-    const row = await this.db.query
-      .selectFrom('settlementStatements')
-      .select(statementColumns)
+    const row = await this.statements().where('id', '=', statementId).executeTakeFirst();
+    return row === undefined ? undefined : toStatement(row);
+  }
+
+  async lock(statementId: string): Promise<Statement | undefined> {
+    const row = await this.statements()
       .where('id', '=', statementId)
+      .forUpdate()
       .executeTakeFirst();
     return row === undefined ? undefined : toStatement(row);
+  }
+
+  async update(
+    statementId: string,
+    expectedVersion: number,
+    change: { readonly status?: StatementStatus; readonly overdueAt?: Date },
+  ): Promise<Statement | undefined> {
+    const updated = await this.db.query
+      .updateTable('settlementStatements')
+      .set({
+        ...(change.status === undefined ? {} : { status: change.status }),
+        ...(change.overdueAt === undefined ? {} : { overdueAt: change.overdueAt }),
+        version: sql<number>`version + 1`,
+        updatedAt: sql<Date>`now()`,
+      })
+      .where('id', '=', statementId)
+      .where('version', '=', expectedVersion)
+      .returning('id')
+      .executeTakeFirst();
+    return updated === undefined ? undefined : this.find(updated.id);
+  }
+
+  async pastGrace(today: string, graceDays: number, limit: number): Promise<readonly string[]> {
+    const rows = await this.db.query
+      .selectFrom('settlementStatements')
+      .select('id')
+      .where('status', '=', 'open')
+      .where('overdueAt', 'is', null)
+      .where(sql<boolean>`due_date + ${graceDays + 1}::integer <= ${today}::date`)
+      .orderBy('dueDate')
+      .orderBy('id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => row.id);
   }
 
   async linesOf(statementId: string): Promise<readonly StatementLine[]> {
@@ -275,14 +346,16 @@ export class KyselyStatementsRepository implements StatementsRepository {
   }
 
   async list(filter: StatementFilter): Promise<readonly Statement[]> {
-    let query = this.db.query
-      .selectFrom('settlementStatements')
-      .select(statementColumns)
+    let query = this.statements()
       .orderBy('id', 'desc')
       .limit(filter.limit + 1);
     if (filter.sellerId !== undefined) query = query.where('sellerId', '=', filter.sellerId);
     if (filter.month !== undefined) query = query.where('periodMonth', '=', firstDay(filter.month));
     if (filter.status !== undefined) query = query.where('status', '=', filter.status);
+    if (filter.overdue !== undefined) {
+      const overdue = sql<boolean>`(status = 'open' and overdue_at is not null)`;
+      query = query.where(filter.overdue ? overdue : sql<boolean>`not ${overdue}`);
+    }
     if (filter.cursor !== undefined) query = query.where('id', '<', filter.cursor);
     const rows = await query.execute();
     return rows.map(toStatement);

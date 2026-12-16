@@ -32,29 +32,38 @@ import {
   type RegionCheck,
   SELLERS_REPOSITORY,
   type SellersRepository,
+  SETTLEMENT_STANDINGS_REPOSITORY,
+  type SettlementStandingsRepository,
   STATUS_CHANGES_REPOSITORY,
   type StatusChangesRepository,
 } from './application/ports.js';
 import { SellerEvents } from './application/seller-events.js';
 import { Sellers } from './application/sellers.js';
+import { SettlementStandings } from './application/settlement-standings.js';
 import type { DB } from './infrastructure/database.types.js';
+import { OnSettlementStanding } from './infrastructure/on-settlement-standing.js';
 import { OnUserErased } from './infrastructure/on-user-erased.js';
 import {
   KyselyDeliveryZonesRepository,
   KyselyInvitesRepository,
   KyselyMembersRepository,
   KyselySellersRepository,
+  KyselySettlementStandingsRepository,
   KyselyStatusChangesRepository,
 } from './infrastructure/sellers.repositories.js';
 
 /**
  * Sellers module. Owns the `sellers` database schema; no other module may read its tables.
  * Owns: seller profiles, location, delivery regions and fees, team members, status and its
- * history, tax and VAT registration. Publishes: SellerUpdated, SellerApproved, SellerSuspended,
- * SellerReinstated, SellerClosed (each with the seller's whole state), MemberJoined,
- * MemberRoleChanged, MemberRemoved, AuditRecorded. Consumes: identity.UserErased. Asks Identity
- * for display names through `UserDirectory` and Platform for the governorates through `Regions`.
- * Other modules bind ports to `SellerAccess` (who may act for a seller) and `SellerDirectory`.
+ * history, tax and VAT registration, and a copy of each seller's settlement standing. Publishes:
+ * SellerUpdated, SellerApproved, SellerSuspended, SellerReinstated, SellerClosed (each with the
+ * seller's whole state; a suspension and a reinstatement also say whether staff or the settlement
+ * moved it), MemberJoined, MemberRoleChanged, MemberRemoved, AuditRecorded. Consumes:
+ * identity.UserErased; commission.SettlementOverdue and commission.SettlementPaymentRecorded
+ * (suspends a store with a new overdue statement and reinstates it once none is left). Asks
+ * Identity for display names through `UserDirectory` and Platform for the governorates through
+ * `Regions`. Other modules bind ports to `SellerAccess` (who may act for a seller) and
+ * `SellerDirectory`.
  */
 @Module({
   imports: [
@@ -196,7 +205,30 @@ import {
       ) => new SellerDirectory(sellers, zones, members),
       inject: [SELLERS_REPOSITORY, DELIVERY_ZONES_REPOSITORY, MEMBERS_REPOSITORY],
     },
+    {
+      provide: SETTLEMENT_STANDINGS_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselySettlementStandingsRepository(db),
+      inject: [ModuleDatabase],
+    },
+    {
+      provide: SettlementStandings,
+      useFactory: (
+        sellers: SellersRepository,
+        changes: StatusChangesRepository,
+        standings: SettlementStandingsRepository,
+        uow: UnitOfWork,
+        events: SellerEvents,
+      ) => new SettlementStandings(sellers, changes, standings, uow, events),
+      inject: [
+        SELLERS_REPOSITORY,
+        STATUS_CHANGES_REPOSITORY,
+        SETTLEMENT_STANDINGS_REPOSITORY,
+        UNIT_OF_WORK,
+        SellerEvents,
+      ],
+    },
     OnUserErased,
+    OnSettlementStanding,
     SellerScope,
   ],
   exports: [SellerAccess, SellerDirectory],

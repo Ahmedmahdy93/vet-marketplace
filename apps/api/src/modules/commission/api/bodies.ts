@@ -1,13 +1,18 @@
 import type { z } from 'zod';
 import type { SellerCommissionTerms } from '../application/commission-terms.js';
+import type { AdjustmentPage } from '../application/statement-adjustments.js';
 import type { StatementPage, StatementView } from '../application/statement-reads.js';
 import type { Agreement, CommissionRate, PromoPeriod } from '../domain/period.js';
+import { type Adjustment, isOverdue, type SettlementPayment } from '../domain/settlement.js';
 import type { Statement, StatementLine } from '../domain/statement.js';
 import type {
+  AdjustmentPageResponse,
+  AdjustmentResponse,
   CommissionAgreementResponse,
   CommissionPromoPeriodResponse,
   CommissionRateResponse,
   CommissionTermsResponse,
+  SettlementPaymentResponse,
   StatementDetailResponse,
   StatementLineResponse,
   StatementPageResponse,
@@ -74,6 +79,10 @@ export function statementBody(statement: Statement): z.infer<typeof StatementRes
     status: statement.status,
     issuedAt: statement.issuedAt.toISOString(),
     version: statement.version,
+    paidTotal: statement.paidTotal.toJSON(),
+    balance: statement.balance.toJSON(),
+    overdue: isOverdue(statement),
+    overdueAt: statement.overdueAt?.toISOString() ?? null,
   };
 }
 
@@ -94,8 +103,68 @@ export function statementLineBody(line: StatementLine): z.infer<typeof Statement
   };
 }
 
+export function adjustmentBody(adjustment: Adjustment): z.infer<typeof AdjustmentResponse> {
+  return {
+    id: adjustment.id,
+    sellerId: adjustment.sellerId,
+    kind: adjustment.kind,
+    amount: adjustment.amount.toJSON(),
+    reason: adjustment.reason,
+    claim:
+      adjustment.claim === null
+        ? null
+        : {
+            claimId: adjustment.claim.claimId,
+            claimNumber: adjustment.claim.claimNumber,
+            orderNumber: adjustment.claim.orderNumber,
+            refundAmount: adjustment.claim.refundAmount.toJSON(),
+            commissionPercent: adjustment.claim.commissionPercent.toJSON(),
+          },
+    carriedFromStatementId: adjustment.carriedFromStatementId,
+    recordedBy: adjustment.recordedBy,
+    recordedAt: adjustment.recordedAt.toISOString(),
+    statementId: adjustment.statementId,
+  };
+}
+
+export function adjustmentPageBody(page: AdjustmentPage): z.infer<typeof AdjustmentPageResponse> {
+  return { items: page.items.map(adjustmentBody), nextCursor: page.nextCursor };
+}
+
+function paymentBody(
+  payment: SettlementPayment,
+  reversedBy: string | null,
+): z.infer<typeof SettlementPaymentResponse> {
+  return {
+    id: payment.id,
+    statementId: payment.statementId,
+    kind: payment.kind,
+    amount: payment.amount.toJSON(),
+    method: payment.method,
+    reference: payment.reference,
+    receivedOn: payment.receivedOn,
+    reversesPaymentId: payment.reversesPaymentId,
+    reversedBy,
+    reason: payment.reason,
+    recordedBy: payment.recordedBy,
+    createdAt: payment.createdAt.toISOString(),
+  };
+}
+
 export function statementDetailBody(view: StatementView): z.infer<typeof StatementDetailResponse> {
-  return { ...statementBody(view.statement), lines: view.lines.map(statementLineBody) };
+  const reversals = new Map(
+    view.payments.flatMap((payment) =>
+      payment.reversesPaymentId === null ? [] : [[payment.reversesPaymentId, payment.id] as const],
+    ),
+  );
+  return {
+    ...statementBody(view.statement),
+    lines: view.lines.map(statementLineBody),
+    adjustments: view.adjustments.map(adjustmentBody),
+    payments: view.payments.map((payment) =>
+      paymentBody(payment, reversals.get(payment.id) ?? null),
+    ),
+  };
 }
 
 export function statementPageBody(page: StatementPage): z.infer<typeof StatementPageResponse> {
