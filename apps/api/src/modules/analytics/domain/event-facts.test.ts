@@ -22,13 +22,14 @@ const ids = {
   survivor: '0193a5c0-0000-7000-8000-00000000000b',
 };
 
-function event(type: string, payload: unknown): ArchivedEvent {
+function event(type: string, payload: unknown, actorUserId: string | null = null): ArchivedEvent {
   return {
     eventId: '0193a5c0-ffff-7000-8000-000000000000',
     type,
     sequenceNumber: 1,
     occurredAt: new Date('2026-12-16T10:00:00Z'),
     payload,
+    actorUserId,
   };
 }
 
@@ -224,6 +225,97 @@ describe('projectionOf', () => {
     expect(projectionOf(event('offers.OfferChanged', { anything: true }))).toEqual({
       kind: 'none',
     });
+  });
+});
+
+describe('people, checkouts and quotes', () => {
+  const user = '0193a5c0-0000-7000-8000-00000000000c';
+  const touch = { source: 'facebook', medium: 'cpc', campaign: null, referrerDomain: null };
+
+  it('reads a registration with its first touch, and older ones without', () => {
+    const registered = {
+      userId: user,
+      method: 'password',
+      hasEmail: true,
+      hasPhone: false,
+      preferredLanguage: 'ar',
+      platform: 'web',
+    };
+    expect(
+      projectionOf(event('identity.UserRegistered', { ...registered, firstTouch: touch })),
+    ).toEqual({
+      kind: 'user_registered',
+      user: {
+        userId: user,
+        method: 'password',
+        platform: 'web',
+        language: 'ar',
+        firstTouch: touch,
+      },
+    });
+    expect(projectionOf(event('identity.UserRegistered', registered))).toMatchObject({
+      user: { firstTouch: null },
+    });
+    expect(projectionOf(event('identity.UserErased', { userId: user }))).toEqual({
+      kind: 'user_erased',
+      userId: user,
+    });
+    expect(
+      projectionOf(
+        event('organizations.OrganizationCreated', {
+          organizationId: ids.organization,
+          buyerType: 'clinic',
+          ownerUserId: user,
+        }),
+      ),
+    ).toEqual({
+      kind: 'organization_created',
+      organizationId: ids.organization,
+      ownerUserId: user,
+    });
+  });
+
+  it('reads checkouts and accepted quotes with who made them', () => {
+    expect(
+      projectionOf(
+        event(
+          'checkout.CheckoutCompleted',
+          {
+            checkoutId: ids.checkout,
+            number: '1042',
+            cartId: ids.checkout,
+            organizationId: ids.organization,
+            lineCount: 3,
+            totalDue: '1200.00',
+            orders: [{ orderId: ids.order, paymentMethod: 'cod', totalDue: '1200.00' }],
+          },
+          user,
+        ),
+      ),
+    ).toEqual({
+      kind: 'checkout_completed',
+      checkout: {
+        checkoutId: ids.checkout,
+        organizationId: ids.organization,
+        lineCount: 3,
+        orders: [{ paymentMethod: 'cod' }],
+      },
+      actorUserId: user,
+    });
+    expect(
+      projectionOf(
+        event('quotes.QuoteAccepted', {
+          quoteId: ids.quote,
+          requestId: ids.claim,
+          organizationId: ids.organization,
+          sellerId: ids.seller,
+          orderId: ids.order,
+          paymentMethod: 'instapay',
+          lineCount: 2,
+          totalDue: '900.00',
+        }),
+      ),
+    ).toMatchObject({ kind: 'quote_accepted', actorUserId: null, quote: { lineCount: 2 } });
   });
 });
 

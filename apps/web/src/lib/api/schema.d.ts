@@ -29,7 +29,7 @@ export interface paths {
         };
         /**
          * Analytics' projection and nightly checks
-         * @description The events stored and not projected yet, those that failed every try (the newest 20 with their error), and the latest run of each nightly check: the orders placed and closed the day before against Orders, store by store, and the statements of the month before against Commission, with every gap found.
+         * @description The events stored and not projected yet, those that failed every try (the newest 20 with their error), the latest run of each nightly check (the orders placed and closed the day before against Orders, store by store, and the statements of the month before against Commission, with every gap found), and the server events waiting for PostHog or refused by it.
          */
         get: operations["adminAnalytics.status"];
         put?: never;
@@ -3486,6 +3486,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/product-views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count a view of a product page
+         * @description Send once per product page shown, without a token or cookies. Counts one view of the product on the Cairo day; nothing about the visitor is kept, so it needs no consent. Known bots are dropped with the same answer. Views reach the reports within five minutes.
+         */
+        post: operations["productViews.record"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/regions": {
         parameters: {
             query?: never;
@@ -4794,6 +4814,16 @@ export interface components {
                 occurredAt: string;
             }[];
             oldestWaitingAt: string | null;
+            /** @description PostHog's server events (user_registered, checkout_completed, …). */
+            serverEvents: {
+                /** @description False while no sink is configured. */
+                enabled: boolean;
+                /** @description Server events PostHog refused in the last 30 days. */
+                failed: number;
+                oldestPendingAt: string | null;
+                /** @description Server events waiting to be sent. */
+                pending: number;
+            };
             /** @description Events stored and not projected yet. */
             waiting: number;
         };
@@ -6214,6 +6244,13 @@ export interface components {
             /** @description The address in this language: lowercase words joined by hyphens, Arabic words for Arabic. Made from the name when left out of a new translation; kept when left out of an existing one. */
             slug?: string;
         };
+        ProductViewRequest: {
+            /**
+             * Format: uuid
+             * @description The product whose page was shown.
+             */
+            productId: string;
+        };
         Profile: {
             email: string | null;
             /** Format: uuid */
@@ -7009,6 +7046,8 @@ export interface components {
                 productId: string;
                 /** @description Packs ordered. */
                 quantity: number;
+                /** @description Views of the product's page in the period. The page is shared, so every store selling the product sees the same count. */
+                views: number;
             }[];
         };
         SynonymGroup: {
@@ -14404,7 +14443,10 @@ export interface operations {
                 /** @description The response language. Without it, Accept-Language decides, then Arabic. */
                 lang?: "ar" | "en";
             };
-            header?: never;
+            header?: {
+                /** @description Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise. */
+                "X-First-Touch"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -14687,7 +14729,10 @@ export interface operations {
                 /** @description The response language. Without it, Accept-Language decides, then Arabic. */
                 lang?: "ar" | "en";
             };
-            header?: never;
+            header?: {
+                /** @description Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise. */
+                "X-First-Touch"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -14747,7 +14792,10 @@ export interface operations {
                 /** @description The response language. Without it, Accept-Language decides, then Arabic. */
                 lang?: "ar" | "en";
             };
-            header?: never;
+            header?: {
+                /** @description Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise. */
+                "X-First-Touch"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -14901,7 +14949,10 @@ export interface operations {
                 /** @description The response language. Without it, Accept-Language decides, then Arabic. */
                 lang?: "ar" | "en";
             };
-            header?: never;
+            header?: {
+                /** @description Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise. */
+                "X-First-Touch"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -18764,6 +18815,57 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Verification"];
                 };
+            };
+        };
+    };
+    "productViews.record": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProductViewRequest"];
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Received. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

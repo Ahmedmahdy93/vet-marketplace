@@ -11,10 +11,12 @@ interface ProductGridProps {
   region?: string | undefined;
   /** The next page, when the list pages by cursor. */
   nextHref?: string | undefined;
+  /** The first card's place in the whole list of results (page 2 of 24 a page starts at 25). */
+  firstPosition?: number | undefined;
 }
 
 /** A page of products, two to four across. */
-export function ProductGrid({ products, region, nextHref }: ProductGridProps) {
+export function ProductGrid({ products, region, nextHref, firstPosition }: ProductGridProps) {
   const t = useTranslations('catalog.products');
   if (products.length === 0) {
     return (
@@ -26,8 +28,14 @@ export function ProductGrid({ products, region, nextHref }: ProductGridProps) {
   return (
     <>
       <ul className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4">
-        {products.map((product) => (
-          <ProductCard key={product.id} product={product} offers={product.offers} region={region} />
+        {products.map((product, index) => (
+          <ProductCard
+            key={product.id}
+            product={product}
+            offers={product.offers}
+            region={region}
+            position={firstPosition === undefined ? undefined : firstPosition + index}
+          />
         ))}
       </ul>
       {nextHref !== undefined && (

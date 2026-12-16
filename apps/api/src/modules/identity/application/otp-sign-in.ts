@@ -147,6 +147,7 @@ export class VerifyOtp {
             hasPhone: true,
             preferredLanguage: user.preferredLanguage,
             platform: client.platform,
+            firstTouch: client.firstTouch,
           },
         });
       } else {

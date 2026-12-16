@@ -2,12 +2,13 @@
 
 import { ShoppingCart } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { useActionState, useId } from 'react';
+import { useActionState, useEffect, useId } from 'react';
 import { FormError, FormSuccess } from '@/components/forms/form-messages';
 import { SubmitButton } from '@/components/forms/submit-button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
 import { Link } from '@/i18n/navigation';
+import { track } from '@/lib/analytics/client';
 import { type FormStatus, IDLE } from '@/lib/forms';
 import { type AddToCartValues, cartPath } from '@/lib/orders/forms';
 
@@ -16,6 +17,9 @@ interface AddToCartFormProps {
   organizations: readonly { readonly id: string; readonly name: string }[];
   /** The offer's minimum quantity, which the field starts at. */
   minQuantity: number;
+  /** The product and the offer, for the `cart_item_added` analytics event. */
+  productId: string;
+  offerId: string;
   /** `addToCart` with the locale and the offer bound by the page. */
   action: (
     state: FormStatus<AddToCartValues>,
@@ -28,7 +32,13 @@ interface AddToCartFormProps {
  * cart it went into. With several organizations the person picks whose cart; the API decides the
  * rest (the minimum quantity, the stock, a seller that stopped selling).
  */
-export function AddToCartForm({ organizations, minQuantity, action }: AddToCartFormProps) {
+export function AddToCartForm({
+  organizations,
+  minQuantity,
+  productId,
+  offerId,
+  action,
+}: AddToCartFormProps) {
   const t = useTranslations('buyer.addToCart');
   const id = useId();
   const [state, formAction] = useActionState(action, IDLE);
@@ -36,6 +46,13 @@ export function AddToCartForm({ organizations, minQuantity, action }: AddToCartF
   const chosen = values?.organizationId ?? organizations[0]?.id ?? '';
   const added = state.status === 'success' ? values?.organizationId : undefined;
   const addedTo = organizations.find((organization) => organization.id === added);
+  useEffect(() => {
+    if (state.status !== 'success') return;
+    const quantity = Number(state.values?.quantity);
+    if (Number.isInteger(quantity) && quantity > 0) {
+      track('cart_item_added', { product_id: productId, offer_id: offerId, quantity });
+    }
+  }, [state, productId, offerId]);
 
   return (
     <form action={formAction} className="mt-3 space-y-3">

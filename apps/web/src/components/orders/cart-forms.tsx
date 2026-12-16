@@ -7,6 +7,7 @@ import { FormError } from '@/components/forms/form-messages';
 import { SubmitButton } from '@/components/forms/submit-button';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/native-select';
+import { track } from '@/lib/analytics/client';
 import { type FormStatus, IDLE } from '@/lib/forms';
 import type { PaymentMethod } from '@/lib/orders/forms';
 
@@ -26,6 +27,9 @@ interface QuantityFormProps {
   /** False for a line no longer sold: it can only be removed. */
   orderable: boolean;
   productName: string;
+  /** The line's product and offer, for the `cart_item_removed` analytics event. */
+  productId: string;
+  offerId: string;
 }
 
 /** A line's quantity, saved on its own, and the button that takes the line out of the cart. */
@@ -36,6 +40,8 @@ export function QuantityForm({
   remove,
   orderable,
   productName,
+  productId,
+  offerId,
 }: QuantityFormProps) {
   const t = useTranslations('buyer.cart');
   const id = useId();
@@ -68,7 +74,13 @@ export function QuantityForm({
             </SubmitButton>
           </form>
         )}
-        <form action={removeAction}>
+        <form
+          action={removeAction}
+          onSubmit={() => {
+            // On the press: once removed, the line and this form leave the page.
+            track('cart_item_removed', { product_id: productId, offer_id: offerId });
+          }}
+        >
           <SubmitButton
             variant="ghost"
             size="sm"
@@ -142,6 +154,9 @@ interface CheckoutFormProps {
   /** Rendered once per page: a second click sends the same checkout, which the API answers once. */
   idempotencyKey: string;
   canCheckOut: boolean;
+  /** The organization and the cart's line count, for the `checkout_started` analytics event. */
+  organizationId: string;
+  lineCount: number;
   /** `placeOrders` with the locale, the organization and the sellers bound. */
   action: Action;
 }
@@ -155,6 +170,8 @@ export function CheckoutForm({
   addressId,
   idempotencyKey,
   canCheckOut,
+  organizationId,
+  lineCount,
   action,
 }: CheckoutFormProps) {
   const t = useTranslations('buyer.checkout');
@@ -163,7 +180,17 @@ export function CheckoutForm({
   // What stopped the checkout, item by item (a cart that changed, a method a seller stopped taking).
   const errors = state.status === 'error' ? (state.problem.errors ?? []) : [];
   return (
-    <form action={formAction} className="space-y-4">
+    <form
+      action={formAction}
+      onSubmit={() => {
+        track('checkout_started', {
+          organization_id: organizationId,
+          seller_count: groups.length,
+          line_count: lineCount,
+        });
+      }}
+      className="space-y-4"
+    >
       <input type="hidden" name="addressId" value={addressId ?? ''} />
       <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       {groups.map((group) => (

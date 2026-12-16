@@ -277,6 +277,12 @@ jobs:
       # Public identifiers, not secrets: the web client ids of Google and Apple sign-in.
       GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
       APPLE_CLIENT_ID: ${{ vars.APPLE_CLIENT_ID }}
+      # Production only (one PostHog project): the public project key and id, the name of the
+      # Secrets Manager secret with the person:write key (never the key itself), the relay's name.
+      POSTHOG_PROJECT_KEY: ${{ vars.POSTHOG_PROJECT_KEY }}
+      POSTHOG_PROJECT_ID: ${{ vars.POSTHOG_PROJECT_ID }}
+      POSTHOG_API_KEY_SECRET: ${{ vars.POSTHOG_API_KEY_SECRET }}
+      POSTHOG_RELAY_HOST_NAME: ${{ vars.POSTHOG_RELAY_HOST_NAME }}
     steps:
       - uses: actions/checkout@v7
         with:

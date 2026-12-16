@@ -75,6 +75,10 @@ export const TopProductsResponse = z
         orders: z.int().min(0),
         quantity: z.int().min(0).meta({ description: 'Packs ordered.' }),
         gmv: MoneyAmount,
+        views: z.int().min(0).meta({
+          description:
+            "Views of the product's page in the period. The page is shared, so every store selling the product sees the same count.",
+        }),
       }),
     ),
   })
@@ -115,8 +119,22 @@ export const AnalyticsStatusResponse = z
         }),
       )
       .meta({ description: 'The latest run of each nightly check.' }),
+    serverEvents: z
+      .strictObject({
+        enabled: z.boolean().meta({ description: 'False while no sink is configured.' }),
+        pending: z.int().min(0).meta({ description: 'Server events waiting to be sent.' }),
+        failed: z.int().min(0).meta({
+          description: 'Server events PostHog refused in the last 30 days.',
+        }),
+        oldestPendingAt: moment.nullable(),
+      })
+      .meta({ description: "PostHog's server events (user_registered, checkout_completed, …)." }),
   })
   .meta({ id: 'AnalyticsStatus' });
+
+export const ProductViewRequest = z
+  .strictObject({ productId: z.uuid().meta({ description: 'The product whose page was shown.' }) })
+  .meta({ id: 'ProductViewRequest' });
 
 export const ReplayResponse = z
   .strictObject({

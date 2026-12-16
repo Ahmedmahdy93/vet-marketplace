@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { ArchiveStatus, ReconciliationRun } from '../application/ports.js';
+import type { ArchiveStatus, ReconciliationRun, SinkStatus } from '../application/ports.js';
 import type { TopProducts } from '../application/store-reports.js';
 import type { DaySales, SalesReport } from '../domain/store-report.js';
 import type {
@@ -39,6 +39,7 @@ export function topProductsBody(report: TopProducts): z.infer<typeof TopProducts
       orders: product.orders,
       quantity: product.quantity,
       gmv: product.gmv.toJSON(),
+      views: product.views,
     })),
   };
 }
@@ -46,6 +47,7 @@ export function topProductsBody(report: TopProducts): z.infer<typeof TopProducts
 export function statusBody(
   status: ArchiveStatus,
   runs: readonly ReconciliationRun[],
+  sink: SinkStatus & { readonly enabled: boolean },
 ): z.infer<typeof AnalyticsStatusResponse> {
   return {
     waiting: status.waiting,
@@ -65,5 +67,11 @@ export function statusBody(
       gaps: run.gaps.map((gap) => ({ ...gap })),
       ranAt: run.ranAt.toISOString(),
     })),
+    serverEvents: {
+      enabled: sink.enabled,
+      pending: sink.pending,
+      failed: sink.failed,
+      oldestPendingAt: sink.oldestPendingAt?.toISOString() ?? null,
+    },
   };
 }

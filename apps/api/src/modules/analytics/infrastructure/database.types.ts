@@ -187,6 +187,15 @@ export interface OrderOutcomesDaily {
   shipped: number | null;
 }
 
+export interface OrganizationFirstTouch {
+  campaign: string | null;
+  createdAt: Timestamp;
+  medium: string | null;
+  organizationId: string;
+  referrerDomain: string | null;
+  source: string | null;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -245,6 +254,18 @@ export interface ProductSalesDaily {
   sellerId: string | null;
 }
 
+export interface ProductViewCounts {
+  day: Timestamp;
+  productId: string;
+  views: Int8;
+}
+
+export interface ProductViewsDaily {
+  day: Timestamp | null;
+  productId: string | null;
+  views: Int8 | null;
+}
+
 export interface ReconciliationRuns {
   checked: number;
   checkKind: string;
@@ -267,6 +288,32 @@ export interface ReorderRateMonthly {
   month: Timestamp | null;
   reorderPercent: DecimalString | null;
   returningBuyers: number | null;
+}
+
+export interface RevenueByChannelMonthly {
+  buyers: number | null;
+  campaign: string | null;
+  gmv: DecimalString | null;
+  medium: string | null;
+  month: Timestamp | null;
+  orders: number | null;
+  source: string | null;
+}
+
+export interface SearchTermCounts {
+  day: Timestamp;
+  languageCode: string;
+  searches: number;
+  term: string;
+  zeroResultSearches: number;
+}
+
+export interface SearchTermsDaily {
+  day: Timestamp | null;
+  languageCode: string | null;
+  searches: number | null;
+  term: string | null;
+  zeroResultSearches: number | null;
 }
 
 export interface SellerDaily {
@@ -307,6 +354,21 @@ export interface Settlements {
   vatAmount: DecimalString | null;
 }
 
+export interface SinkEvents {
+  attempts: Generated<number>;
+  distinctId: string;
+  eventId: string;
+  finishedAt: Timestamp | null;
+  kind: string;
+  lastError: string | null;
+  nextAttemptAt: Timestamp | null;
+  occurredAt: Timestamp;
+  posthogEvent: string | null;
+  properties: Generated<Json>;
+  skipReason: string | null;
+  status: Generated<string>;
+}
+
 export interface StatementAdjustmentFacts {
   adjustmentId: string;
   amount: DecimalString;
@@ -334,6 +396,24 @@ export interface StatementFacts {
   vatAmount: DecimalString;
 }
 
+export interface UserFirstTouch {
+  campaign: string | null;
+  medium: string | null;
+  referrerDomain: string | null;
+  registeredAt: Timestamp;
+  source: string | null;
+  userId: string;
+}
+
+export interface ViewFlushes {
+  day: Timestamp;
+  droppedViews: Int8;
+  flushedAt: Generated<Timestamp>;
+  flushId: string;
+  products: number;
+  views: Int8;
+}
+
 export interface DB {
   buyerMonths: BuyerMonths;
   buyerRetention: BuyerRetention;
@@ -346,18 +426,27 @@ export interface DB {
   orderFacts: OrderFacts;
   orderLineFacts: OrderLineFacts;
   orderOutcomesDaily: OrderOutcomesDaily;
+  organizationFirstTouch: OrganizationFirstTouch;
   outboxEvents: OutboxEvents;
   platformDaily: PlatformDaily;
   processedEvents: ProcessedEvents;
   productNames: ProductNames;
   products: Products;
   productSalesDaily: ProductSalesDaily;
+  productViewCounts: ProductViewCounts;
+  productViewsDaily: ProductViewsDaily;
   reconciliationRuns: ReconciliationRuns;
   regionSalesDaily: RegionSalesDaily;
   reorderRateMonthly: ReorderRateMonthly;
+  revenueByChannelMonthly: RevenueByChannelMonthly;
+  searchTermCounts: SearchTermCounts;
+  searchTermsDaily: SearchTermsDaily;
   sellerDaily: SellerDaily;
   sellers: Sellers;
   settlements: Settlements;
+  sinkEvents: SinkEvents;
   statementAdjustmentFacts: StatementAdjustmentFacts;
   statementFacts: StatementFacts;
+  userFirstTouch: UserFirstTouch;
+  viewFlushes: ViewFlushes;
 }

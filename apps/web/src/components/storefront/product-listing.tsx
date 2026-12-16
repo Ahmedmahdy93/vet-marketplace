@@ -3,7 +3,7 @@ import { ProductFilters } from '@/components/storefront/product-filters';
 import { ProductGrid } from '@/components/storefront/product-grid';
 import { Pagination } from '@/components/storefront/pagination';
 import type { Region } from '@/lib/region/server';
-import type { ListingParams, SearchResult } from '@/lib/search/params';
+import { type ListingParams, PAGE_SIZE, type SearchResult } from '@/lib/search/params';
 
 interface ProductListingProps {
   /** The page's path without the locale prefix, for the filter form and the page links. */
@@ -49,7 +49,11 @@ export function ProductListing({
             {t('empty')}
           </p>
         ) : (
-          <ProductGrid products={result.products} region={region?.name} />
+          <ProductGrid
+            products={result.products}
+            region={region?.name}
+            firstPosition={(params.page - 1) * PAGE_SIZE + 1}
+          />
         )}
       </div>
       <Pagination path={path} params={params} pageCount={result.pageCount} />

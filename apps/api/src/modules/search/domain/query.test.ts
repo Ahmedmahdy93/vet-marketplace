@@ -5,7 +5,6 @@ import {
   lexiconLanguageOf,
   type QueryLexicon,
   scriptOf,
-  scrubSearchTerm,
   tsqueryOf,
 } from './query.js';
 
@@ -66,23 +65,5 @@ describe('tsqueryOf', () => {
     expect(many?.split(' & ')).toHaveLength(8);
     expect(tsqueryOf(["it's"], lexicon)).toBe("'it''s':*");
     expect(tsqueryOf(['ab'], lexicon)).toBe("'ab'");
-  });
-});
-
-describe('scrubSearchTerm', () => {
-  it('unifies the term and keeps barcodes', () => {
-    expect(scrubSearchTerm('  Drontal   PLUS ')).toBe('drontal plus');
-    expect(scrubSearchTerm('فِيتامين للقطّة أ')).toBe('فيتامين للقطه ا');
-    expect(scrubSearchTerm('٦٢٢١٢٣٤٠٠٠٠١١')).toBe('6221234000011');
-  });
-
-  it('drops terms that could identify someone, or are too long', () => {
-    expect(scrubSearchTerm('mahdy@example.com')).toBeNull();
-    expect(scrubSearchTerm('01012345678')).toBeNull();
-    expect(scrubSearchTerm('call 0100 123 4567')).toBeNull();
-    expect(scrubSearchTerm('order 123456')).toBeNull();
-    expect(scrubSearchTerm('x'.repeat(101))).toBeNull();
-    expect(scrubSearchTerm('   ')).toBeNull();
-    expect(scrubSearchTerm('vitamin 50 ml')).toBe('vitamin 50 ml');
   });
 });

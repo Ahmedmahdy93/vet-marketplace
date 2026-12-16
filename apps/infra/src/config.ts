@@ -15,6 +15,16 @@ export const EDGE_REGION = 'us-east-1';
  */
 export const PUBLIC_FILES_PREFIX = 'product-images';
 
+/**
+ * PostHog's EU cloud (Frankfurt): where events go, where its scripts come from, and its own
+ * interface, which person deletions call.
+ */
+export const POSTHOG_EU = {
+  ingestHost: 'eu.i.posthog.com',
+  assetsHost: 'eu-assets.i.posthog.com',
+  appHost: 'eu.posthog.com',
+} as const;
+
 /** The uploads bucket's name is fixed, so the edge stack in another Region can name it without a reference. */
 export const uploadsBucketName = (name: EnvironmentName, account: string): string =>
   `vet-${name}-uploads-${account}`;
@@ -39,6 +49,25 @@ export interface SocialClientIds {
   readonly apple: string | undefined;
 }
 
+/**
+ * Product analytics in PostHog's EU cloud (architecture doc, "Analytics"). Only production has a
+ * project, since the free plan has one; the browser loads PostHog through the relay, and the API's
+ * worker sends server events and person deletions straight to PostHog.
+ */
+export interface PostHogConfig {
+  /** The project API key (`phc_…`): public by design, the browser sends it with every event. */
+  readonly projectKey: string;
+  /** The project's numeric id, which person deletions name. */
+  readonly projectId: string;
+  /** A Secrets Manager secret holding a personal API key limited to `person:write`, for erasures. */
+  readonly personalApiKeySecretName: string;
+  /**
+   * The relay's host name inside the zone: a neutral name (no "analytics" or "tracking" that
+   * blockers match), such as `e.example.com`. CloudFront forwards it to PostHog's EU hosts.
+   */
+  readonly relayHostName: string;
+}
+
 export interface ServiceSize {
   readonly cpu: number;
   readonly memoryMiB: number;
@@ -59,6 +88,8 @@ export interface EnvironmentConfig {
   /** Origins that may upload to the bucket from a browser. */
   readonly webOrigins: readonly string[];
   readonly socialClientIds: SocialClientIds;
+  /** PostHog, in production only; unset: no product analytics in the browser, no server events. */
+  readonly postHog: PostHogConfig | undefined;
   readonly natGateways: number;
   readonly cpuArchitecture: 'arm64' | 'x86_64';
   readonly database: {
@@ -88,6 +119,7 @@ type Fixed = Omit<
   | 'domain'
   | 'webOrigins'
   | 'socialClientIds'
+  | 'postHog'
 > & { readonly webOrigins: readonly string[] };
 
 /**
@@ -172,10 +204,49 @@ function domainConfig(node: Node): DomainConfig | undefined {
   return undefined;
 }
 
+const POSTHOG_PROJECT_KEY = /^phc_[A-Za-z0-9_-]{8,100}$/u;
+
+function postHogConfig(
+  name: EnvironmentName,
+  node: Node,
+  domain: DomainConfig | undefined,
+): PostHogConfig | undefined {
+  const projectKey = contextString(node, 'postHogProjectKey');
+  const projectId = contextString(node, 'postHogProjectId');
+  const personalApiKeySecretName = contextString(node, 'postHogApiKeySecret');
+  const relayHostName = contextString(node, 'postHogRelayHostName');
+  const given = [projectKey, projectId, personalApiKeySecretName, relayHostName];
+  if (given.every((value) => value === undefined)) return undefined;
+  if (
+    projectKey === undefined ||
+    projectId === undefined ||
+    personalApiKeySecretName === undefined ||
+    relayHostName === undefined
+  ) {
+    throw new Error(
+      'postHogProjectKey, postHogProjectId, postHogApiKeySecret and postHogRelayHostName go together',
+    );
+  }
+  if (name !== 'production') {
+    throw new Error('Only production sends to PostHog: the free plan has one project');
+  }
+  if (domain === undefined) {
+    throw new Error('PostHog needs the domain: its relay is a host name in the zone');
+  }
+  if (!POSTHOG_PROJECT_KEY.test(projectKey)) {
+    throw new Error('postHogProjectKey is the project API key, starting with phc_');
+  }
+  if (!/^\d{1,12}$/u.test(projectId)) throw new Error('postHogProjectId is a number');
+  if ([domain.webHostName, domain.apiHostName, domain.originHostName].includes(relayHostName)) {
+    throw new Error('postHogRelayHostName must differ from the other host names');
+  }
+  return { projectKey, projectId, personalApiKeySecretName, relayHostName };
+}
+
 /**
  * The fixed shape of the environment plus what only the deploy knows: account, region, image
- * tag, alert email, Sentry secret, domain (with the optional `originHostName`) and sign-in client
- * ids, all passed as `-c key=value` by the deploy script.
+ * tag, alert email, Sentry secret, domain (with the optional `originHostName`), sign-in client
+ * ids and PostHog's project, all passed as `-c key=value` by the deploy script.
  */
 export function environmentConfig(name: EnvironmentName, node: Node): EnvironmentConfig {
   const fixed = ENVIRONMENTS[name];
@@ -196,5 +267,6 @@ export function environmentConfig(name: EnvironmentName, node: Node): Environmen
       google: contextString(node, 'googleClientId'),
       apple: contextString(node, 'appleClientId'),
     },
+    postHog: postHogConfig(name, node, domain),
   };
 }

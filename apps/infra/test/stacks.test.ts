@@ -3,7 +3,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { describe, expect, it } from 'vitest';
 import { AccountStack } from '../src/account-stack.js';
 import { AppStack } from '../src/app-stack.js';
-import { EDGE_REGION, environmentConfig } from '../src/config.js';
+import { EDGE_REGION, type EnvironmentName, environmentConfig } from '../src/config.js';
 import { DataStack } from '../src/data-stack.js';
 import { DbMigrateStack } from '../src/db-migrate-stack.js';
 import { EdgeStack } from '../src/edge-stack.js';
@@ -11,29 +11,29 @@ import { NetworkStack } from '../src/network-stack.js';
 
 const env = { account: '123456789012', region: 'eu-north-1' };
 
-function synth(context: Record<string, string> = {}) {
+function synth(context: Record<string, string> = {}, name: EnvironmentName = 'staging') {
   const app = new App({
     context: { imageTag: 'abc123', alertEmail: 'ops@example.com', ...context },
   });
-  const config = environmentConfig('staging', app.node);
+  const config = environmentConfig(name, app.node);
   const account = new AccountStack(app, 'vet-account', {
     env,
     alertEmail: config.alertEmail,
     monthlyBudgetUsd: 150,
   });
-  const network = new NetworkStack(app, 'vet-staging-network', { env, config });
-  const data = new DataStack(app, 'vet-staging-data', { env, config, network });
-  const dbMigrate = new DbMigrateStack(app, 'vet-staging-db-migrate', {
+  const network = new NetworkStack(app, `vet-${name}-network`, { env, config });
+  const data = new DataStack(app, `vet-${name}-data`, { env, config, network });
+  const dbMigrate = new DbMigrateStack(app, `vet-${name}-db-migrate`, {
     env,
     config,
     network,
     data,
   });
-  const application = new AppStack(app, 'vet-staging-app', { env, config, network, data });
+  const application = new AppStack(app, `vet-${name}-app`, { env, config, network, data });
   const edge =
     config.domain === undefined
       ? undefined
-      : new EdgeStack(app, 'vet-staging-edge', {
+      : new EdgeStack(app, `vet-${name}-edge`, {
           env: { account: env.account, region: EDGE_REGION },
           config,
           domain: config.domain,
@@ -58,6 +58,7 @@ const DOMAIN_CONTEXT = {
 const CACHING_DISABLED = '4135ea2d-6df8-44a3-9df3-4b5a84be39ad';
 const CACHING_OPTIMIZED = '658327ea-f89d-4fab-a63d-7e88639e58f6';
 const ALL_VIEWER = '216adef6-5c7f-47e4-b989-5492eafa07d3';
+const ALL_VIEWER_EXCEPT_HOST = 'b689b0a8-53d0-40ab-baf2-68738e2966ac';
 
 const secretNames = (container: { Secrets?: { Name: string }[] }): string[] =>
   (container.Secrets ?? []).map((secret) => secret.Name).sort();
@@ -689,6 +690,110 @@ describe('the staging stacks', () => {
         context: { ...DOMAIN_CONTEXT, originHostName: 'staging.example.com' },
       });
       expect(() => environmentConfig('staging', clash.node)).toThrow(/originHostName/u);
+    });
+  });
+
+  describe('PostHog, in production only', () => {
+    const POSTHOG_CONTEXT = {
+      postHogProjectKey: 'phc_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG',
+      postHogProjectId: '12345',
+      postHogApiKeySecret: 'vet/production/posthog-api-key',
+      postHogRelayHostName: 'e.example.com',
+    };
+    const production = synth(
+      {
+        hostedZoneId: 'Z0123456789',
+        hostedZoneName: 'example.com',
+        apiHostName: 'api.example.com',
+        webHostName: 'example.com',
+        ...POSTHOG_CONTEXT,
+      },
+      'production',
+    );
+
+    it('gives the browser the public key and the relay, and the API the sink and its key', () => {
+      expect(environmentOf(production.app, 'vet-production-web')).toMatchObject({
+        POSTHOG_KEY: POSTHOG_CONTEXT.postHogProjectKey,
+        POSTHOG_HOST: 'https://e.example.com',
+      });
+      const [web] = containers(production.app, 'vet-production-web');
+      expect(web && secretNames(web)).toEqual([]);
+      for (const family of ['vet-production-api', 'vet-production-worker']) {
+        expect(environmentOf(production.app, family)).toMatchObject({
+          ANALYTICS_SINK: 'posthog',
+          POSTHOG_PROJECT_KEY: POSTHOG_CONTEXT.postHogProjectKey,
+          POSTHOG_PROJECT_ID: '12345',
+          POSTHOG_API_HOST: 'https://eu.i.posthog.com',
+          POSTHOG_HOST: 'https://eu.posthog.com',
+        });
+        const [container] = containers(production.app, family);
+        expect(container && secretNames(container)).toContain('POSTHOG_PERSONAL_API_KEY');
+      }
+      // Staging keeps its server events and marks them skipped; its browser loads no PostHog.
+      expect(environmentOf(stacks.app, 'vet-staging-api')).toMatchObject({
+        ANALYTICS_SINK: 'none',
+      });
+      expect(environmentOf(stacks.app, 'vet-staging-web')).not.toHaveProperty('POSTHOG_KEY');
+    });
+
+    it('relays PostHog through its own distribution on the neutral name, without the firewall', () => {
+      const edge = production.edge;
+      if (edge === undefined) throw new Error('The edge stack was not synthesised');
+      edge.resourceCountIs('AWS::CloudFront::Distribution', 2);
+      edge.hasResourceProperties('AWS::CloudFront::Distribution', {
+        DistributionConfig: Match.objectLike({
+          Aliases: ['e.example.com'],
+          WebACLId: Match.absent(),
+          DefaultCacheBehavior: Match.objectLike({
+            AllowedMethods: Match.arrayWith(['POST']),
+            CachePolicyId: CACHING_DISABLED,
+            OriginRequestPolicyId: ALL_VIEWER_EXCEPT_HOST,
+          }),
+          CacheBehaviors: [
+            Match.objectLike({ PathPattern: '/static/*', CachePolicyId: CACHING_OPTIMIZED }),
+          ],
+          Origins: Match.arrayWith([
+            Match.objectLike({ DomainName: 'eu.i.posthog.com' }),
+            Match.objectLike({ DomainName: 'eu-assets.i.posthog.com' }),
+          ]),
+        }),
+      });
+      edge.hasResourceProperties('AWS::CertificateManager::Certificate', {
+        DomainName: 'e.example.com',
+      });
+      for (const type of ['A', 'AAAA']) {
+        edge.hasResourceProperties('AWS::Route53::RecordSet', {
+          Name: 'e.example.com.',
+          Type: type,
+        });
+      }
+    });
+
+    it('wants its four values together, a domain, and production', () => {
+      const domain = {
+        hostedZoneId: 'Z0123456789',
+        hostedZoneName: 'example.com',
+        apiHostName: 'api.example.com',
+        webHostName: 'example.com',
+      };
+      const config = (name: EnvironmentName, context: Record<string, string>) =>
+        environmentConfig(name, new App({ context }).node);
+      expect(() =>
+        config('production', { ...domain, postHogProjectKey: POSTHOG_CONTEXT.postHogProjectKey }),
+      ).toThrow(/go together/u);
+      expect(() => config('staging', { ...domain, ...POSTHOG_CONTEXT })).toThrow(/one project/u);
+      expect(() => config('production', POSTHOG_CONTEXT)).toThrow(/domain/u);
+      expect(() =>
+        config('production', { ...domain, ...POSTHOG_CONTEXT, postHogProjectKey: 'phx_personal' }),
+      ).toThrow(/phc_/u);
+      expect(() =>
+        config('production', {
+          ...domain,
+          ...POSTHOG_CONTEXT,
+          postHogRelayHostName: 'example.com',
+        }),
+      ).toThrow(/differ/u);
+      expect(config('production', domain).postHog).toBeUndefined();
     });
   });
 

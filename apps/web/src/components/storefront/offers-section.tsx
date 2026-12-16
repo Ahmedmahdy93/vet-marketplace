@@ -144,6 +144,8 @@ export async function OffersSection({ offers, region, locale, orderingFor }: Off
                 <AddToCartForm
                   organizations={orderingFor}
                   minQuantity={offer.minOrderQuantity}
+                  productId={offer.productId}
+                  offerId={offer.id}
                   action={addToCart.bind(null, locale, offer.id)}
                 />
               )}

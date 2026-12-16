@@ -1,3 +1,4 @@
+import type { FirstTouch } from '@vet/analytics-events';
 import type { Language } from '@vet/i18n';
 import type { Principal, StaffRole } from '../../../shared/auth/principal.js';
 import type { Platform } from '../../../shared/context/work-context.js';
@@ -267,10 +268,15 @@ export interface SessionSettings {
 }
 export const SESSION_SETTINGS = Symbol('SessionSettings');
 
-/** What the client told us about itself (X-Platform, X-App-Version, X-Visitor-Id). */
+/** What the client told us about itself (X-Platform, X-App-Version, X-Visitor-Id, X-First-Touch). */
 export interface ClientInfo {
   readonly platform: Platform;
   readonly appVersion: string | null;
   /** The device's visitor id, whose consent choices become the user's at sign-in; null when not sent. */
   readonly visitorId: string | null;
+  /**
+   * Where the visitor first came from, scrubbed; only sent by a device whose visitor accepted
+   * analytics. It goes on `identity.UserRegistered` when the request opens an account.
+   */
+  readonly firstTouch: FirstTouch | null;
 }

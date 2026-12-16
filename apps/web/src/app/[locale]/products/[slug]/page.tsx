@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { ProductView } from '@/components/analytics/product-view';
 import { Breadcrumbs, type BreadcrumbItem } from '@/components/storefront/breadcrumbs';
 import { OffersSection } from '@/components/storefront/offers-section';
 import { ProductGallery } from '@/components/storefront/product-gallery';
@@ -97,6 +98,7 @@ export default async function ProductPage({ params }: PageProps) {
 
   return (
     <article className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
+      <ProductView productId={product.id} />
       <Breadcrumbs label={t('breadcrumbs.label')} items={crumbs} />
       <div className="mt-6 grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <ProductGallery images={product.images} name={product.name} />

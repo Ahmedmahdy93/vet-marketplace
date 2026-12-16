@@ -27,6 +27,21 @@ const LOCALE_UNAWARE_NAVIGATION = [
   },
 ];
 
+/**
+ * PostHog reaches the browser only through the consent-aware wrapper in
+ * apps/web/src/lib/analytics (architecture doc, "Analytics"), and the API sends its server events
+ * through its own sink, so neither SDK is imported anywhere else, statically or dynamically.
+ */
+const ANALYTICS_SDKS = {
+  group: ['posthog-js', 'posthog-js/*', 'posthog-node', 'posthog-node/*'],
+  message:
+    'Use track() from @/lib/analytics/client in the web app; the API sends server events through its analytics sink.',
+};
+const ANALYTICS_SDK_DYNAMIC_IMPORT = {
+  selector: 'ImportExpression[source.value=/^posthog-/]',
+  message: 'PostHog loads only through @/lib/analytics, after the visitor accepted analytics.',
+};
+
 /** Packages that must stay out of business rules and use cases. */
 const FRAMEWORK_AND_DB = [
   {
@@ -87,7 +102,8 @@ export default tseslint.config(
       ],
       // `'' + money` or `+amount` would silently make a float; be explicit instead.
       'no-implicit-coercion': 'error',
-      'no-restricted-imports': ['error', { patterns: [DECIMAL_LIBRARIES] }],
+      'no-restricted-imports': ['error', { patterns: [DECIMAL_LIBRARIES, ANALYTICS_SDKS] }],
+      'no-restricted-syntax': ['error', ANALYTICS_SDK_DYNAMIC_IMPORT],
     },
   },
   {
@@ -106,7 +122,10 @@ export default tseslint.config(
   {
     files: ['apps/api/src/modules/*/domain/**/*.ts', 'apps/api/src/modules/*/application/**/*.ts'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [DECIMAL_LIBRARIES, ...FRAMEWORK_AND_DB] }],
+      'no-restricted-imports': [
+        'error',
+        { patterns: [DECIMAL_LIBRARIES, ANALYTICS_SDKS, ...FRAMEWORK_AND_DB] },
+      ],
     },
   },
   {
@@ -121,8 +140,19 @@ export default tseslint.config(
     rules: {
       'no-restricted-imports': [
         'error',
+        { patterns: [DECIMAL_LIBRARIES, ANALYTICS_SDKS, ...LOCALE_UNAWARE_NAVIGATION] },
+      ],
+    },
+  },
+  {
+    // The one module that loads PostHog in the browser.
+    files: ['apps/web/src/lib/analytics/posthog.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
         { patterns: [DECIMAL_LIBRARIES, ...LOCALE_UNAWARE_NAVIGATION] },
       ],
+      'no-restricted-syntax': 'off',
     },
   },
   {

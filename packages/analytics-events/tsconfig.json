@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "dist",
+    // The browser and Node both run this package: URL and URLSearchParams come from the DOM types.
+    "lib": ["es2024", "dom"]
+  },
+  "include": ["src", "test"]
+}

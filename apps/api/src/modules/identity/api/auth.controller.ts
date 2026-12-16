@@ -1,7 +1,9 @@
 import { Body, Controller, Headers, HttpCode, Logger, Post } from '@nestjs/common';
+import { FIRST_TOUCH_HEADER, parseFirstTouch } from '@vet/analytics-events';
 import {
   ApiAcceptedResponse,
   ApiBearerAuth,
+  ApiHeader,
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
@@ -39,15 +41,31 @@ import {
 const SIGN_IN_LIMIT = { default: { limit: 20, ttl: 60_000 } };
 
 /** X-Platform and X-App-Version come from the request context; X-Visitor-Id is read here and ignored unless well-formed. */
-function clientInfo(context: CurrentContext, visitorHeader: string | undefined): ClientInfo {
+function clientInfo(
+  context: CurrentContext,
+  visitorHeader: string | undefined,
+  firstTouchHeader?: string,
+): ClientInfo {
   const current = context.get();
   return {
     platform: current?.platform ?? 'web',
     appVersion: current?.appVersion ?? null,
     visitorId:
       visitorHeader !== undefined && VISITOR_ID_PATTERN.test(visitorHeader) ? visitorHeader : null,
+    firstTouch: parseFirstTouch(firstTouchHeader),
   };
 }
+
+/**
+ * The first-touch header on the routes that can open an account (architecture doc, "Analytics",
+ * "Identity and attribution"): what `serializeFirstTouch` from `@vet/analytics-events` writes.
+ */
+const FirstTouchHeader = ApiHeader({
+  name: 'X-First-Touch',
+  required: false,
+  description:
+    'Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise.',
+});
 
 function sessionBody(signedIn: SignedIn): z.infer<typeof SessionResponse> {
   return {
@@ -86,12 +104,14 @@ export class AuthController {
       'Answers 202 whether or not the email or phone is already taken, so nobody can learn who has an account. Then sign in. When the account exists, its owner is messaged instead.',
   })
   @ApiAcceptedResponse({ description: 'The account exists now, or its owner was told.' })
+  @FirstTouchHeader
   async create(
     @Body({ schema: SignUpRequest }) body: z.infer<typeof SignUpRequest>,
     @Headers('x-visitor-id') visitorId: string | undefined,
+    @Headers(FIRST_TOUCH_HEADER) firstTouch: string | undefined,
   ): Promise<void> {
     const language = this.context.get()?.language ?? 'ar';
-    await this.signUp.run(body, clientInfo(this.context, visitorId), language);
+    await this.signUp.run(body, clientInfo(this.context, visitorId, firstTouch), language);
   }
 
   @Public()
@@ -121,11 +141,13 @@ export class AuthController {
       'Send the ID token that Google Identity Services (web) or the Google Sign-In SDK (iOS, Android) returned for one of our client ids. The first sign-in joins the account that already has the verified Google email, or opens a new one. If the client gave Google a nonce, send the same nonce. Only while the social_login switch is on.',
   })
   @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
+  @FirstTouchHeader
   async signInWithGoogle(
     @Body({ schema: ProviderSignInRequest }) body: z.infer<typeof ProviderSignInRequest>,
     @Headers('x-visitor-id') visitorId: string | undefined,
+    @Headers(FIRST_TOUCH_HEADER) firstTouch: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
-    return this.providerSignIn('google', body, visitorId);
+    return this.providerSignIn('google', body, visitorId, firstTouch);
   }
 
   @Public()
@@ -138,11 +160,13 @@ export class AuthController {
       'Send the identity token from Sign in with Apple and the nonce the client generated (raw, not hashed). Apple shares the name with the client on the first sign-in only, so send it then; it is kept for a new account only. The first sign-in joins the account that already has the Apple email (a private relay address counts), or opens a new one. Only while the social_login switch is on.',
   })
   @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
+  @FirstTouchHeader
   async signInWithApple(
     @Body({ schema: ProviderSignInRequest }) body: z.infer<typeof ProviderSignInRequest>,
     @Headers('x-visitor-id') visitorId: string | undefined,
+    @Headers(FIRST_TOUCH_HEADER) firstTouch: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
-    return this.providerSignIn('apple', body, visitorId);
+    return this.providerSignIn('apple', body, visitorId, firstTouch);
   }
 
   @Public()
@@ -171,13 +195,15 @@ export class AuthController {
       'Opens an account for a new phone, with the phone verified, or signs into the account that has it. Send X-Platform and X-App-Version as for a password sign-in.',
   })
   @ApiOkResponse({ description: 'Tokens and the profile.', standardSchema: SessionResponse })
+  @FirstTouchHeader
   async verifyOtp(
     @Body({ schema: OtpVerifyRequest }) body: z.infer<typeof OtpVerifyRequest>,
     @Headers('x-visitor-id') visitorId: string | undefined,
+    @Headers(FIRST_TOUCH_HEADER) firstTouch: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
     const language = this.context.get()?.language ?? 'ar';
     return sessionBody(
-      await this.otpVerify.run(body, clientInfo(this.context, visitorId), language),
+      await this.otpVerify.run(body, clientInfo(this.context, visitorId, firstTouch), language),
     );
   }
 
@@ -245,13 +271,14 @@ export class AuthController {
     provider: SocialProvider,
     body: z.infer<typeof ProviderSignInRequest>,
     visitorId: string | undefined,
+    firstTouch: string | undefined,
   ): Promise<z.infer<typeof SessionResponse>> {
     const language = this.context.get()?.language ?? 'ar';
     return sessionBody(
       await this.signInWithProvider.run(
         provider,
         body,
-        clientInfo(this.context, visitorId),
+        clientInfo(this.context, visitorId, firstTouch),
         language,
       ),
     );

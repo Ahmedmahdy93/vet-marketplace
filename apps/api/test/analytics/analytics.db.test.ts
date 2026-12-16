@@ -11,6 +11,7 @@ import { configureApp } from '../../src/create-app.js';
 import { ArchiveRetention } from '../../src/modules/analytics/application/archive-retention.js';
 import { EventInbox } from '../../src/modules/analytics/application/event-inbox.js';
 import { NightlyCheck } from '../../src/modules/analytics/application/nightly-check.js';
+import { ViewFlush } from '../../src/modules/analytics/application/product-views.js';
 import { Projector } from '../../src/modules/analytics/application/projector.js';
 import { addDays, cairoDay } from '../../src/modules/analytics/domain/report-period.js';
 import { AnalyticsJobs } from '../../src/modules/analytics/infrastructure/analytics-jobs.js';
@@ -79,6 +80,7 @@ interface TopProductsBody {
     orders: number;
     quantity: number;
     gmv: string;
+    views: number;
   }[];
 }
 
@@ -143,6 +145,9 @@ interface OrderFactRow {
 
 const OUTBOX_COLUMNS =
   'id, event_type, schema_version, aggregate_type, aggregate_id, sequence_number, payload, actor, request_context, occurred_at';
+
+const BROWSER =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
@@ -450,6 +455,8 @@ describe('analytics: the event archive, the facts, the store reports and the nig
   beforeAll(async () => {
     database = await createTestDatabase();
     process.env.AUTH_TOKEN_SECRET = 'a-test-secret-that-is-long-enough-for-hs256';
+    // Queues and view counters of this run only, whatever an earlier run left in Redis.
+    process.env.JOBS_PREFIX = `test-${randomUUID().slice(0, 8)}`;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideGuard(ThrottlerGuard)
       .useValue({ canActivate: () => true })
@@ -531,6 +538,7 @@ describe('analytics: the event archive, the facts, the store reports and the nig
   afterAll(async () => {
     await app.close();
     await database.drop();
+    delete process.env.JOBS_PREFIX;
   });
 
   it('archives every event once and projects each order with its money as the order froze it', async () => {
@@ -836,6 +844,16 @@ describe('analytics: the event archive, the facts, the store reports and the nig
       commission: '0.00',
     });
 
+    // Two views of the Amoxicillin page (the beacon), counted once the worker flushes them.
+    for (let seen = 0; seen < 2; seen += 1) {
+      const response = await request(server())
+        .post('/v1/product-views')
+        .set('User-Agent', BROWSER)
+        .send({ productId: amoxi.id });
+      expect(response.status).toBe(204);
+    }
+    expect(await app.get(ViewFlush).run()).toMatchObject({ views: 2, droppedViews: 0 });
+
     const products = await report(`/v1/sellers/${nile.id}/reports/products`, nileOwner, '?lang=en');
     expect(products.status, JSON.stringify(products.body)).toBe(200);
     expect((products.body as TopProductsBody).products).toEqual([
@@ -846,6 +864,7 @@ describe('analytics: the event archive, the facts, the store reports and the nig
         orders: 1,
         quantity: 3,
         gmv: '300.00',
+        views: 2,
       },
       {
         productId: vitamin.id,
@@ -854,6 +873,7 @@ describe('analytics: the event archive, the facts, the store reports and the nig
         orders: 2,
         quantity: 3,
         gmv: '112.35',
+        views: 0,
       },
     ]);
     const arabic = await report(`/v1/sellers/${nile.id}/reports/products`, nileOwner, '?limit=1');
@@ -993,8 +1013,10 @@ describe('analytics: the event archive, the facts, the store reports and the nig
       `select (select count(*)::integer from analytics.domain_events) as events,
               (select count(*)::integer from analytics.order_facts) as orders`,
     );
-    expect(await retention.run(new Date())).toBe(0);
-    expect(await retention.run(new Date(Date.now() + 26 * 31 * DAY))).toBe(before?.events);
+    expect(await retention.run(new Date())).toMatchObject({ archived: 0 });
+    expect(await retention.run(new Date(Date.now() + 26 * 31 * DAY))).toMatchObject({
+      archived: before?.events,
+    });
     expect(
       await master<{ events: number; orders: number }>(
         `select (select count(*)::integer from analytics.domain_events) as events,

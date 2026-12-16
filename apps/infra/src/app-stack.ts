@@ -17,7 +17,7 @@ import {
   type StackProps,
 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
-import type { EnvironmentConfig, ServiceSize } from './config.js';
+import { type EnvironmentConfig, POSTHOG_EU, type ServiceSize } from './config.js';
 import type { DataStack } from './data-stack.js';
 import { runtimePlatform } from './db-migrate-stack.js';
 import type { NetworkStack } from './network-stack.js';
@@ -179,6 +179,15 @@ export class AppStack extends Stack {
       // The web app's client ids are the audiences the API accepts; mobile apps add theirs later.
       ...(google !== undefined && { GOOGLE_CLIENT_IDS: google }),
       ...(apple !== undefined && { APPLE_CLIENT_IDS: apple }),
+      // Server events (sign-ups, checkouts, accepted quotes) and erasures go to PostHog's EU
+      // cloud from the worker; elsewhere they are kept and marked skipped.
+      ANALYTICS_SINK: config.postHog === undefined ? 'none' : 'posthog',
+      ...(config.postHog !== undefined && {
+        POSTHOG_PROJECT_KEY: config.postHog.projectKey,
+        POSTHOG_PROJECT_ID: config.postHog.projectId,
+        POSTHOG_API_HOST: `https://${POSTHOG_EU.ingestHost}`,
+        POSTHOG_HOST: `https://${POSTHOG_EU.appHost}`,
+      }),
     };
     const secrets: Record<string, ecs.Secret> = {
       DB_APP_PASSWORD: ecs.Secret.fromSecretsManager(data.appSecret),
@@ -188,6 +197,16 @@ export class AppStack extends Stack {
     if (config.sentryDsnSecretName !== undefined) {
       secrets.SENTRY_DSN = ecs.Secret.fromSecretsManager(
         secretsmanager.Secret.fromSecretNameV2(this, 'SentryDsn', config.sentryDsnSecretName),
+      );
+    }
+    if (config.postHog !== undefined) {
+      // Deletes an erased person in PostHog; a personal key limited to person:write.
+      secrets.POSTHOG_PERSONAL_API_KEY = ecs.Secret.fromSecretsManager(
+        secretsmanager.Secret.fromSecretNameV2(
+          this,
+          'PostHogApiKey',
+          config.postHog.personalApiKeySecretName,
+        ),
       );
     }
     const logging = (name: string): ecs.LogDriver =>
@@ -254,6 +273,11 @@ export class AppStack extends Stack {
         ALLOW_INDEXING: String(config.web.allowIndexing),
         ...(google !== undefined && { GOOGLE_CLIENT_ID: google }),
         ...(apple !== undefined && { APPLE_CLIENT_ID: apple }),
+        // The public project key and the relay the browser sends to, once the visitor accepted.
+        ...(config.postHog !== undefined && {
+          POSTHOG_KEY: config.postHog.projectKey,
+          POSTHOG_HOST: `https://${config.postHog.relayHostName}`,
+        }),
       },
       logging: logging('web'),
     });

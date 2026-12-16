@@ -218,6 +218,15 @@
         "operationId": "auth.create",
         "parameters": [
           {
+            "name": "X-First-Touch",
+            "in": "header",
+            "description": "Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "lang",
             "in": "query",
             "required": false,
@@ -432,6 +441,15 @@
         "operationId": "auth.signInWithGoogle",
         "parameters": [
           {
+            "name": "X-First-Touch",
+            "in": "header",
+            "description": "Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "lang",
             "in": "query",
             "required": false,
@@ -544,6 +562,15 @@
         "description": "Send the identity token from Sign in with Apple and the nonce the client generated (raw, not hashed). Apple shares the name with the client on the first sign-in only, so send it then; it is kept for a new account only. The first sign-in joins the account that already has the Apple email (a private relay address counts), or opens a new one. Only while the social_login switch is on.",
         "operationId": "auth.signInWithApple",
         "parameters": [
+          {
+            "name": "X-First-Touch",
+            "in": "header",
+            "description": "Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "lang",
             "in": "query",
@@ -758,6 +785,15 @@
         "description": "Opens an account for a new phone, with the phone verified, or signs into the account that has it. Send X-Platform and X-App-Version as for a password sign-in.",
         "operationId": "auth.verifyOtp",
         "parameters": [
+          {
+            "name": "X-First-Touch",
+            "in": "header",
+            "description": "Where the visitor first came from, as `v=1&s=<utm_source>&m=<utm_medium>&c=<utm_campaign>&r=<referring domain>` (form-encoded, each value optional). Send it only when the person accepted analytics; it is kept with a new account for attribution and ignored otherwise.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "lang",
             "in": "query",
@@ -32116,7 +32152,7 @@
     },
     "/v1/admin/analytics/status": {
       "get": {
-        "description": "The events stored and not projected yet, those that failed every try (the newest 20 with their error), and the latest run of each nightly check: the orders placed and closed the day before against Orders, store by store, and the statements of the month before against Commission, with every gap found.",
+        "description": "The events stored and not projected yet, those that failed every try (the newest 20 with their error), the latest run of each nightly check (the orders placed and closed the day before against Orders, store by store, and the statements of the month before against Commission, with every gap found), and the server events waiting for PostHog or refused by it.",
         "operationId": "adminAnalytics.status",
         "parameters": [
           {
@@ -32284,6 +32320,90 @@
         ],
         "summary": "Project the failed events again",
         "tags": ["AdminAnalytics"]
+      }
+    },
+    "/v1/product-views": {
+      "post": {
+        "description": "Send once per product page shown, without a token or cookies. Counts one view of the product on the Cairo day; nothing about the visitor is kept, so it needs no consent. Known bots are dropped with the same answer. Views reach the reports within five minutes.",
+        "operationId": "productViews.record",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProductViewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Received."
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Count a view of a product page",
+        "tags": ["ProductViews"]
       }
     }
   },
@@ -32879,9 +32999,45 @@
               "additionalProperties": false
             },
             "description": "The latest run of each nightly check."
+          },
+          "serverEvents": {
+            "type": "object",
+            "properties": {
+              "enabled": {
+                "type": "boolean",
+                "description": "False while no sink is configured."
+              },
+              "pending": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Server events waiting to be sent."
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Server events PostHog refused in the last 30 days."
+              },
+              "oldestPendingAt": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": ["enabled", "pending", "failed", "oldestPendingAt"],
+            "additionalProperties": false,
+            "description": "PostHog's server events (user_registered, checkout_completed, …)."
           }
         },
-        "required": ["waiting", "failed", "oldestWaitingAt", "failures", "checks"],
+        "required": ["waiting", "failed", "oldestWaitingAt", "failures", "checks", "serverEvents"],
         "additionalProperties": false
       },
       "AuditEntry": {
@@ -38215,6 +38371,19 @@
         "required": ["name"],
         "additionalProperties": false
       },
+      "ProductViewRequest": {
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "description": "The product whose page was shown."
+          }
+        },
+        "required": ["productId"],
+        "additionalProperties": false
+      },
       "Profile": {
         "type": "object",
         "properties": {
@@ -41060,9 +41229,15 @@
                 },
                 "gmv": {
                   "$ref": "#/components/schemas/Money"
+                },
+                "views": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Views of the product's page in the period. The page is shared, so every store selling the product sees the same count."
                 }
               },
-              "required": ["productId", "name", "language", "orders", "quantity", "gmv"],
+              "required": ["productId", "name", "language", "orders", "quantity", "gmv", "views"],
               "additionalProperties": false
             }
           }

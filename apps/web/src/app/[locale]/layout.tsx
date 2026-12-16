@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations } from 'next-intl/server';
 import { type ReactNode, Suspense } from 'react';
+import { Analytics } from '@/components/analytics/analytics';
 import { ConsentBanner } from '@/components/consent-banner';
 import { Providers } from '@/components/providers';
 import { SiteFooter } from '@/components/site-footer';
@@ -52,6 +53,9 @@ export default async function LocaleLayout({ children, params }: LocaleLayoutPro
             <SiteFooter />
             <Suspense fallback={null}>
               <ConsentBanner />
+            </Suspense>
+            <Suspense fallback={null}>
+              <Analytics />
             </Suspense>
           </Providers>
         </NextIntlClientProvider>

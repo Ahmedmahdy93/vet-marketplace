@@ -1,0 +1,20 @@
+{
+  "name": "@vet/analytics-events",
+  "version": "0.0.0",
+  "private": true,
+  "description": "What the web app and the API send PostHog, typed in one place: the event catalog (browser and server events), the scrub function for search terms and campaign values, and the first-touch format the web app hands the API at sign-up.",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run"
+  }
+}
