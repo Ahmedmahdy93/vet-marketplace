@@ -176,7 +176,7 @@ describe('draftStatement', () => {
 });
 
 describe('issuedPayload', () => {
-  it('carries ids, the store name, the month and the amounts as decimal strings', () => {
+  it('carries ids, the store name, the month, the amounts as decimal strings and the lines billed', () => {
     const draft = draftStatement({
       sellerId,
       sellerName: 'Nile Vet',
@@ -201,7 +201,8 @@ describe('issuedPayload', () => {
       amount: Money.of('-1.25'),
       claimId: '0193a5c0-1111-7aaa-8bbb-000000000011',
     };
-    expect(issuedPayload(statement, [adjustment])).toEqual({
+    const orderLineId = '0193a5c0-1111-7aaa-8bbb-000000000012';
+    expect(issuedPayload(statement, [adjustment], [orderLineId])).toEqual({
       statementId: statement.id,
       sellerId,
       sellerName: 'Nile Vet',
@@ -225,6 +226,7 @@ describe('issuedPayload', () => {
           claimId: adjustment.claimId,
         },
       ],
+      orderLineIds: [orderLineId],
     });
   });
 });

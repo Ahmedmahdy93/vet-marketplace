@@ -164,6 +164,19 @@ export interface OrdersRepository {
   totalsOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, OrderTotals>>;
   /** Oldest first. */
   statusChangesOf(orderId: string): Promise<readonly StatusChange[]>;
+  /**
+   * Per store, the orders placed (or closed) on the Cairo day `day`, `yyyy-mm-dd`: how many, their
+   * lines' total and the commission stored on them.
+   */
+  storeTotalsOn(step: 'placed' | 'closed', day: string): Promise<readonly StoreOrderTotals[]>;
+}
+
+/** One store's orders of a day, as Analytics' nightly check compares them. */
+export interface StoreOrderTotals {
+  readonly sellerId: string;
+  readonly orders: number;
+  readonly linesTotal: Money;
+  readonly commissionTotal: Money;
 }
 
 /** A product as the snapshot copies it. */

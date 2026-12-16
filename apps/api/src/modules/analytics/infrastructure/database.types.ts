@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,164 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface BuyerMonths {
+  gmv: DecimalString | null;
+  month: Timestamp | null;
+  orders: number | null;
+  organizationId: string | null;
+}
+
+export interface BuyerRetention {
+  firstMonth: Timestamp | null;
+  gmv: DecimalString | null;
+  month: Timestamp | null;
+  monthsSinceFirst: number | null;
+  orders: number | null;
+  organizationId: string | null;
+}
+
+export interface Categories {
+  categoryId: string;
+  deleted: boolean;
+  parentId: string | null;
+  sourceSequence: Int8;
+}
+
+export interface CategoryNames {
+  categoryId: string;
+  languageCode: string;
+  name: string;
+}
+
+export interface ClaimFacts {
+  claimId: string;
+  closedAt: Timestamp | null;
+  decidedBy: string | null;
+  disputedAt: Timestamp | null;
+  firstAnsweredAt: Timestamp | null;
+  kind: string;
+  number: Int8;
+  openedAt: Timestamp;
+  orderId: string;
+  orderLineId: string;
+  organizationId: string;
+  productId: string;
+  quantity: number;
+  refundAmount: DecimalString | null;
+  resolution: string | null;
+  sellerId: string;
+  sellerIsPlatform: boolean;
+  status: string;
+  statusSequence: Int8;
+  withdrawnAt: Timestamp | null;
+}
+
+export interface ClaimsDaily {
+  answered: number | null;
+  claims: number | null;
+  day: Timestamp | null;
+  decidedByStaff: number | null;
+  disputed: number | null;
+  kind: string | null;
+  packs: number | null;
+  refunded: DecimalString | null;
+  refunds: number | null;
+  rejections: number | null;
+  replacements: number | null;
+  sellerId: string | null;
+  withdrawn: number | null;
+}
+
+export interface CommissionMonthly {
+  adjustments: DecimalString | null;
+  closedCommission: DecimalString | null;
+  commissionEarned: DecimalString | null;
+  month: Timestamp | null;
+  sellerId: string | null;
+}
+
+export interface DomainEvents {
+  actor: Json | null;
+  aggregateId: string;
+  aggregateType: string;
+  attempts: Generated<number>;
+  eventId: string;
+  eventType: string;
+  lastError: string | null;
+  nextAttemptAt: Timestamp | null;
+  occurredAt: Timestamp;
+  payload: Json;
+  projectedAt: Timestamp | null;
+  receivedAt: Generated<Timestamp>;
+  requestContext: Json | null;
+  schemaVersion: number;
+  sequenceNumber: Int8;
+}
+
+export interface OrderFacts {
+  acceptedAt: Timestamp | null;
+  cancelledAt: Timestamp | null;
+  cancelledBy: string | null;
+  checkoutId: string;
+  closedAt: Timestamp | null;
+  commissionTotal: DecimalString;
+  deliveredAt: Timestamp | null;
+  deliveryFailedAt: Timestamp | null;
+  deliveryFee: DecimalString;
+  lineCount: number;
+  linesTotal: DecimalString;
+  number: string;
+  orderId: string;
+  organizationId: string;
+  paymentMethod: string;
+  placedAt: Timestamp;
+  quoteId: string | null;
+  regionCode: string;
+  rejectedAt: Timestamp | null;
+  roundingAmount: DecimalString;
+  sellerId: string;
+  sellerIsPlatform: boolean;
+  shippedAt: Timestamp | null;
+  status: string;
+  statusSequence: Int8;
+  totalDue: DecimalString;
+}
+
+export interface OrderLineFacts {
+  categoryId: string;
+  commissionAmount: DecimalString;
+  commissionPercent: DecimalString;
+  lineTotal: DecimalString;
+  listUnitPrice: DecimalString;
+  offerId: string;
+  orderId: string;
+  orderLineId: string;
+  position: number;
+  productId: string;
+  quantity: number;
+  quoteId: string | null;
+  statementId: string | null;
+  unitPrice: DecimalString;
+  vatPercent: DecimalString | null;
+}
+
+export interface OrderOutcomesDaily {
+  acceptanceMinutes: number | null;
+  accepted: number | null;
+  averageAcceptanceMinutes: number | null;
+  cancelled: number | null;
+  cancelledByBuyer: number | null;
+  cancelledBySeller: number | null;
+  cancelledByStaff: number | null;
+  day: Timestamp | null;
+  delivered: number | null;
+  deliveryFailed: number | null;
+  orders: number | null;
+  rejected: number | null;
+  sellerId: string | null;
+  shipped: number | null;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -42,13 +201,163 @@ export interface OutboxEvents {
   sequenceNumber: Int8;
 }
 
+export interface PlatformDaily {
+  averageOrderValue: DecimalString | null;
+  buyers: number | null;
+  closedCommission: DecimalString | null;
+  closedOrders: number | null;
+  day: Timestamp | null;
+  gmv: DecimalString | null;
+  netSales: DecimalString | null;
+  orders: number | null;
+  sellers: number | null;
+}
+
 export interface ProcessedEvents {
   consumer: string;
   eventId: string;
   processedAt: Generated<Timestamp>;
 }
 
+export interface ProductNames {
+  languageCode: string;
+  name: string;
+  productId: string;
+}
+
+export interface Products {
+  brandId: string | null;
+  categoryId: string | null;
+  deleted: boolean;
+  mergedIntoId: string | null;
+  productId: string;
+  sourceSequence: Int8;
+  status: string;
+}
+
+export interface ProductSalesDaily {
+  categoryId: string | null;
+  day: Timestamp | null;
+  gmv: DecimalString | null;
+  orders: number | null;
+  productId: string | null;
+  quantity: number | null;
+  sellerId: string | null;
+}
+
+export interface ReconciliationRuns {
+  checked: number;
+  checkKind: string;
+  gaps: Json;
+  period: string;
+  ranAt: Generated<Timestamp>;
+  runId: Generated<string>;
+}
+
+export interface RegionSalesDaily {
+  buyers: number | null;
+  day: Timestamp | null;
+  gmv: DecimalString | null;
+  orders: number | null;
+  regionCode: string | null;
+}
+
+export interface ReorderRateMonthly {
+  buyers: number | null;
+  month: Timestamp | null;
+  reorderPercent: DecimalString | null;
+  returningBuyers: number | null;
+}
+
+export interface SellerDaily {
+  closedCommission: DecimalString | null;
+  closedOrders: number | null;
+  day: Timestamp | null;
+  gmv: DecimalString | null;
+  netSales: DecimalString | null;
+  orders: number | null;
+  sellerId: string | null;
+}
+
+export interface Sellers {
+  isPlatform: boolean;
+  regionCode: string;
+  sellerId: string;
+  sourceSequence: Int8;
+  status: string;
+  storeName: string;
+}
+
+export interface Settlements {
+  adjustmentsTotal: DecimalString | null;
+  balance: DecimalString | null;
+  commissionTotal: DecimalString | null;
+  dueDate: Timestamp | null;
+  issuedAt: Timestamp | null;
+  lineCount: number | null;
+  month: Timestamp | null;
+  overdue: boolean | null;
+  overdueAt: Timestamp | null;
+  paidTotal: DecimalString | null;
+  salesTotal: DecimalString | null;
+  sellerId: string | null;
+  statementId: string | null;
+  status: string | null;
+  totalDue: DecimalString | null;
+  vatAmount: DecimalString | null;
+}
+
+export interface StatementAdjustmentFacts {
+  adjustmentId: string;
+  amount: DecimalString;
+  claimId: string | null;
+  kind: string;
+  statementId: string;
+}
+
+export interface StatementFacts {
+  adjustmentsTotal: DecimalString;
+  balance: DecimalString;
+  commissionTotal: DecimalString;
+  dueDate: Timestamp;
+  issuedAt: Timestamp;
+  lineCount: number;
+  overdueAt: Timestamp | null;
+  paidTotal: DecimalString;
+  periodMonth: Timestamp;
+  salesTotal: DecimalString;
+  sellerId: string;
+  statementId: string;
+  status: string;
+  statusSequence: Int8;
+  totalDue: DecimalString;
+  vatAmount: DecimalString;
+}
+
 export interface DB {
+  buyerMonths: BuyerMonths;
+  buyerRetention: BuyerRetention;
+  categories: Categories;
+  categoryNames: CategoryNames;
+  claimFacts: ClaimFacts;
+  claimsDaily: ClaimsDaily;
+  commissionMonthly: CommissionMonthly;
+  domainEvents: DomainEvents;
+  orderFacts: OrderFacts;
+  orderLineFacts: OrderLineFacts;
+  orderOutcomesDaily: OrderOutcomesDaily;
   outboxEvents: OutboxEvents;
+  platformDaily: PlatformDaily;
   processedEvents: ProcessedEvents;
+  productNames: ProductNames;
+  products: Products;
+  productSalesDaily: ProductSalesDaily;
+  reconciliationRuns: ReconciliationRuns;
+  regionSalesDaily: RegionSalesDaily;
+  reorderRateMonthly: ReorderRateMonthly;
+  sellerDaily: SellerDaily;
+  sellers: Sellers;
+  settlements: Settlements;
+  statementAdjustmentFacts: StatementAdjustmentFacts;
+  statementFacts: StatementFacts;
 }

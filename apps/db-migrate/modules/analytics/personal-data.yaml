@@ -1,0 +1,16 @@
+# Personal data in the analytics schema and what erasure does to each column (architecture doc,
+# "Data protection"). Analytics is fed only from events, which never carry people's names, phone
+# numbers, emails, street addresses or documents: the archive and the facts hold ids, codes,
+# amounts, times and the names of stores, products and categories. People appear only as user
+# ids (the actor of an event, who opened a claim), which erasure leaves as they are; the person's
+# own row in Identity loses its name and contacts. The archive is deleted after 25 months.
+columns:
+  sellers.store_name:
+    erasure: keep
+    note: The store name from the seller events, a business's, shown in reports.
+  product_names.name:
+    erasure: keep
+    note: The product's name per language from catalog.ProductUpdated, shown in reports.
+  category_names.name:
+    erasure: keep
+    note: The category's name per language from catalog.CatalogTermUpdated, shown in reports.

@@ -147,6 +147,7 @@ export class StatementRun {
             amount: adjustment.amount,
             claimId: adjustment.claim?.claimId ?? null,
           })),
+          lines.map((line) => line.orderLineId),
         ),
       });
       return { kind: 'issued', statement };

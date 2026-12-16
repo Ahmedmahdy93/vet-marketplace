@@ -23,6 +23,9 @@ export {
 export { OrderDirectory, type OrderParties } from './application/order-directory.js';
 /** An order's lines, status and delivery time, for a module that refers to lines (Claims); bind a port with `useExisting: OrderLineDirectory`. */
 export { OrderLineDirectory, type OrderWithLines } from './application/order-lines.js';
+/** Orders' totals per store and Cairo day, for Analytics' nightly check; bind a port with `useExisting: OrderStatistics`. */
+export { OrderStatistics } from './application/order-statistics.js';
+export type { StoreOrderTotals } from './application/ports.js';
 export type {
   Order,
   OrderLine,

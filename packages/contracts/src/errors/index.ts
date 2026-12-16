@@ -1,4 +1,5 @@
 import type { Catalog, CodesOf, ErrorDefinition, ErrorParams, ParamsOf } from './definition.js';
+import { analytics } from './analytics.js';
 import { catalog } from './catalog.js';
 import { checkout } from './checkout.js';
 import { claims } from './claims.js';
@@ -21,6 +22,7 @@ import { uploads } from './uploads.js';
  * line here; the ErrorCode union, the message files and the API filter follow from it.
  */
 export const catalogs = {
+  analytics,
   catalog,
   checkout,
   claims,

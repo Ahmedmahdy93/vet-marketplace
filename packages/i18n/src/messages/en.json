@@ -435,5 +435,7 @@
   "validation.invalid_value": "This value is not allowed.",
   "validation.unrecognized_key": "Unknown field \"{key}\".",
   "validation.unknown_parameter": "This message cannot use \"{name}\": it is not one of its values.",
-  "validation.invalid": "This value is invalid."
+  "validation.invalid": "This value is invalid.",
+  "errors.analytics.invalid_period.title": "Invalid period",
+  "errors.analytics.invalid_period.detail": "A report covers at most {maxDays, plural, one {# day} other {# days}}, and it cannot start after it ends."
 }
