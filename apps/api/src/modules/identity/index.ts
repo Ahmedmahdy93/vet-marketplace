@@ -10,3 +10,5 @@ export { type ConsentChoice, Consents } from './application/consents.js';
 export { CONSENT_PURPOSES, type ConsentPurpose } from './domain/consent.js';
 /** Display names for user ids (member lists); bind a port with `useExisting: UserDirectory`. Never contact data. */
 export { UserDirectory } from './application/user-directory.js';
+/** Contact details (email, phone, language) per user id, for the Notifications module only; bind a port with `useExisting: ContactDirectory`. */
+export { ContactDirectory, type UserContact } from './application/contact-directory.js';

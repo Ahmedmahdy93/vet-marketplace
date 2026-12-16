@@ -10,6 +10,8 @@ export const validationIssues = {
   invalid_format: { format: 'email' },
   invalid_value: {},
   unrecognized_key: { key: '' },
+  /** A message template names a value the message does not carry. */
+  unknown_parameter: { name: '' },
   invalid: {},
 } as const;
 

@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1185.0",
+    "@aws-sdk/client-sesv2": "^3.1189.0",
     "@aws-sdk/s3-presigned-post": "^3.1185.0",
     "@aws-sdk/s3-request-presigner": "^3.1185.0",
     "@nestjs-cls/transactional": "^4.0.4",
@@ -34,6 +35,8 @@
     "@vet/i18n": "workspace:*",
     "@vet/money": "workspace:*",
     "bullmq": "^6.7.12",
+    "cockatiel": "^4.0.0",
+    "intl-messageformat": "^12.2.1",
     "express": "^5.3.0",
     "ioredis": "^6.1.1",
     "jose": "^6.3.0",

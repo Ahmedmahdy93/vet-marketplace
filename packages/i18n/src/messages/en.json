@@ -153,6 +153,12 @@
   "errors.search.synonyms_need_two_words.detail": "A synonym group needs at least two different words.",
   "errors.search.too_many_words.title": "Too many words",
   "errors.search.too_many_words.detail": "A list takes at most {max, plural, one {# word} other {# words}}.",
+  "errors.notifications.template_incomplete.title": "The template has gaps",
+  "errors.notifications.template_incomplete.detail": "Every required language needs a body that formats, an email subject for the email channel, and an approved WhatsApp template for the WhatsApp channel. Each gap is listed.",
+  "errors.notifications.no_address_for_channel.title": "No address for this channel",
+  "errors.notifications.no_address_for_channel.detail": "This person has nothing a message can go to by {channel}.",
+  "errors.notifications.delivery_not_failed.title": "Only a failed delivery can be retried",
+  "errors.notifications.delivery_not_failed.detail": "This delivery is {status}, not failed.",
   "errors.catalog.unknown_language.title": "Unknown language",
   "errors.catalog.unknown_language.detail": "The platform has no language {language}.",
   "errors.catalog.translation_required.title": "A name is needed",
@@ -222,5 +228,6 @@
   "validation.invalid_format": "Not a valid {format}.",
   "validation.invalid_value": "This value is not allowed.",
   "validation.unrecognized_key": "Unknown field \"{key}\".",
+  "validation.unknown_parameter": "This message cannot use \"{name}\": it is not one of its values.",
   "validation.invalid": "This value is invalid."
 }

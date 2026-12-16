@@ -112,7 +112,12 @@ export class SellerAdministration {
         reason: reason === '' ? null : reason,
       });
       const transition = TRANSITIONS[command];
-      const deliveryZones = await this.events.state(transition.event, updated);
+      const deliveryZones = await this.events.state(
+        transition.event,
+        updated,
+        undefined,
+        command === 'suspend' ? { reason } : {},
+      );
       await this.events.audit(updated, transition.action, {
         changedFields: ['status'],
         before: { status: current.status },

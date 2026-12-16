@@ -5,6 +5,7 @@ import { DatabaseModule } from './shared/database/index.js';
 import { EventsModule } from './shared/events/index.js';
 import { JobsModule } from './shared/jobs/index.js';
 import { LoggingModule } from './shared/logging/index.js';
+import { MessagingModule } from './shared/messaging/index.js';
 import { SentryModule } from './shared/sentry/index.js';
 import { StorageModule } from './shared/storage/index.js';
 
@@ -22,6 +23,7 @@ import { StorageModule } from './shared/storage/index.js';
     JobsModule.forRoot(),
     EventsModule.forRoot({ process: 'worker' }),
     StorageModule.forRoot(),
+    MessagingModule.forRoot(),
     ...BUSINESS_MODULES,
   ],
 })

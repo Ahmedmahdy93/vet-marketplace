@@ -189,9 +189,12 @@ import {
     },
     {
       provide: SellerDirectory,
-      useFactory: (sellers: SellersRepository, zones: DeliveryZonesRepository) =>
-        new SellerDirectory(sellers, zones),
-      inject: [SELLERS_REPOSITORY, DELIVERY_ZONES_REPOSITORY],
+      useFactory: (
+        sellers: SellersRepository,
+        zones: DeliveryZonesRepository,
+        members: MembersRepository,
+      ) => new SellerDirectory(sellers, zones, members),
+      inject: [SELLERS_REPOSITORY, DELIVERY_ZONES_REPOSITORY, MEMBERS_REPOSITORY],
     },
     OnUserErased,
     SellerScope,

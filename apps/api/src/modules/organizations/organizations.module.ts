@@ -17,6 +17,7 @@ import { OrganizationsController } from './api/organizations.controller.js';
 import { VerificationController } from './api/verification.controller.js';
 import { OrganizationAccess } from './application/access.js';
 import { Addresses } from './application/addresses.js';
+import { OrganizationDirectory } from './application/directory.js';
 import { Documents } from './application/documents.js';
 import { UserErasure } from './application/erasure.js';
 import { Invites } from './application/invites.js';
@@ -208,9 +209,15 @@ import {
       ) => new UserErasure(members, organizations, addresses),
       inject: [MEMBERS_REPOSITORY, ORGANIZATIONS_REPOSITORY, ADDRESSES_REPOSITORY],
     },
+    {
+      provide: OrganizationDirectory,
+      useFactory: (organizations: OrganizationsRepository, members: MembersRepository) =>
+        new OrganizationDirectory(organizations, members),
+      inject: [ORGANIZATIONS_REPOSITORY, MEMBERS_REPOSITORY],
+    },
     OnUserErased,
     OrganizationScope,
   ],
-  exports: [BuyerVerification],
+  exports: [BuyerVerification, OrganizationDirectory],
 })
 export class OrganizationsModule {}

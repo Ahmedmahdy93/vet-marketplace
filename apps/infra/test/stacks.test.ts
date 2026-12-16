@@ -325,6 +325,14 @@ describe('the staging stacks', () => {
     expect(apiEnvironment.TRUST_PROXY_HOPS).toBe('2');
     expect(apiEnvironment).not.toHaveProperty('GOOGLE_CLIENT_IDS');
     expect(apiEnvironment).not.toHaveProperty('PUBLIC_FILES_URL');
+    // No name of its own yet: nothing is sent, and no provider is contracted.
+    expect(apiEnvironment).toMatchObject({
+      EMAIL_PROVIDER: 'none',
+      SMS_PROVIDER: 'none',
+      WHATSAPP_PROVIDER: 'none',
+    });
+    expect(apiEnvironment).not.toHaveProperty('EMAIL_FROM');
+    stacks.app.resourceCountIs('AWS::SES::EmailIdentity', 0);
     stacks.app.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmDescription: 'A web task failed its health check for five minutes',
     });
@@ -378,7 +386,8 @@ describe('the staging stacks', () => {
         ValidationMethod: 'DNS',
       });
       // Only the origin name points at the load balancer; the public names point at CloudFront.
-      withDomain.app.resourceCountIs('AWS::Route53::RecordSet', 1);
+      // The other records are email: three DKIM names, and the MAIL FROM subdomain's MX and SPF.
+      withDomain.app.resourceCountIs('AWS::Route53::RecordSet', 6);
       withDomain.app.hasResourceProperties('AWS::Route53::RecordSet', {
         Name: 'lb.staging.example.com.',
         Type: 'A',
@@ -395,6 +404,9 @@ describe('the staging stacks', () => {
         GOOGLE_CLIENT_IDS: '1234.apps.googleusercontent.com',
         PUBLIC_FILES_URL: 'https://staging.example.com',
         TRUST_PROXY_HOPS: '2',
+        EMAIL_PROVIDER: 'ses',
+        EMAIL_FROM: 'no-reply@staging.example.com',
+        WHATSAPP_PROVIDER: 'none',
       });
       // Browser uploads are allowed from the web app's origin only.
       withDomain.data.hasResourceProperties('AWS::S3::Bucket', {
@@ -402,6 +414,40 @@ describe('the staging stacks', () => {
           CorsRules: [Match.objectLike({ AllowedOrigins: ['https://staging.example.com'] })],
         },
       });
+    });
+
+    it('sends email from its own name through SES, verified in the zone', () => {
+      withDomain.app.hasResourceProperties('AWS::SES::EmailIdentity', {
+        EmailIdentity: 'staging.example.com',
+        DkimSigningAttributes: { NextSigningKeyLength: 'RSA_2048_BIT' },
+        MailFromAttributes: { MailFromDomain: 'mail.staging.example.com' },
+      });
+      withDomain.app.resourceCountIs('AWS::SES::EmailIdentity', 1);
+      withDomain.app.hasResourceProperties('AWS::Route53::RecordSet', {
+        Name: 'mail.staging.example.com.',
+        Type: 'MX',
+        ResourceRecords: ['10 feedback-smtp.eu-north-1.amazonses.com'],
+      });
+      withDomain.app.hasResourceProperties('AWS::Route53::RecordSet', {
+        Name: 'mail.staging.example.com.',
+        Type: 'TXT',
+        ResourceRecords: ['"v=spf1 include:amazonses.com ~all"'],
+      });
+      expect(environmentOf(withDomain.app, 'vet-staging-worker')).toMatchObject({
+        EMAIL_PROVIDER: 'ses',
+        EMAIL_FROM: 'no-reply@staging.example.com',
+      });
+      // The API (password reset) and the worker (deliveries) may send; the web app may not.
+      const sendStatements = withDomain.app.findResources('AWS::IAM::Policy', {
+        Properties: {
+          PolicyDocument: {
+            Statement: Match.arrayWith([
+              Match.objectLike({ Action: Match.arrayWith(['ses:SendEmail']) }),
+            ]),
+          },
+        },
+      });
+      expect(Object.keys(sendStatements)).toHaveLength(2);
     });
 
     it('lets only CloudFront and the NAT addresses reach the load balancer', () => {

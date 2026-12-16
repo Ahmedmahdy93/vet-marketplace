@@ -92,6 +92,15 @@ Optional, whenever ready:
   the load balancer's own name. A certificate validates through DNS records in the zone, which
   CloudFormation adds; the first edge deploy takes a few minutes longer for that and for the
   distribution.
+- Email: comes with the host names. The app stack verifies the web host name as an SES identity
+  (DKIM records in the zone, MAIL FROM `mail.<web host name>` with its MX and SPF records), and
+  the API (password reset codes) and the worker (notifications) send from
+  `no-reply@<web host name>` (`EMAIL_PROVIDER=ses`). A new account is in the SES sandbox, which
+  sends only to addresses verified in the SES console and 200 messages a day: request production
+  access there once (SES, Account dashboard, Request production access). Until the host names
+  exist `EMAIL_PROVIDER=none` and nothing is sent. SMS and WhatsApp stay off
+  (`SMS_PROVIDER=none`, `WHATSAPP_PROVIDER=none`) until a provider is contracted; the WhatsApp
+  access token will then go into Secrets Manager like the Sentry DSN.
 - Web origins: with host names set, only the web app's origin may upload to the bucket from a
   browser; `WEB_ORIGINS=https://staging.example.com,https://…` overrides that list. Staging allows
   any origin until then.

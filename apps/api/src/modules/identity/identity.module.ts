@@ -7,6 +7,7 @@ import { ModuleDatabase } from '../../shared/database/module-database.js';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/database/unit-of-work.js';
 import { EventsModule } from '../../shared/events/events.module.js';
 import { ModuleOutbox } from '../../shared/events/module-outbox.js';
+import { MESSAGE_SENDERS, type MessageSenders } from '../../shared/messaging/index.js';
 import { FeatureSwitches, PlatformModule } from '../platform/index.js';
 import { AdminUsersController } from './api/admin-users.controller.js';
 import { AuthController } from './api/auth.controller.js';
@@ -14,6 +15,7 @@ import { ConsentsController } from './api/consents.controller.js';
 import { MeController } from './api/me.controller.js';
 import { Account } from './application/account.js';
 import { Consents } from './application/consents.js';
+import { ContactDirectory } from './application/contact-directory.js';
 import { UserDirectory } from './application/user-directory.js';
 import { RequestOtp, VerifyOtp } from './application/otp-sign-in.js';
 import { ConfirmPasswordReset, RequestPasswordReset } from './application/password-reset.js';
@@ -55,7 +57,7 @@ import { SignUp } from './application/sign-up.js';
 import { Argon2PasswordHasher } from './infrastructure/argon2-password-hasher.js';
 import type { DB } from './infrastructure/database.types.js';
 import { IdentityMaintenance } from './infrastructure/identity-maintenance.js';
-import { emailSenderFromEnv } from './infrastructure/email-sender.js';
+import { ChannelEmailSender } from './infrastructure/email-sender.js';
 import {
   KyselyConsentsRepository,
   KyselyExternalLoginsRepository,
@@ -64,7 +66,7 @@ import {
   KyselySessionsRepository,
   KyselyUsersRepository,
 } from './infrastructure/identity.repositories.js';
-import { smsSenderFromEnv } from './infrastructure/sms-sender.js';
+import { ChannelSmsSender } from './infrastructure/sms-sender.js';
 import { OpenIdTokenVerifier } from './infrastructure/openid-token-verifier.js';
 import {
   SOCIAL_SIGN_IN_CONFIG,
@@ -86,7 +88,7 @@ import {
     PlatformModule,
   ],
   controllers: [AuthController, MeController, ConsentsController, AdminUsersController],
-  exports: [Consents, UserDirectory],
+  exports: [Consents, UserDirectory, ContactDirectory],
   providers: [
     {
       provide: USERS_REPOSITORY,
@@ -119,8 +121,16 @@ import {
       inject: [ModuleDatabase],
     },
     { provide: PASSWORD_HASHER, useClass: Argon2PasswordHasher },
-    { provide: SMS_SENDER, useFactory: () => smsSenderFromEnv() },
-    { provide: EMAIL_SENDER, useFactory: () => emailSenderFromEnv() },
+    {
+      provide: SMS_SENDER,
+      useFactory: (senders: MessageSenders) => new ChannelSmsSender(senders.sms),
+      inject: [MESSAGE_SENDERS],
+    },
+    {
+      provide: EMAIL_SENDER,
+      useFactory: (senders: MessageSenders) => new ChannelEmailSender(senders.email),
+      inject: [MESSAGE_SENDERS],
+    },
     {
       provide: Consents,
       useFactory: (consents: ConsentsRepository, uow: UnitOfWork) => new Consents(consents, uow),
@@ -129,6 +139,11 @@ import {
     {
       provide: UserDirectory,
       useFactory: (users: UsersRepository) => new UserDirectory(users),
+      inject: [USERS_REPOSITORY],
+    },
+    {
+      provide: ContactDirectory,
+      useFactory: (users: UsersRepository) => new ContactDirectory(users),
       inject: [USERS_REPOSITORY],
     },
     { provide: SOCIAL_SIGN_IN_CONFIG, useFactory: () => socialSignInConfig() },

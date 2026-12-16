@@ -165,6 +165,7 @@ describe('OpenAPI from the route schemas', () => {
       'CategoryChild',
       'CategoryDetails',
       'Consents',
+      'Delivery',
       'DeliveryZone',
       'DownloadUrl',
       'Features',
@@ -174,7 +175,11 @@ describe('OpenAPI from the route schemas', () => {
       'Language',
       'LaunchTermsResult',
       'Member',
+      'MessagePreview',
       'Money',
+      'NotificationTemplate',
+      'NotificationTemplateTranslation',
+      'NotificationTemplateTranslationInput',
       'Offer',
       'Organization',
       'OtpRequested',
@@ -209,10 +214,13 @@ describe('OpenAPI from the route schemas', () => {
       'SynonymGroup',
       'TaxCategory',
       'TaxRate',
+      'TestMessageResult',
       'UploadPolicy',
       'UserName',
       'Verification',
       'VerificationDocument',
+      'WhatsAppTemplate',
+      'WhatsAppTemplateInput',
     ]);
   });
 
