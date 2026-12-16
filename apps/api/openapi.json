@@ -24773,7 +24773,22 @@
                 "buyer_verified",
                 "buyer_verification_rejected",
                 "stock_low",
-                "test_message"
+                "test_message",
+                "order_placed",
+                "order_overdue",
+                "order_cancelled_by_buyer",
+                "order_changed_by_staff",
+                "payment_proof_submitted",
+                "payment_refund_due",
+                "order_accepted",
+                "order_rejected",
+                "order_shipped",
+                "order_delivered",
+                "order_delivery_failed",
+                "order_cancelled",
+                "payment_confirmed",
+                "payment_proof_rejected",
+                "payment_refunded"
               ]
             }
           },
@@ -24875,7 +24890,22 @@
                 "buyer_verified",
                 "buyer_verification_rejected",
                 "stock_low",
-                "test_message"
+                "test_message",
+                "order_placed",
+                "order_overdue",
+                "order_cancelled_by_buyer",
+                "order_changed_by_staff",
+                "payment_proof_submitted",
+                "payment_refund_due",
+                "order_accepted",
+                "order_rejected",
+                "order_shipped",
+                "order_delivered",
+                "order_delivery_failed",
+                "order_cancelled",
+                "payment_confirmed",
+                "payment_proof_rejected",
+                "payment_refunded"
               ]
             }
           },
@@ -25027,7 +25057,22 @@
                 "buyer_verified",
                 "buyer_verification_rejected",
                 "stock_low",
-                "test_message"
+                "test_message",
+                "order_placed",
+                "order_overdue",
+                "order_cancelled_by_buyer",
+                "order_changed_by_staff",
+                "payment_proof_submitted",
+                "payment_refund_due",
+                "order_accepted",
+                "order_rejected",
+                "order_shipped",
+                "order_delivered",
+                "order_delivery_failed",
+                "order_cancelled",
+                "payment_confirmed",
+                "payment_proof_rejected",
+                "payment_refunded"
               ]
             }
           },
@@ -25305,7 +25350,22 @@
                 "buyer_verified",
                 "buyer_verification_rejected",
                 "stock_low",
-                "test_message"
+                "test_message",
+                "order_placed",
+                "order_overdue",
+                "order_cancelled_by_buyer",
+                "order_changed_by_staff",
+                "payment_proof_submitted",
+                "payment_refund_due",
+                "order_accepted",
+                "order_rejected",
+                "order_shipped",
+                "order_delivered",
+                "order_delivery_failed",
+                "order_cancelled",
+                "payment_confirmed",
+                "payment_proof_rejected",
+                "payment_refunded"
               ]
             }
           },
@@ -27908,7 +27968,22 @@
               "buyer_verified",
               "buyer_verification_rejected",
               "stock_low",
-              "test_message"
+              "test_message",
+              "order_placed",
+              "order_overdue",
+              "order_cancelled_by_buyer",
+              "order_changed_by_staff",
+              "payment_proof_submitted",
+              "payment_refund_due",
+              "order_accepted",
+              "order_rejected",
+              "order_shipped",
+              "order_delivered",
+              "order_delivery_failed",
+              "order_cancelled",
+              "payment_confirmed",
+              "payment_proof_rejected",
+              "payment_refunded"
             ]
           },
           "description": {

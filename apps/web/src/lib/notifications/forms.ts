@@ -35,6 +35,21 @@ export const TEMPLATE_KEYS = [
   'buyer_verification_rejected',
   'stock_low',
   'test_message',
+  'order_placed',
+  'order_overdue',
+  'order_cancelled_by_buyer',
+  'order_changed_by_staff',
+  'payment_proof_submitted',
+  'payment_refund_due',
+  'order_accepted',
+  'order_rejected',
+  'order_shipped',
+  'order_delivered',
+  'order_delivery_failed',
+  'order_cancelled',
+  'payment_confirmed',
+  'payment_proof_rejected',
+  'payment_refunded',
 ] as const satisfies readonly TemplateKey[];
 export const isTemplateKey = (value: unknown): value is TemplateKey =>
   typeof value === 'string' && (TEMPLATE_KEYS as readonly string[]).includes(value);
@@ -49,6 +64,21 @@ export const TEMPLATE_KEY_WORDS = {
   buyer_verification_rejected: 'buyerVerificationRejected',
   stock_low: 'stockLow',
   test_message: 'testMessage',
+  order_placed: 'orderPlaced',
+  order_overdue: 'orderOverdue',
+  order_cancelled_by_buyer: 'orderCancelledByBuyer',
+  order_changed_by_staff: 'orderChangedByStaff',
+  payment_proof_submitted: 'paymentProofSubmitted',
+  payment_refund_due: 'paymentRefundDue',
+  order_accepted: 'orderAccepted',
+  order_rejected: 'orderRejected',
+  order_shipped: 'orderShipped',
+  order_delivered: 'orderDelivered',
+  order_delivery_failed: 'orderDeliveryFailed',
+  order_cancelled: 'orderCancelled',
+  payment_confirmed: 'paymentConfirmed',
+  payment_proof_rejected: 'paymentProofRejected',
+  payment_refunded: 'paymentRefunded',
 } as const satisfies Record<TemplateKey, string>;
 
 export const DELIVERY_STATUSES = [

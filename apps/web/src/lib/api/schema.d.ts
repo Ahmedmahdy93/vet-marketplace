@@ -4196,7 +4196,7 @@ export interface components {
             description: string;
             enabled: boolean;
             /** @enum {string} */
-            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
             /** @description The values the message carries, which its texts may use as {name}. */
             params: string[];
             /** @description Keyed by language code. */
@@ -7093,7 +7093,7 @@ export interface operations {
                 lang?: "ar" | "en";
                 limit?: number;
                 status?: "queued" | "sending" | "sent" | "failed" | "skipped";
-                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
                 userId?: string;
             };
             header?: never;
@@ -7304,7 +7304,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
             };
             cookie?: never;
         };
@@ -7355,7 +7355,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
             };
             cookie?: never;
         };
@@ -7420,7 +7420,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded";
             };
             cookie?: never;
         };

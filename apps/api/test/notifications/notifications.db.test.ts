@@ -1,6 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ThrottlerGuard } from '@nestjs/throttler';
+import { formatPrice, Money } from '@vet/money';
 import type { Job } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -14,7 +15,14 @@ import {
   sendQueue,
 } from '../../src/modules/notifications/infrastructure/delivery-queue.js';
 import { DeliverySender } from '../../src/modules/notifications/infrastructure/delivery-sender.js';
-import { CHANNELS } from '../../src/modules/notifications/domain/template.js';
+import {
+  CHANNELS,
+  isChannel,
+  isTemplateKey,
+  messageKind,
+  TEMPLATE_KEYS,
+  templateGaps,
+} from '../../src/modules/notifications/domain/template.js';
 import { deliveryJobId, type DomainEvent, EventConsumers } from '../../src/shared/events/index.js';
 import { Queues } from '../../src/shared/jobs/index.js';
 import {
@@ -314,16 +322,27 @@ describe('notifications: templates, deliveries for events, test messages and era
     const response = await templates(ops);
     expect(response.status, JSON.stringify(response.body)).toBe(200);
     const listed = (response.body as { templates: TemplateBody[] }).templates;
-    expect(listed.map((row) => row.key).sort()).toEqual([
-      'buyer_verification_rejected',
-      'buyer_verified',
-      'seller_approved',
-      'seller_closed',
-      'seller_reinstated',
-      'seller_suspended',
-      'stock_low',
-      'test_message',
-    ]);
+    // One seeded row for every kind of message the code sends, and no other.
+    expect(listed.map((row) => row.key).sort()).toEqual([...TEMPLATE_KEYS].sort());
+    expect(listed.map((row) => row.key)).toEqual(
+      expect.arrayContaining(['seller_approved', 'stock_low', 'order_placed', 'payment_refunded']),
+    );
+    // Every seeded text compiles, uses only the values its kind carries and is complete (WhatsApp
+    // aside: it waits for Meta to approve each template, which staff record).
+    for (const row of listed) {
+      if (!isTemplateKey(row.key)) throw new Error(`Unknown template ${row.key}`);
+      const input = {
+        enabled: row.enabled,
+        channels: row.channels.filter(isChannel).filter((channel) => channel !== 'whatsapp'),
+        translations: Object.entries(row.translations).map(([languageCode, translation]) => ({
+          languageCode,
+          subject: translation?.subject ?? null,
+          body: translation?.body ?? '',
+          whatsapp: null,
+        })),
+      };
+      expect(templateGaps(input, messageKind(row.key), ['ar', 'en']), row.key).toEqual([]);
+    }
     const approved = listed.find((row) => row.key === 'seller_approved');
     expect(approved).toMatchObject({ enabled: true, params: ['storeName'], version: 1 });
     expect([...(approved?.channels ?? [])].sort()).toEqual(['email', 'sms']);
@@ -435,6 +454,31 @@ describe('notifications: templates, deliveries for events, test messages and era
     });
   });
 
+  it('previews every message in both languages, amounts written as prices in each', async () => {
+    for (const key of TEMPLATE_KEYS) {
+      for (const language of ['ar', 'en']) {
+        const response = await preview(key, { language });
+        expect(response.status, `${key} ${language}: ${JSON.stringify(response.body)}`).toBe(200);
+        const rendered = response.body as { subject: string | null; body: string };
+        // Every value was filled in: no placeholder is left in the words.
+        expect(`${rendered.subject ?? ''} ${rendered.body}`, `${key} ${language}`).not.toMatch(
+          /[{}]/,
+        );
+      }
+    }
+    const english = await preview('order_accepted', { language: 'en' });
+    expect((english.body as { body: string }).body).toBe(
+      `Nile Vet Supplies accepted order 1042-1. Transfer ${formatPrice(Money.of('1285.50'), 'en')} by InstaPay to nile.vet@instapay, then send the transfer reference from the order page: the order ships once the store confirms the money.`,
+    );
+    const arabic = await preview('order_placed', {
+      language: 'ar',
+      values: { lineCount: 12, paymentMethod: 'cod' },
+    });
+    expect((arabic.body as { body: string }).body).toBe(
+      `وصلكم طلب جديد رقم 1042-1 من Maadi Vet Clinic: 12 صنفًا بإجمالي ${formatPrice(Money.of('1285.50'), 'ar')}، والدفع نقدًا عند الاستلام. اقبلوا الطلب أو ارفضوه من صفحة الطلبات.`,
+    );
+  });
+
   it('queues a message to the seller team when a seller is approved, once per event', async () => {
     const created = await request(server())
       .post('/v1/sellers')
@@ -473,7 +517,7 @@ describe('notifications: templates, deliveries for events, test messages and era
 
     // The same event again (a redelivery) adds nothing: one row per event, person and channel.
     expect(await app.get(Deliveries).queueForEvent(event)).toMatchObject({
-      templateKey: 'seller_approved',
+      templateKeys: ['seller_approved'],
       recipients: 1,
     });
     expect(await deliveriesOf(owner.user.id)).toHaveLength(2);

@@ -1,4 +1,5 @@
 import type { UserContact } from '../../identity/index.js';
+import type { OrderParties } from '../../orders/index.js';
 import type { LanguageSnapshot } from '../../platform/index.js';
 import type { MessageSender } from '../../../shared/messaging/index.js';
 import type { Delivery, DeliveryStatus, NewDelivery } from '../domain/delivery.js';
@@ -73,6 +74,20 @@ export interface OrganizationLookup {
   ): Promise<readonly { readonly userId: string; readonly role: string }[]>;
 }
 export const ORGANIZATION_LOOKUP = Symbol('OrganizationLookup');
+
+export type { OrderParties };
+
+/** Orders' `OrderDirectory`: who an order concerns and the names frozen on it. */
+export interface OrderLookup {
+  find(orderId: string): Promise<OrderParties | undefined>;
+}
+export const ORDER_LOOKUP = Symbol('OrderLookup');
+
+/** Payments' `OrderPayments`: the InstaPay address an order is paid to, null for cash on delivery. */
+export interface PaymentLookup {
+  instapayAddressFor(orderId: string): Promise<string | null>;
+}
+export const PAYMENT_LOOKUP = Symbol('PaymentLookup');
 
 /** Catalog's `CatalogProducts`: the product's name in every language it has. Throws `common.not_found`. */
 export interface ProductLookup {

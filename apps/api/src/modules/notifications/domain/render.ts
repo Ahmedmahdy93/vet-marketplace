@@ -1,4 +1,5 @@
 import { isLanguage, localeTag } from '@vet/i18n';
+import { formatPrice, isDecimalString, Money } from '@vet/money';
 import { IntlMessageFormat } from 'intl-messageformat';
 
 /** The values a message's text may use: names from `MESSAGE_KINDS`, strings and counts. */
@@ -46,6 +47,27 @@ export function messageArguments(source: string): string[] {
   };
   walk(new IntlMessageFormat(source, 'en').getAst());
   return names;
+}
+
+/**
+ * The values with each named amount (a decimal string, as events carry money) written as a price
+ * in the message's language: "1,285.50 ج.م." in Arabic, "EGP 1,285.50" otherwise. A value that is
+ * not a decimal string is left as it is.
+ */
+export function withAmounts(
+  values: MessageValues,
+  amounts: readonly string[],
+  languageCode: string,
+): MessageValues {
+  if (amounts.length === 0) return values;
+  const formatted: Record<string, string | number> = { ...values };
+  for (const name of amounts) {
+    const value = values[name];
+    if (typeof value === 'string' && isDecimalString(value)) {
+      formatted[name] = formatPrice(Money.of(value), languageCode === 'ar' ? 'ar' : 'en');
+    }
+  }
+  return formatted;
 }
 
 /** Formats one text in the language, Arabic plural forms included. */

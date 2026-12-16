@@ -20,6 +20,7 @@ import { OrderScope } from './api/order-scope.js';
 import { SellerOrdersController } from './api/seller-orders.controller.js';
 import { OrderCommands } from './application/order-commands.js';
 import { OrderDeadlines } from './application/order-deadlines.js';
+import { OrderDirectory } from './application/order-directory.js';
 import { OrderPlacement } from './application/order-placement.js';
 import { OrderReads } from './application/order-reads.js';
 import {
@@ -60,7 +61,9 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
  * the percent in effect (`CommissionRates`), Sellers for the store's name and tax number and who
  * may act for it (`SellerDirectory`, `SellerAccess`), Organizations for the buyer's name, tax
  * number and address and who may act for it (`OrganizationDirectory`, `OrganizationAccess`), and
- * Payments whether an InstaPay order's payment is in before it ships (`OrderPayments`).
+ * Payments whether an InstaPay order's payment is in before it ships (`OrderPayments`). Checkout
+ * places orders through `OrderPlacement`; Notifications asks `OrderDirectory` who an order
+ * concerns.
  */
 @Module({
   imports: [
@@ -131,6 +134,11 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
       inject: [ORDERS_REPOSITORY, PAYMENT_CHECK],
     },
     {
+      provide: OrderDirectory,
+      useFactory: (orders: OrdersRepository) => new OrderDirectory(orders),
+      inject: [ORDERS_REPOSITORY],
+    },
+    {
       provide: OrderCommands,
       useFactory: (
         orders: OrdersRepository,
@@ -154,6 +162,6 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     OrderJobs,
     OrderScope,
   ],
-  exports: [OrderPlacement, OrderReads],
+  exports: [OrderPlacement, OrderReads, OrderDirectory],
 })
 export class OrdersModule {}

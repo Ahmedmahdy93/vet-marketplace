@@ -8,7 +8,9 @@ import { uuidv7 } from '../../shared/ids/uuidv7.js';
 import { MESSAGE_SENDERS } from '../../shared/messaging/index.js';
 import { CatalogModule, CatalogProducts } from '../catalog/index.js';
 import { ContactDirectory, IdentityModule } from '../identity/index.js';
+import { OrderDirectory, OrdersModule } from '../orders/index.js';
 import { OrganizationDirectory, OrganizationsModule } from '../organizations/index.js';
+import { OrderPayments, PaymentsModule } from '../payments/index.js';
 import { Languages, PlatformModule } from '../platform/index.js';
 import { SellerDirectory, SellersModule } from '../sellers/index.js';
 import { AdminNotificationsController } from './api/admin-notifications.controller.js';
@@ -26,8 +28,12 @@ import {
   type EventPublisher,
   LANGUAGE_DIRECTORY,
   type LanguageDirectory,
+  ORDER_LOOKUP,
+  type OrderLookup,
   ORGANIZATION_LOOKUP,
   type OrganizationLookup,
+  PAYMENT_LOOKUP,
+  type PaymentLookup,
   PRODUCT_LOOKUP,
   type ProductLookup,
   SELLER_LOOKUP,
@@ -53,10 +59,15 @@ import { OnUserErased } from './infrastructure/on-user-erased.js';
  * out on), the deliveries (one row per event, person and channel), the relay and the channel
  * jobs that send through the providers in `shared/messaging`. Publishes: AuditRecorded.
  * Consumes: sellers.SellerApproved|SellerSuspended|SellerReinstated|SellerClosed,
- * organizations.BuyerVerified|BuyerVerificationRejected, offers.StockLow, identity.UserErased.
- * Asks Identity for contact details (`ContactDirectory`), Sellers and Organizations who to
- * message (`SellerDirectory`, `OrganizationDirectory`), Catalog for product names
- * (`CatalogProducts`) and Platform for the languages (`Languages`).
+ * organizations.BuyerVerified|BuyerVerificationRejected, offers.StockLow, the order events
+ * (orders.OrderPlaced|OrderAccepted|OrderRejected|OrderShipped|OrderDelivered|
+ * OrderDeliveryFailed|OrderCancelled|OrderOverdue), the payment events
+ * (payments.PaymentConfirmed|PaymentProofSubmitted|PaymentProofRejected|PaymentRefundDue|
+ * PaymentRefunded) and identity.UserErased. Asks Identity for contact details
+ * (`ContactDirectory`), Sellers and Organizations who to message (`SellerDirectory`,
+ * `OrganizationDirectory`), Orders who an order concerns (`OrderDirectory`), Payments where an
+ * InstaPay order is paid to (`OrderPayments`), Catalog for product names (`CatalogProducts`) and
+ * Platform for the languages (`Languages`).
  */
 @Module({
   imports: [
@@ -65,6 +76,8 @@ import { OnUserErased } from './infrastructure/on-user-erased.js';
     IdentityModule,
     SellersModule,
     OrganizationsModule,
+    OrdersModule,
+    PaymentsModule,
     CatalogModule,
     PlatformModule,
   ],
@@ -83,6 +96,8 @@ import { OnUserErased } from './infrastructure/on-user-erased.js';
     { provide: CONTACT_LOOKUP, useExisting: ContactDirectory },
     { provide: SELLER_LOOKUP, useExisting: SellerDirectory },
     { provide: ORGANIZATION_LOOKUP, useExisting: OrganizationDirectory },
+    { provide: ORDER_LOOKUP, useExisting: OrderDirectory },
+    { provide: PAYMENT_LOOKUP, useExisting: OrderPayments },
     { provide: PRODUCT_LOOKUP, useExisting: CatalogProducts },
     { provide: LANGUAGE_DIRECTORY, useExisting: Languages },
     { provide: EVENT_PUBLISHER, useExisting: ModuleOutbox },
@@ -107,6 +122,8 @@ import { OnUserErased } from './infrastructure/on-user-erased.js';
         contacts: ContactLookup,
         sellers: SellerLookup,
         organizations: OrganizationLookup,
+        orders: OrderLookup,
+        payments: PaymentLookup,
         products: ProductLookup,
         languages: LanguageDirectory,
         senders: ChannelSenders,
@@ -120,6 +137,8 @@ import { OnUserErased } from './infrastructure/on-user-erased.js';
           contacts,
           sellers,
           organizations,
+          orders,
+          payments,
           products,
           languages,
           senders,
@@ -134,6 +153,8 @@ import { OnUserErased } from './infrastructure/on-user-erased.js';
         CONTACT_LOOKUP,
         SELLER_LOOKUP,
         ORGANIZATION_LOOKUP,
+        ORDER_LOOKUP,
+        PAYMENT_LOOKUP,
         PRODUCT_LOOKUP,
         LANGUAGE_DIRECTORY,
         CHANNEL_SENDERS,

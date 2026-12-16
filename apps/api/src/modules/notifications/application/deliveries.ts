@@ -11,9 +11,15 @@ import {
   planDeliveries,
   type WhatsAppBody,
 } from '../domain/delivery.js';
-import type { MessageValues } from '../domain/render.js';
-import { type Channel, type Template, type TemplateTranslation } from '../domain/template.js';
-import { type Trigger, triggerOf } from '../domain/triggers.js';
+import { type MessageValues, withAmounts } from '../domain/render.js';
+import {
+  amountsOf,
+  type Channel,
+  messageKind,
+  type Template,
+  type TemplateTranslation,
+} from '../domain/template.js';
+import { type Trigger, triggersOf } from '../domain/triggers.js';
 import type {
   ChannelSenders,
   ContactLookup,
@@ -22,7 +28,10 @@ import type {
   DeliveryQueue,
   EventPublisher,
   LanguageDirectory,
+  OrderLookup,
+  OrderParties,
   OrganizationLookup,
+  PaymentLookup,
   ProductLookup,
   SellerLookup,
   TemplatesRepository,
@@ -31,9 +40,9 @@ import type {
 export const TEST_MESSAGE_EVENT = 'notifications.TestRequested';
 const TEST_TEMPLATE = 'test_message';
 
-/** What the consumer did with an event. */
+/** What the consumer did with an event: the templates it used (none when the event sends nothing) and the rows. */
 export interface QueueOutcome {
-  readonly templateKey: string;
+  readonly templateKeys: readonly string[];
   readonly recipients: number;
   readonly queued: number;
   readonly skipped: number;
@@ -69,6 +78,8 @@ export class Deliveries {
     private readonly contacts: ContactLookup,
     private readonly sellers: SellerLookup,
     private readonly organizations: OrganizationLookup,
+    private readonly orders: OrderLookup,
+    private readonly payments: PaymentLookup,
     private readonly products: ProductLookup,
     private readonly languages: LanguageDirectory,
     private readonly senders: ChannelSenders,
@@ -80,28 +91,52 @@ export class Deliveries {
 
   /**
    * Called by the event consumer inside its transaction. Undefined when the event is not one
-   * the module sends for (the caller treats that as unrecoverable) or when the template is off.
+   * the module sends for (the caller treats that as unrecoverable); an event may send several
+   * messages (an order step taken by staff: the buyer's and the seller's) or none, and a
+   * template that is off sends nothing.
    */
   async queueForEvent(event: DomainEvent): Promise<QueueOutcome | undefined> {
-    const trigger = triggerOf(event);
-    if (trigger === undefined) return undefined;
-    const template = await this.templates.find(trigger.templateKey);
-    if (!template?.enabled) {
-      return { templateKey: trigger.templateKey, recipients: 0, queued: 0, skipped: 0 };
+    const triggers = triggersOf(event);
+    if (triggers === undefined) return undefined;
+    let recipients = 0;
+    const rows: NewDelivery[] = [];
+    for (const trigger of triggers) {
+      const planned = await this.plan(event, trigger);
+      recipients += planned.recipients;
+      rows.push(...planned.rows);
     }
-    const recipients = await this.audience(trigger);
+    await this.deliveries.insertMany(rows);
+    return {
+      templateKeys: triggers.map((trigger) => trigger.templateKey),
+      recipients,
+      queued: rows.filter((row) => row.status === 'queued').length,
+      skipped: rows.filter((row) => row.status === 'skipped').length,
+    };
+  }
+
+  /** One message of an event: a row per person and channel, rendered in each person's language. */
+  private async plan(
+    event: DomainEvent,
+    trigger: Trigger,
+  ): Promise<{ readonly recipients: number; readonly rows: readonly NewDelivery[] }> {
+    const template = await this.templates.find(trigger.templateKey);
+    if (!template?.enabled) return { recipients: 0, rows: [] };
+    const order =
+      trigger.orderId === undefined ? undefined : await this.orders.find(trigger.orderId);
+    const recipients = await this.audience(trigger, order);
     const [contacts, snapshot, values, productNames] = await Promise.all([
       this.contacts.contactsOf(recipients),
       this.languages.snapshot(),
-      this.sharedValues(trigger),
+      this.sharedValues(trigger, order),
       this.productNames(trigger),
     ]);
+    const amounts = amountsOf(messageKind(trigger.templateKey));
     const rows: NewDelivery[] = [];
     for (const userId of recipients) {
       const contact = contacts.get(userId);
       if (contact === undefined) continue; // erased since
-      const order = fallbackOrder(contact.language, snapshot.defaultCode, snapshot.active);
-      const translation = pickTranslation(template.translations, order);
+      const languages = fallbackOrder(contact.language, snapshot.defaultCode, snapshot.active);
+      const translation = pickTranslation(template.translations, languages);
       const languageCode = translation?.languageCode ?? contact.language;
       rows.push(
         ...planDeliveries({
@@ -112,18 +147,16 @@ export class Deliveries {
           translation,
           languageCode,
           contact,
-          values: withProductName(values, productNames, order),
+          values: withAmounts(
+            withProductName(values, productNames, languages),
+            amounts,
+            languageCode,
+          ),
           newId: this.newId,
         }),
       );
     }
-    await this.deliveries.insertMany(rows);
-    return {
-      templateKey: template.key,
-      recipients: recipients.length,
-      queued: rows.filter((row) => row.status === 'queued').length,
-      skipped: rows.filter((row) => row.status === 'skipped').length,
-    };
+    return { recipients: recipients.length, rows };
   }
 
   /**
@@ -272,26 +305,67 @@ export class Deliveries {
   }
 
   /** Who the event is for: a seller's whole team, or an organization's owners. */
-  private async audience(trigger: Trigger): Promise<readonly string[]> {
-    if (trigger.sellerId !== undefined) {
-      return (await this.sellers.teamOf(trigger.sellerId)).map((member) => member.userId);
+  /**
+   * The people a message goes to: the seller's whole team, the organization's owners, or an
+   * order's buyer (the member who placed it while still a member, then the owners, once each).
+   */
+  private async audience(
+    trigger: Trigger,
+    order: OrderParties | undefined,
+  ): Promise<readonly string[]> {
+    if (trigger.audience === 'seller_team') {
+      const sellerId = order?.sellerId ?? trigger.sellerId;
+      if (sellerId === undefined) return [];
+      return (await this.sellers.teamOf(sellerId)).map((member) => member.userId);
     }
-    if (trigger.organizationId !== undefined) {
-      return (await this.organizations.membersOf(trigger.organizationId))
-        .filter((member) => member.role === 'owner')
-        .map((member) => member.userId);
-    }
-    return [];
+    const organizationId = order?.organizationId ?? trigger.organizationId;
+    if (organizationId === undefined) return [];
+    const members = await this.organizations.membersOf(organizationId);
+    const owners = members
+      .filter((member) => member.role === 'owner')
+      .map((member) => member.userId);
+    if (trigger.audience === 'organization_owners') return owners;
+    const placedBy = order?.placedBy;
+    const placer =
+      placedBy !== undefined && members.some((member) => member.userId === placedBy)
+        ? [placedBy]
+        : [];
+    return [...new Set([...placer, ...owners])];
   }
 
-  /** The values every recipient's text shares: what the event carried, plus names looked up once. */
-  private async sharedValues(trigger: Trigger): Promise<MessageValues> {
+  /**
+   * The values every recipient's text shares: what the event carried, plus what the kind names
+   * and the event did not carry, looked up once: the names frozen on the order (else the current
+   * names of the store and the organization) and the InstaPay address the order is paid to.
+   */
+  private async sharedValues(
+    trigger: Trigger,
+    order: OrderParties | undefined,
+  ): Promise<MessageValues> {
     const values: Record<string, string | number> = { ...trigger.values };
-    if (trigger.sellerId !== undefined && values.storeName === undefined) {
-      values.storeName = (await this.sellers.find(trigger.sellerId))?.name ?? '';
+    const params = messageKind(trigger.templateKey).params;
+    if (params.includes('storeName') && values.storeName === undefined) {
+      values.storeName =
+        order?.sellerName ??
+        (trigger.sellerId === undefined
+          ? undefined
+          : (await this.sellers.find(trigger.sellerId))?.name) ??
+        '';
     }
-    if (trigger.organizationId !== undefined && values.organizationName === undefined) {
-      values.organizationName = (await this.organizations.find(trigger.organizationId))?.name ?? '';
+    if (params.includes('organizationName') && values.organizationName === undefined) {
+      values.organizationName =
+        order?.organizationName ??
+        (trigger.organizationId === undefined
+          ? undefined
+          : (await this.organizations.find(trigger.organizationId))?.name) ??
+        '';
+    }
+    if (
+      params.includes('instapayAddress') &&
+      values.instapayAddress === undefined &&
+      trigger.orderId !== undefined
+    ) {
+      values.instapayAddress = (await this.payments.instapayAddressFor(trigger.orderId)) ?? '';
     }
     return values;
   }
@@ -313,10 +387,10 @@ export class Deliveries {
 function withProductName(
   values: MessageValues,
   names: readonly { readonly languageCode: string; readonly name: string }[],
-  order: readonly string[],
+  languages: readonly string[],
 ): MessageValues {
   if (names.length === 0) return values;
-  const picked = pickTranslation(names, order) ?? names[0];
+  const picked = pickTranslation(names, languages) ?? names[0];
   return { ...values, productName: picked?.name ?? '' };
 }
 

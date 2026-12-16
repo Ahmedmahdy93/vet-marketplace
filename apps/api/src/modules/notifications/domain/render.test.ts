@@ -1,3 +1,4 @@
+import { formatPrice, Money } from '@vet/money';
 import { describe, expect, it } from 'vitest';
 import {
   compileError,
@@ -5,6 +6,7 @@ import {
   renderText,
   renderTranslation,
   whatsappValues,
+  withAmounts,
 } from './render.js';
 
 describe('ICU rendering', () => {
@@ -50,5 +52,29 @@ describe('ICU rendering', () => {
       'Nile',
       '',
     ]);
+  });
+});
+
+describe('withAmounts', () => {
+  const values = { orderNumber: '1042-1', totalDue: '1285.5', lineCount: 3, note: 'abc' };
+
+  it('writes the named amounts as prices in the language, Arabic or English', () => {
+    expect(withAmounts(values, ['totalDue'], 'ar')).toEqual({
+      ...values,
+      totalDue: formatPrice(Money.of('1285.5'), 'ar'),
+    });
+    expect(withAmounts(values, ['totalDue'], 'en').totalDue).toBe(
+      formatPrice(Money.of('1285.50'), 'en'),
+    );
+    expect(withAmounts(values, ['totalDue'], 'en').totalDue).toMatch(/^EGP\s1,285\.50$/);
+    // Any other language gets the English way of writing it.
+    expect(withAmounts(values, ['totalDue'], 'fr').totalDue).toBe(
+      formatPrice(Money.of('1285.50'), 'en'),
+    );
+  });
+
+  it('leaves alone what is not a named amount or not a decimal string', () => {
+    expect(withAmounts(values, [], 'ar')).toBe(values);
+    expect(withAmounts(values, ['note', 'lineCount', 'missing'], 'ar')).toEqual(values);
   });
 });
