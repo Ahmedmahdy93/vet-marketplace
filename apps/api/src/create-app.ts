@@ -1,8 +1,10 @@
 import { type INestApplication, VersioningType } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { Express } from 'express';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module.js';
 import { requestContext } from './shared/http/request-context.js';
+import { trustProxyHops } from './shared/http/trust-proxy.js';
 
 /**
  * Applies the HTTP setup that every route relies on. Shared by main.ts and the tests, so
@@ -12,6 +14,10 @@ export function configureApp(app: INestApplication): INestApplication {
   // Every log line, NestJS's own included, goes through pino with the request id.
   app.useLogger(app.get(Logger));
   app.flushLogs();
+  // Behind the load balancer (and CloudFront or the web app), the visitor's address is in
+  // X-Forwarded-For; the rate limits key on it.
+  const hops = trustProxyHops();
+  if (hops > 0) (app.getHttpAdapter().getInstance() as Express).set('trust proxy', hops);
   // Runs before anything else: request id, language and the response headers that go with them.
   app.use(requestContext);
   // Every route lives under /v1 (for example /v1/health), so the web and the

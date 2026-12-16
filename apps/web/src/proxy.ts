@@ -2,6 +2,7 @@ import createMiddleware from 'next-intl/middleware';
 import type { NextRequest } from 'next/server';
 import { routing } from './i18n/routing';
 import { apiBaseUrl } from './lib/api/base-url';
+import { trustProxyHops, viewerAddress } from './lib/api/viewer-address';
 import { createSessionRefresher } from './lib/auth/refresh';
 import {
   ACCESS_COOKIE,
@@ -21,6 +22,7 @@ import { secureCookies } from './lib/web-url';
 const withLocale = createMiddleware(routing);
 const refreshSession = createSessionRefresher({ baseUrl: apiBaseUrl() });
 const SECURE = secureCookies();
+const PROXY_HOPS = trustProxyHops();
 /** The pages that hand a nonce to Google and Apple. */
 const SOCIAL_SIGN_IN_PAGES = /^\/(?:[a-z]{2}\/)?(?:sign-in|sign-up)(?:\/|$)/;
 
@@ -40,7 +42,10 @@ export async function proxy(request: NextRequest) {
   const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
   if (refreshToken !== undefined && refreshToken !== '' && needsRenewal(accessToken)) {
-    const outcome = await refreshSession(refreshToken);
+    const outcome = await refreshSession(
+      refreshToken,
+      viewerAddress(request.headers.get('x-forwarded-for'), PROXY_HOPS),
+    );
     if (outcome.kind === 'renewed') {
       for (const cookie of sessionCookies(outcome.session, SECURE)) keep(cookie);
     } else if (

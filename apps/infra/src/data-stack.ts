@@ -3,6 +3,7 @@ import {
   aws_cloudwatch_actions as cloudwatchActions,
   aws_ec2 as ec2,
   aws_elasticache as elasticache,
+  aws_iam as iam,
   aws_rds as rds,
   aws_s3 as s3,
   aws_secretsmanager as secretsmanager,
@@ -16,7 +17,7 @@ import {
   type StackProps,
 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
-import type { EnvironmentConfig } from './config.js';
+import { type EnvironmentConfig, PUBLIC_FILES_PREFIX, uploadsBucketName } from './config.js';
 import type { NetworkStack } from './network-stack.js';
 import { logRetention } from './retention.js';
 
@@ -173,7 +174,7 @@ export class DataStack extends Stack {
     });
 
     this.uploadsBucket = new s3.Bucket(this, 'UploadsBucket', {
-      bucketName: `vet-${config.name}-uploads-${this.account}`,
+      bucketName: uploadsBucketName(config.name, this.account),
       versioned: true,
       encryption: s3.BucketEncryption.S3_MANAGED,
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -195,6 +196,21 @@ export class DataStack extends Stack {
         },
       ],
     });
+
+    // CloudFront (the edge stack, in us-east-1) serves the public prefix through an origin access
+    // control. The grant names this account's distributions rather than one of them, because the
+    // distribution's id lives in another Region; every other prefix stays private.
+    this.uploadsBucket.addToResourcePolicy(
+      new iam.PolicyStatement({
+        sid: 'CloudFrontPublicFiles',
+        principals: [new iam.ServicePrincipal('cloudfront.amazonaws.com')],
+        actions: ['s3:GetObject'],
+        resources: [this.uploadsBucket.arnForObjects(`${PUBLIC_FILES_PREFIX}/*`)],
+        conditions: {
+          ArnLike: { 'AWS:SourceArn': `arn:aws:cloudfront::${this.account}:distribution/*` },
+        },
+      }),
+    );
 
     new CfnOutput(this, 'DatabaseEndpoint', { value: this.database.instanceEndpoint.hostname });
     new CfnOutput(this, 'UploadsBucketName', { value: this.uploadsBucket.bucketName });

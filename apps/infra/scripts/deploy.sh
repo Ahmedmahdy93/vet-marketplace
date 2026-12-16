@@ -4,9 +4,10 @@
 #   2. the db-bootstrap task, when apps/db-migrate/bootstrap changed since the last deploy
 #   3. the db-migrate task (every module, in order); a failure stops here, the old version keeps running
 #   4. the App stack: API, worker and web app on the new tag, rolled back by the circuit breaker if unhealthy
+#   5. with host names, the edge stack in us-east-1: CloudFront, the web firewall and the public DNS records
 # Needs: AWS credentials (the GitHub deploy role), AWS_ACCOUNT_ID, AWS_REGION; optional ALERT_EMAIL,
-# SENTRY_DSN_SECRET, HOSTED_ZONE_ID, HOSTED_ZONE_NAME, API_HOST_NAME, WEB_HOST_NAME, WEB_ORIGINS,
-# GOOGLE_CLIENT_ID, APPLE_CLIENT_ID.
+# SENTRY_DSN_SECRET, HOSTED_ZONE_ID, HOSTED_ZONE_NAME, API_HOST_NAME, WEB_HOST_NAME, ORIGIN_HOST_NAME,
+# WEB_ORIGINS, GOOGLE_CLIENT_ID, APPLE_CLIENT_ID.
 set -euo pipefail
 
 ENVIRONMENT="${1:?usage: deploy.sh <staging|production> <image tag>}"
@@ -19,13 +20,15 @@ REPO_ROOT="$(cd ../.. && pwd)"
 CONTEXT=(-c "env=$ENVIRONMENT" -c "imageTag=$TAG" -c "account=$AWS_ACCOUNT_ID" -c "region=$AWS_REGION")
 for pair in "alertEmail=${ALERT_EMAIL:-}" "sentryDsnSecret=${SENTRY_DSN_SECRET:-}" \
   "hostedZoneId=${HOSTED_ZONE_ID:-}" "hostedZoneName=${HOSTED_ZONE_NAME:-}" \
-  "apiHostName=${API_HOST_NAME:-}" "webHostName=${WEB_HOST_NAME:-}" "webOrigins=${WEB_ORIGINS:-}" \
+  "apiHostName=${API_HOST_NAME:-}" "webHostName=${WEB_HOST_NAME:-}" \
+  "originHostName=${ORIGIN_HOST_NAME:-}" "webOrigins=${WEB_ORIGINS:-}" \
   "googleClientId=${GOOGLE_CLIENT_ID:-}" "appleClientId=${APPLE_CLIENT_ID:-}"; do
   [ -n "${pair#*=}" ] && CONTEXT+=(-c "$pair")
 done
 OUTPUTS="$(mktemp)"
 MIGRATE_STACK="vet-$ENVIRONMENT-db-migrate"
 APP_STACK="vet-$ENVIRONMENT-app"
+EDGE_STACK="vet-$ENVIRONMENT-edge"
 
 cdk() { pnpm exec cdk "$@" --require-approval never --outputs-file "$OUTPUTS" "${CONTEXT[@]}"; }
 output() { jq -r --arg stack "$1" --arg key "$2" '.[$stack][$key]' "$OUTPUTS"; }
@@ -71,6 +74,10 @@ run_task db-migrate "$(output "$MIGRATE_STACK" MigrateTaskDefinitionArn)"
 echo "== services ($TAG)"
 cdk deploy "$APP_STACK"
 aws ssm put-parameter --name "$PARAMETER" --value "$TAG" --type String --overwrite >/dev/null
+if [ -n "${WEB_HOST_NAME:-}" ]; then
+  echo "== edge: CloudFront and the web firewall (us-east-1)"
+  cdk deploy "$EDGE_STACK"
+fi
 API_URL="$(output "$APP_STACK" ApiUrl)"
 WEB_URL="$(output "$APP_STACK" WebUrl)"
 echo "== deployed $TAG to $ENVIRONMENT: web $WEB_URL, API $API_URL"

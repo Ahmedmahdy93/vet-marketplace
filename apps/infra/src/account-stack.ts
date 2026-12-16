@@ -9,7 +9,7 @@ import {
   type StackProps,
 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
-import { GITHUB_REPOSITORY } from './config.js';
+import { EDGE_REGION, GITHUB_REPOSITORY } from './config.js';
 
 export interface AccountStackProps extends StackProps {
   readonly alertEmail: string | undefined;
@@ -103,6 +103,42 @@ export class AccountStack extends Stack {
       new iam.PolicyStatement({
         actions: ['ssm:GetParameter', 'ssm:PutParameter'],
         resources: [`arn:aws:ssm:*:${this.account}:parameter/vet/*`],
+      }),
+    );
+    // The edge stacks (CloudFront, the web firewall) deploy in us-east-1 through CloudFormation
+    // with this role's own credentials, not through bootstrap roles: the account holds no CDK
+    // bootstrap outside its Region. So the role manages those resources itself, there only.
+    deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'EdgeStacks',
+        actions: ['cloudformation:*'],
+        resources: [`arn:aws:cloudformation:${EDGE_REGION}:${this.account}:stack/vet-*-edge/*`],
+      }),
+    );
+    deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'EdgeResources',
+        actions: [
+          'cloudfront:*',
+          'wafv2:*',
+          'acm:*',
+          'logs:*',
+          'route53:ChangeResourceRecordSets',
+          'route53:GetChange',
+          'route53:GetHostedZone',
+          'route53:ListHostedZones',
+          'route53:ListResourceRecordSets',
+        ],
+        resources: ['*'],
+        conditions: { StringEquals: { 'aws:RequestedRegion': EDGE_REGION } },
+      }),
+    );
+    deployRole.addToPolicy(
+      new iam.PolicyStatement({
+        sid: 'EdgeLoggingRole',
+        actions: ['iam:CreateServiceLinkedRole'],
+        resources: [`arn:aws:iam::${this.account}:role/aws-service-role/wafv2.amazonaws.com/*`],
+        conditions: { StringEquals: { 'iam:AWSServiceName': 'wafv2.amazonaws.com' } },
       }),
     );
 
