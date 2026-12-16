@@ -3,6 +3,7 @@
 import { hasLocale } from 'next-intl';
 import { redirect } from '@/i18n/navigation';
 import { type Locale, routing } from '@/i18n/routing';
+import { firstTouchHeader } from '@/lib/analytics/server';
 import { unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
 import { failed, type FormStatus, text, textValues } from '@/lib/forms';
@@ -68,8 +69,10 @@ export async function signUp(
   let session: Session;
   try {
     const api = await serverApi({ lang });
+    const header = await firstTouchHeader();
     await unwrap(
       api.POST('/v1/auth/sign-up', {
+        ...(header !== undefined && { params: { header } }),
         body: {
           identifier,
           password,
@@ -102,16 +105,18 @@ export async function signInWithProvider(
   let session: Session;
   try {
     const api = await serverApi({ lang });
-    const nonce = await currentNonce();
+    const [nonce, header] = await Promise.all([currentNonce(), firstTouchHeader()]);
     const body = {
       idToken,
       ...(nonce !== undefined && { nonce }),
       ...(name !== undefined && name !== '' && { name }),
     };
+    // A first sign-in with Google or Apple opens the account, so it carries the first touch too.
+    const request = { ...(header !== undefined && { params: { header } }), body };
     session = await unwrap(
       provider === 'google'
-        ? api.POST('/v1/auth/sign-in/google', { body })
-        : api.POST('/v1/auth/sign-in/apple', { body }),
+        ? api.POST('/v1/auth/sign-in/google', request)
+        : api.POST('/v1/auth/sign-in/apple', request),
     );
   } catch (error) {
     return failed(error, {});

@@ -5,17 +5,22 @@ import { JobRunner, Queues } from '../../../shared/jobs/index.js';
 import { ArchiveRetention } from '../application/archive-retention.js';
 import { NightlyCheck } from '../application/nightly-check.js';
 import type { ProjectionQueue } from '../application/ports.js';
+import { ViewFlush } from '../application/product-views.js';
 import { Projector } from '../application/projector.js';
+import { SinkRelay } from '../application/sink-relay.js';
 
 /**
  * The worker's Analytics jobs: the projector every minute (one run at a time; a replay queues one
- * at once), the nightly check at 04:25 Cairo time and the archive's retention at 04:50.
+ * at once), PostHog's server events every minute, the product-view counters every five minutes,
+ * the nightly check at 04:25 Cairo time and the retention at 04:50.
  */
 @Injectable()
 export class AnalyticsJobs implements OnApplicationBootstrap, ProjectionQueue {
   static readonly PROJECT_QUEUE = 'analytics.project';
   static readonly RECONCILE_QUEUE = 'analytics.reconcile';
   static readonly RETENTION_QUEUE = 'analytics.retention';
+  static readonly SINK_QUEUE = 'analytics.sink';
+  static readonly VIEWS_FLUSH_QUEUE = 'analytics.views_flush';
   private readonly logger = new Logger(AnalyticsJobs.name);
 
   constructor(
@@ -25,6 +30,8 @@ export class AnalyticsJobs implements OnApplicationBootstrap, ProjectionQueue {
     private readonly projector: Projector,
     private readonly check: NightlyCheck,
     private readonly retention: ArchiveRetention,
+    private readonly sinkRelay: SinkRelay,
+    private readonly viewFlush: ViewFlush,
     private readonly context: CurrentContext,
   ) {}
 
@@ -61,7 +68,25 @@ export class AnalyticsJobs implements OnApplicationBootstrap, ProjectionQueue {
       concurrency: 1,
       process: async () => {
         const deleted = await this.retention.run();
-        this.logger.log({ msg: 'deleted archived events past retention', deleted });
+        this.logger.log({ msg: 'deleted analytics rows past retention', ...deleted });
+      },
+    });
+    this.runner.start({
+      queue: AnalyticsJobs.SINK_QUEUE,
+      concurrency: 1,
+      process: async () => {
+        const run = await this.sinkRelay.runDue();
+        if (run.sent + run.skipped + run.failed > 0 || run.interrupted) {
+          this.logger.log({ msg: 'sent server events', ...run });
+        }
+      },
+    });
+    this.runner.start({
+      queue: AnalyticsJobs.VIEWS_FLUSH_QUEUE,
+      concurrency: 1,
+      process: async () => {
+        const run = await this.viewFlush.run();
+        if (run.flushes > 0) this.logger.log({ msg: 'flushed product views', ...run });
       },
     });
     await this.runner.schedule({
@@ -78,6 +103,16 @@ export class AnalyticsJobs implements OnApplicationBootstrap, ProjectionQueue {
       queue: AnalyticsJobs.RETENTION_QUEUE,
       id: 'delete-old-archived-events',
       pattern: '50 4 * * *',
+    });
+    await this.runner.schedule({
+      queue: AnalyticsJobs.SINK_QUEUE,
+      id: 'send-server-events',
+      every: 60_000,
+    });
+    await this.runner.schedule({
+      queue: AnalyticsJobs.VIEWS_FLUSH_QUEUE,
+      id: 'flush-product-views',
+      every: 5 * 60_000,
     });
   }
 

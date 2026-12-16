@@ -66,6 +66,7 @@ export class SignUp {
           hasPhone: user.phone !== null,
           preferredLanguage: user.preferredLanguage,
           platform: client.platform,
+          firstTouch: client.firstTouch,
         },
       });
     });

@@ -22,6 +22,8 @@ import {
   type DomainConfig,
   EDGE_REGION,
   type EnvironmentConfig,
+  POSTHOG_EU,
+  type PostHogConfig,
   PUBLIC_FILES_PREFIX,
   uploadsBucketName,
 } from './config.js';
@@ -66,6 +68,8 @@ const ERROR_STATUSES = [400, 403, 404, 405, 414, 416, 500, 501, 502, 503, 504];
  */
 export class EdgeStack extends Stack {
   readonly distribution: cloudfront.Distribution;
+  /** PostHog's relay, where the environment has a PostHog project (production). */
+  readonly analyticsRelay: cloudfront.Distribution | undefined;
 
   constructor(scope: Construct, id: string, props: EdgeStackProps) {
     super(scope, id, {
@@ -201,11 +205,75 @@ export class EdgeStack extends Stack {
       new route53.AaaaRecord(this, `${recordId}Ipv6`, { zone, recordName, target });
     }
 
+    this.analyticsRelay =
+      config.postHog === undefined ? undefined : this.postHogRelay(config, config.postHog, zone);
+
     new CfnOutput(this, 'DistributionId', { value: this.distribution.distributionId });
     new CfnOutput(this, 'DistributionDomainName', {
       value: this.distribution.distributionDomainName,
     });
     new CfnOutput(this, 'WebAclArn', { value: webAcl.attrArn });
+  }
+
+  /**
+   * PostHog's relay (architecture doc, "Analytics": a separate CloudFront distribution on a
+   * neutral subdomain proxies eu.i.posthog.com and eu-assets.i.posthog.com, as in PostHog's guide,
+   * with no web ACL). The browser sends its events here, on the site's own domain, after the
+   * visitor accepted analytics; everything but the Host header goes on to PostHog, nothing is
+   * cached but PostHog's static files. PostHog's project discards the visitors' IP addresses.
+   */
+  private postHogRelay(
+    config: EnvironmentConfig,
+    postHog: PostHogConfig,
+    zone: route53.IHostedZone,
+  ): cloudfront.Distribution {
+    const { relayHostName } = postHog;
+    const certificate = new acm.Certificate(this, 'AnalyticsRelayCertificate', {
+      domainName: relayHostName,
+      validation: acm.CertificateValidation.fromDns(zone),
+    });
+    const postHogOrigin = (host: string) =>
+      new origins.HttpOrigin(host, {
+        protocolPolicy: cloudfront.OriginProtocolPolicy.HTTPS_ONLY,
+        originSslProtocols: [cloudfront.OriginSslPolicy.TLS_V1_2],
+      });
+    const viewerProtocolPolicy = cloudfront.ViewerProtocolPolicy.REDIRECT_TO_HTTPS;
+    const relay = new cloudfront.Distribution(this, 'AnalyticsRelay', {
+      comment: `vet ${config.name}: ${relayHostName} relays PostHog's EU cloud`,
+      domainNames: [relayHostName],
+      certificate,
+      defaultBehavior: {
+        origin: postHogOrigin(POSTHOG_EU.ingestHost),
+        viewerProtocolPolicy,
+        allowedMethods: cloudfront.AllowedMethods.ALLOW_ALL,
+        cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+        originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+        compress: true,
+      },
+      additionalBehaviors: {
+        '/static/*': {
+          origin: postHogOrigin(POSTHOG_EU.assetsHost),
+          viewerProtocolPolicy,
+          allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD_OPTIONS,
+          cachePolicy: cloudfront.CachePolicy.CACHING_OPTIMIZED,
+          originRequestPolicy: cloudfront.OriginRequestPolicy.ALL_VIEWER_EXCEPT_HOST_HEADER,
+          compress: true,
+        },
+      },
+      priceClass: cloudfront.PriceClass.PRICE_CLASS_200,
+      httpVersion: cloudfront.HttpVersion.HTTP2_AND_3,
+      enableIpv6: true,
+      minimumProtocolVersion: cloudfront.SecurityPolicyProtocol.TLS_V1_2_2021,
+    });
+    const target = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(relay));
+    new route53.ARecord(this, 'AnalyticsRelayRecord', { zone, recordName: relayHostName, target });
+    new route53.AaaaRecord(this, 'AnalyticsRelayRecordIpv6', {
+      zone,
+      recordName: relayHostName,
+      target,
+    });
+    new CfnOutput(this, 'AnalyticsRelayDomainName', { value: relay.distributionDomainName });
+    return relay;
   }
 
   /**

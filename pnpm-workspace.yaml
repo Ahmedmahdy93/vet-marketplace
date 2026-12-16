@@ -5,11 +5,13 @@ packages:
 
 # Install scripts that never run: Scarf is telemetry inside swagger-ui-dist; msgpackr (BullMQ),
 # @parcel/watcher and @swc/core (both behind next-intl's message extractor) ship prebuilt binaries
-# for our platforms, so their build-from-source fallbacks are not needed.
+# for our platforms, so their build-from-source fallbacks are not needed; core-js (behind
+# posthog-js) only prints a funding message.
 allowBuilds:
   '@parcel/watcher': false
   '@scarf/scarf': false
   '@swc/core': false
+  core-js: false
   msgpackr-extract: false
 
 minimumReleaseAgeExclude:

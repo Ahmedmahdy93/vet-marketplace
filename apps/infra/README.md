@@ -109,6 +109,18 @@ Optional, whenever ready:
   repository variables `GOOGLE_CLIENT_ID` and `APPLE_CLIENT_ID`. The next deploy shows the buttons
   and makes the API accept tokens for those ids (`GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS`). Unset,
   the buttons stay hidden.
+- PostHog (production only; the free plan has one project): create the project in PostHog's EU
+  cloud and, in its settings, turn on "Discard client IP data" and leave session replay, surveys,
+  heatmaps and autocapture off (the web app asks for none of them either). Create a personal API
+  key limited to `person:write` on that project and store it in Secrets Manager in the
+  environment's Region (for example `vet/production/posthog-api-key`). Then set the repository
+  variables `POSTHOG_PROJECT_KEY` (the project API key, `phc_…`, which is public),
+  `POSTHOG_PROJECT_ID`, `POSTHOG_API_KEY_SECRET` (the secret's name, never the key) and
+  `POSTHOG_RELAY_HOST_NAME`, a neutral name in the zone such as `e.example.com` (no "analytics"
+  or "tracking": blockers match those). The next production deploy adds the relay distribution
+  (no web firewall, as PostHog's guide has it), gives the web app `POSTHOG_KEY` and `POSTHOG_HOST`
+  and turns on the worker's server events (`ANALYTICS_SINK=posthog`). Staging refuses these
+  values.
 
 ## How a deploy runs
 

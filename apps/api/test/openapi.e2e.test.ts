@@ -253,6 +253,7 @@ describe('OpenAPI from the route schemas', () => {
       'ProductSummary',
       'ProductTranslation',
       'ProductTranslationInput',
+      'ProductViewRequest',
       'Profile',
       'Quote',
       'QuoteLine',

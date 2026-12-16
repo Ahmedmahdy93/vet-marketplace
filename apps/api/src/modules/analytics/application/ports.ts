@@ -1,3 +1,4 @@
+import type { FirstTouch } from '@vet/analytics-events';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { DomainEvent } from '../../../shared/events/index.js';
 import type {
@@ -12,8 +13,16 @@ import type {
   SellerCopy,
   StatementChange,
 } from '../domain/event-facts.js';
+import type { FlushResult, SearchCount, ViewBatch } from '../domain/browsing.js';
 import type { CheckResult, StatementTotals, StoreTotals } from '../domain/reconciliation.js';
 import type { ReportPeriod } from '../domain/report-period.js';
+import type {
+  PendingSinkEvent,
+  SinkCapture,
+  SinkDeletion,
+  SinkDelivery,
+  SkipReason,
+} from '../domain/sink.js';
 import type { DaySales, ProductSales } from '../domain/store-report.js';
 
 /** How a failed try waits for the next one. */
@@ -104,6 +113,11 @@ export interface ReportsRepository {
     period: ReportPeriod,
     limit: number,
   ): Promise<readonly ProductSales[]>;
+  /** Views of each product's page in the period, a merged duplicate's under its survivor. */
+  productViews(
+    productIds: readonly string[],
+    period: ReportPeriod,
+  ): Promise<ReadonlyMap<string, number>>;
   /** The names the copies hold, every language of each product. */
   productNames(
     productIds: readonly string[],
@@ -113,6 +127,88 @@ export interface ReportsRepository {
   recordRun(result: CheckResult): Promise<ReconciliationRun>;
   /** The latest run of each check. */
   latestRuns(): Promise<readonly ReconciliationRun[]>;
+}
+
+/**
+ * The browsing counters and first-touch attribution: product views, searches, where people and
+ * organizations first came from, and the clean-up of the consumer's processed events.
+ */
+export interface BrowsingRepository {
+  /**
+   * Adds a sealed counter's views of products the read copy knows, once per flush id; undefined
+   * when the flush was applied before (a retry after a crash).
+   */
+  applyViewFlush(batch: ViewBatch): Promise<FlushResult | undefined>;
+  countSearch(search: SearchCount): Promise<void>;
+  /** Keeps a person's first touch once; a second registration event changes nothing. */
+  insertUserFirstTouch(userId: string, touch: FirstTouch, registeredAt: Date): Promise<void>;
+  deleteUserFirstTouch(userId: string): Promise<void>;
+  /** The organization takes its owner's first touch, when the owner has one; once. */
+  copyFirstTouchToOrganization(
+    organizationId: string,
+    ownerUserId: string,
+    createdAt: Date,
+  ): Promise<void>;
+  /** Deletes up to `limit` processed-event rows older than `cutoff`; answers how many. */
+  deleteProcessedBefore(cutoff: Date, limit: number): Promise<number>;
+  /** Deletes the record of flushes older than `cutoff`; answers how many. */
+  deleteFlushesBefore(cutoff: Date): Promise<number>;
+}
+
+/** The PostHog server events waiting, sent or skipped. */
+export interface SinkRepository {
+  /** Queues a server event once per domain event id. */
+  queueCapture(capture: SinkCapture): Promise<void>;
+  queueDeletion(deletion: SinkDeletion): Promise<void>;
+  /** Skips every pending capture of the person; answers how many. */
+  skipPendingOf(distinctId: string, reason: SkipReason): Promise<number>;
+  /** Pending rows whose wait is over, oldest first. */
+  due(limit: number): Promise<readonly PendingSinkEvent[]>;
+  markSent(eventId: string): Promise<void>;
+  markSkipped(eventId: string, reason: SkipReason): Promise<void>;
+  /** Refused for good: kept with its error. */
+  markFailed(eventId: string, error: string): Promise<void>;
+  /** Counts a failed try, keeps the error and sets when to try again; answers the tries so far. */
+  recordFailure(eventId: string, error: string, retry: RetryRule): Promise<number>;
+  status(): Promise<SinkStatus>;
+  /** Deletes up to `limit` rows finished before `cutoff`; answers how many. */
+  deleteFinishedBefore(cutoff: Date, limit: number): Promise<number>;
+}
+
+export interface SinkStatus {
+  readonly pending: number;
+  /** Refused by PostHog in the last 30 days. */
+  readonly failed: number;
+  readonly oldestPendingAt: Date | null;
+}
+
+/**
+ * Where server events go: PostHog in production (`ANALYTICS_SINK`), the log locally, nowhere
+ * else. `deliver` throws `SinkRefusedError` when PostHog refuses the request itself.
+ */
+export interface AnalyticsSink {
+  /** False when no sink is configured: rows are skipped, not sent. */
+  readonly enabled: boolean;
+  deliver(delivery: SinkDelivery): Promise<void>;
+}
+
+/** Whether the person's latest consent record grants analytics; bound to Identity's `Consents`. */
+export interface ConsentCheck {
+  isGranted(userId: string, purpose: 'analytics'): Promise<boolean>;
+}
+
+/**
+ * The product-view counters in Redis: a hash per Cairo day, sealed under a flush id before it is
+ * added to the database, so a flush that fails half way is retried without counting twice.
+ */
+export interface ViewCounter {
+  increment(day: string, productId: string): Promise<void>;
+  /** Seals the counters of these days that have views, each under a new flush id. */
+  seal(days: readonly string[]): Promise<void>;
+  /** Every sealed counter not released yet, the leftovers of a failed run included. */
+  sealed(): Promise<readonly ViewBatch[]>;
+  /** Forgets a sealed counter once the database has it. */
+  release(batch: ViewBatch): Promise<void>;
 }
 
 /** Orders' totals per store for a Cairo day; bound to Orders' `OrderStatistics`. */
@@ -152,6 +248,11 @@ export interface FailureReporter {
 }
 
 export const ARCHIVE_REPOSITORY = Symbol('ArchiveRepository');
+export const BROWSING_REPOSITORY = Symbol('BrowsingRepository');
+export const SINK_REPOSITORY = Symbol('SinkRepository');
+export const ANALYTICS_SINK = Symbol('AnalyticsSink');
+export const CONSENT_CHECK = Symbol('ConsentCheck');
+export const VIEW_COUNTER = Symbol('ViewCounter');
 export const FACTS_REPOSITORY = Symbol('FactsRepository');
 export const REPORTS_REPOSITORY = Symbol('ReportsRepository');
 export const ORDER_TOTALS_SOURCE = Symbol('OrderTotalsSource');

@@ -1,5 +1,7 @@
+import { scrubSearchTerm } from '@vet/analytics-events';
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
+import { SearchPerformed, SearchResultClicks } from '@/components/analytics/search-events';
 import { Breadcrumbs } from '@/components/storefront/breadcrumbs';
 import { ProductListing } from '@/components/storefront/product-listing';
 import { SearchBox } from '@/components/storefront/search-box';
@@ -39,6 +41,8 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
     searchProducts(locale, apiQuery(listing, { regionCode: region?.code })),
     getTranslations(),
   ]);
+  // Analytics keep the words only as the scrub allows (no emails, phone numbers or long numbers).
+  const term = listing.q === undefined ? undefined : scrubSearchTerm(listing.q);
   return (
     <section className="mx-auto w-full max-w-7xl px-4 py-8 md:px-6 md:py-12">
       <Breadcrumbs
@@ -55,15 +59,20 @@ export default async function SearchPage({ params, searchParams }: PageProps) {
         size="lg"
         className="mt-4 max-w-2xl"
       />
-      <div className="mt-8">
-        <ProductListing
-          path={path}
-          params={listing}
-          result={result}
-          region={region}
-          categoryLabel={t('search.filters.category')}
-        />
-      </div>
+      {term !== undefined && (
+        <SearchPerformed term={term} resultCount={result.total} page={listing.page} />
+      )}
+      <SearchResultClicks term={term ?? null}>
+        <div className="mt-8">
+          <ProductListing
+            path={path}
+            params={listing}
+            result={result}
+            region={region}
+            categoryLabel={t('search.filters.category')}
+          />
+        </div>
+      </SearchResultClicks>
     </section>
   );
 }

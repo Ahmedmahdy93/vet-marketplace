@@ -1,5 +1,6 @@
 import { DECIMAL_STRING_PATTERN, Money, PERCENT_PATTERN, Percent } from '@vet/money';
 import { z } from 'zod';
+import type { AcceptedQuote, CompletedCheckout, RegisteredUser } from './sink.js';
 
 /**
  * What Analytics reads out of the events it archives (architecture doc, "Analytics"). Order and
@@ -26,6 +27,8 @@ export interface ArchivedEvent {
   readonly sequenceNumber: number;
   readonly occurredAt: Date;
   readonly payload: unknown;
+  /** Who caused it: the user id of the event's actor, null when the system did. */
+  readonly actorUserId: string | null;
 }
 
 /** A payload that is not what its type promises: retrying cannot fix it, a code change and a replay can. */
@@ -193,6 +196,46 @@ const termSchema = z.object({
   translations: names,
 });
 
+// The events that feed first-touch attribution and PostHog's server events.
+const touchValue = z.string().min(1).max(253).nullable();
+const userRegisteredSchema = z.object({
+  userId: id,
+  method: z.string().min(1),
+  platform: z.string().min(1),
+  preferredLanguage: z.string().min(2),
+  // Accounts opened before attribution existed carry none.
+  firstTouch: z
+    .object({
+      source: touchValue,
+      medium: touchValue,
+      campaign: touchValue,
+      referrerDomain: touchValue,
+    })
+    .nullable()
+    .optional(),
+});
+
+const userErasedSchema = z.object({ userId: id });
+
+const organizationCreatedSchema = z.object({ organizationId: id, ownerUserId: id });
+
+const checkoutCompletedSchema = z.object({
+  checkoutId: id,
+  organizationId: id,
+  lineCount: z.int().min(1),
+  orders: z.array(z.object({ paymentMethod: z.string().min(1) })).min(1),
+});
+
+const quoteAcceptedSchema = z.object({
+  quoteId: id,
+  requestId: id,
+  organizationId: id,
+  sellerId: id,
+  orderId: id,
+  paymentMethod: z.string().min(1),
+  lineCount: z.int().min(1),
+});
+
 export interface Name {
   readonly languageCode: string;
   readonly name: string;
@@ -241,6 +284,23 @@ export type Projection =
   | { readonly kind: 'seller'; readonly seller: SellerCopy }
   | { readonly kind: 'product'; readonly product: ProductCopy }
   | { readonly kind: 'category'; readonly category: CategoryCopy }
+  | { readonly kind: 'user_registered'; readonly user: RegisteredUser }
+  | { readonly kind: 'user_erased'; readonly userId: string }
+  | {
+      readonly kind: 'organization_created';
+      readonly organizationId: string;
+      readonly ownerUserId: string;
+    }
+  | {
+      readonly kind: 'checkout_completed';
+      readonly checkout: CompletedCheckout;
+      readonly actorUserId: string | null;
+    }
+  | {
+      readonly kind: 'quote_accepted';
+      readonly quote: AcceptedQuote;
+      readonly actorUserId: string | null;
+    }
   | { readonly kind: 'none' };
 
 export type ClaimStepKind = 'resolved' | 'disputed' | 'withdrawn' | 'closed';
@@ -329,6 +389,44 @@ export function projectionOf(event: ArchivedEvent): Projection {
         mergedIntoId: product.mergedIntoId ?? null,
         names: namesOf(product.translations),
       },
+    };
+  }
+  if (type === 'identity.UserRegistered') {
+    const user = parse(userRegisteredSchema, event);
+    return {
+      kind: 'user_registered',
+      user: {
+        userId: user.userId,
+        method: user.method,
+        platform: user.platform,
+        language: user.preferredLanguage,
+        firstTouch: user.firstTouch ?? null,
+      },
+    };
+  }
+  if (type === 'identity.UserErased') {
+    return { kind: 'user_erased', userId: parse(userErasedSchema, event).userId };
+  }
+  if (type === 'organizations.OrganizationCreated') {
+    const created = parse(organizationCreatedSchema, event);
+    return {
+      kind: 'organization_created',
+      organizationId: created.organizationId,
+      ownerUserId: created.ownerUserId,
+    };
+  }
+  if (type === 'checkout.CheckoutCompleted') {
+    return {
+      kind: 'checkout_completed',
+      checkout: parse(checkoutCompletedSchema, event),
+      actorUserId: event.actorUserId,
+    };
+  }
+  if (type === 'quotes.QuoteAccepted') {
+    return {
+      kind: 'quote_accepted',
+      quote: parse(quoteAcceptedSchema, event),
+      actorUserId: event.actorUserId,
     };
   }
   if (type === 'catalog.CatalogTermUpdated') {

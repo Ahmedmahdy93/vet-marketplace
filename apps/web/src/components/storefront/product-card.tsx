@@ -12,10 +12,12 @@ interface ProductCardProps {
   offers?: OfferSummary | undefined;
   /** The buyer's governorate's name, when chosen, for the "not delivered there" line. */
   region?: string | undefined;
+  /** Its place in a list of results, counted from 1 across pages, for search analytics. */
+  position?: number | undefined;
 }
 
 /** One product in a grid: image, brand, name, pack size and, when known, the best price. */
-export function ProductCard({ product, offers, region }: ProductCardProps) {
+export function ProductCard({ product, offers, region, position }: ProductCardProps) {
   const t = useTranslations('catalog.product');
   const o = useTranslations('offers');
   const locale = useLocale();
@@ -24,6 +26,8 @@ export function ProductCard({ product, offers, region }: ProductCardProps) {
     <li className="group min-w-0">
       <Link
         href={publicProductPath(product.slug)}
+        data-product-id={product.id}
+        data-position={position}
         className="flex h-full flex-col overflow-hidden rounded-xl border bg-card transition-colors hover:border-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <div className="flex aspect-square items-center justify-center bg-muted">

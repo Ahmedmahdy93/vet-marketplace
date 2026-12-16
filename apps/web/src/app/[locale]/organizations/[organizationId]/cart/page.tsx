@@ -235,6 +235,8 @@ export default async function CartPage({ params, searchParams }: PageProps) {
                         minQuantity={line.minOrderQuantity}
                         orderable={line.orderable}
                         productName={lineName(line)}
+                        productId={line.productId}
+                        offerId={line.offerId}
                         action={changeQuantity.bind(null, locale, organization.id, line.id)}
                         remove={removeLine.bind(null, locale, organization.id, line.id)}
                       />
@@ -316,6 +318,8 @@ export default async function CartPage({ params, searchParams }: PageProps) {
               addressId={cart.addressId}
               idempotencyKey={crypto.randomUUID()}
               canCheckOut={cart.canCheckOut}
+              organizationId={organization.id}
+              lineCount={cart.groups.reduce((count, group) => count + group.lines.length, 0)}
               action={placeOrders.bind(
                 null,
                 locale,

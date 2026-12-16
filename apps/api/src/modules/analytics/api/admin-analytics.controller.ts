@@ -10,6 +10,7 @@ import {
   type ReportsRepository,
 } from '../application/ports.js';
 import { Projector } from '../application/projector.js';
+import { SinkRelay } from '../application/sink-relay.js';
 import { statusBody } from './bodies.js';
 import { AnalyticsStatusResponse, ReplayResponse } from './schemas.js';
 
@@ -25,6 +26,7 @@ export class AdminAnalyticsController {
 
   constructor(
     private readonly projector: Projector,
+    private readonly sink: SinkRelay,
     @Inject(REPORTS_REPOSITORY) private readonly reports: ReportsRepository,
     @Inject(PROJECTION_QUEUE) private readonly queue: ProjectionQueue,
   ) {}
@@ -34,12 +36,16 @@ export class AdminAnalyticsController {
   @ApiOperation({
     summary: "Analytics' projection and nightly checks",
     description:
-      'The events stored and not projected yet, those that failed every try (the newest 20 with their error), and the latest run of each nightly check: the orders placed and closed the day before against Orders, store by store, and the statements of the month before against Commission, with every gap found.',
+      'The events stored and not projected yet, those that failed every try (the newest 20 with their error), the latest run of each nightly check (the orders placed and closed the day before against Orders, store by store, and the statements of the month before against Commission, with every gap found), and the server events waiting for PostHog or refused by it.',
   })
   @ApiOkResponse({ description: 'The status.', standardSchema: AnalyticsStatusResponse })
   async status(): Promise<z.infer<typeof AnalyticsStatusResponse>> {
-    const [status, runs] = await Promise.all([this.projector.status(), this.reports.latestRuns()]);
-    return statusBody(status, runs);
+    const [status, runs, sink] = await Promise.all([
+      this.projector.status(),
+      this.reports.latestRuns(),
+      this.sink.status(),
+    ]);
+    return statusBody(status, runs, { ...sink, enabled: this.sink.enabled });
   }
 
   @Post('replays')

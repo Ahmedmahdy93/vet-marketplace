@@ -591,9 +591,9 @@ Owner and store reports read an `analytics` schema that Analytics builds from th
 events, never from their tables (architecture doc, "Analytics").
 
 - The inbox (`infrastructure/on-any-event.ts`, `@Subscribes({ consumer: 'analytics', events: '*' })`)
-  stores every event but the transient ones (`search.SearchPerformed`) in
-  `analytics.domain_events` by its id, in the consumer's transaction, and does nothing more: a
-  projection that fails never holds the queue up, and checkout never waits for Analytics.
+  stores every event but the transient ones in `analytics.domain_events` by its id, in the
+  consumer's transaction, and does nothing more: a projection that fails never holds the queue up,
+  and checkout never waits for Analytics. `search.SearchPerformed` is counted instead (below).
 - The projector (`application/projector.ts`, the worker job `analytics.project` every minute, one
   run at a time) projects the stored events oldest first, each in its own transaction under a row
   lock (`FOR UPDATE SKIP LOCKED`), and sets `projected_at`. A failure rolls the projection back and
@@ -639,7 +639,54 @@ events, never from their tables (architecture doc, "Analytics").
   each comparison with its gaps in `analytics.reconciliation_runs` and tells Sentry of any gap.
 - Retention (`application/archive-retention.ts`, `analytics.retention` at 04:50 Cairo time):
   projected events older than 25 months are deleted in batches; the facts stay as long as their
-  orders.
+  orders. The consumer's `processed_events` rows go after 35 days (no delivery repeats after
+  that), flush records after 7 days and server-event rows no longer pending after 30 days.
+
+## Analytics: product views, searches, first touch and PostHog
+
+Two counters keep nothing about a person, so they run before consent (architecture doc,
+"Analytics"); PostHog gets only what people who accepted analytics do.
+
+- Product views: `POST /v1/product-views { productId }` (`api/product-views.controller.ts`) is
+  public and anonymous: it reads and sets no cookie or token, answers 204 to any well-formed body whether it counted or not, drops
+  known bots and requests that name no browser (`isCountedVisit`, isbot) and takes 60 a minute
+  from one address. A view is one `HINCRBY` on the Cairo day's hash in Redis
+  (`infrastructure/redis-view-counter.ts`, keys under `JOBS_PREFIX`, at most 100,000 products a
+  day, kept 3 days); a Redis failure loses the view and logs a warning. Every five minutes the
+  worker job `analytics.views_flush` (`ViewFlush`) seals each recent day's hash under a flush id
+  (`RENAME`), adds it to `analytics.product_view_counts` with its `view_flushes` row in one
+  transaction, and only then deletes it in Redis: a run that stops half way leaves sealed hashes the
+  next run finds, and a flush id the database already has is only deleted. Ids the products copy
+  does not know are dropped and counted on the flush. The web app's beacon posts to the same path
+  on its own host and a Next.js route handler forwards it (see the web app).
+- Searches: the consumer counts `search.SearchPerformed` into `analytics.search_term_counts` by
+  Cairo day, language and term (`searchCountOf`): the first page only, the term scrubbed again
+  (`scrubSearchTerm` from `@vet/analytics-events`, shared with Search and the web app), and the
+  searches that found nothing. A redelivery counts nothing more (the consumer's processed row).
+- First touch: the web app sends `X-First-Touch` (`v=1&s=&m=&c=&r=`, `serializeFirstTouch`) with
+  sign-up, Google, Apple and SMS sign-in once the visitor accepted analytics; Identity re-scrubs it
+  (`parseFirstTouch`) into `identity.UserRegistered.firstTouch`. Analytics keeps it in
+  `user_first_touch` (all four values null is a direct visit; no row, nothing was sent), copies the
+  owner's to `organization_first_touch` on `organizations.OrganizationCreated`, deletes the
+  person's on `identity.UserErased`, and `revenue_by_channel_monthly` sums the GMV of placed orders
+  by the organization's source, medium and campaign (`(direct)`, `referral` with the referring
+  domain, `(unknown)` without a first touch).
+- PostHog server events (`domain/sink.ts`, `application/sink-relay.ts`): the projections of
+  `identity.UserRegistered`, `checkout.CheckoutCompleted` (with an actor) and
+  `quotes.QuoteAccepted` queue a row in `analytics.sink_events` keyed by the domain event's id
+  (`user_registered`, `checkout_completed`, `quote_accepted`: ids, codes and counts, never an
+  amount), and `identity.UserErased` skips the person's pending rows and queues a `delete_person`.
+  The worker job `analytics.sink` (every minute) sends them oldest first outside any transaction:
+  a person whose consent records do not grant analytics (`Consents.isGranted`, asked each time) is
+  skipped, a request PostHog refuses (400, 413, 422) fails for good and Sentry hears of it, and any
+  other failure waits (5 s doubling to 30 min) and ends the run; Sentry hears after the tenth try.
+  `ANALYTICS_SINK` is `none` (rows skipped as `sink_off`), `console` or `posthog`
+  (`infrastructure/posthog-sink.ts`: fetch to `/i/v0/e/` with the event id as PostHog's `uuid` and
+  GeoIP off; deletions through the persons bulk-delete API with a `person:write` key). The status
+  route shows the pending and failed rows as `serverEvents`.
+- Store reports count each product's page views (`views` in the top products, a merged
+  duplicate's under the product it went into); `product_views_daily` and `search_terms_daily` are
+  the views Metabase reads.
 
 ## Files
 

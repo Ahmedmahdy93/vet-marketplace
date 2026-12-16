@@ -269,7 +269,7 @@
   },
   "consent": {
     "title": "Privacy and cookies",
-    "text": "We use cookies the site needs to work. With your consent, we also use anonymous analytics to improve it.",
+    "text": "We use cookies the site needs to work. With your consent, we also measure how the site is used with PostHog, an analytics service that processes the data in the EU (Germany). It never receives your name, phone number or address.",
     "accept": "Allow analytics",
     "reject": "Only what is necessary"
   },

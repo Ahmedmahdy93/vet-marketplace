@@ -79,6 +79,7 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Everything but Next internals, the health route and files with an extension.
-  matcher: '/((?!api|_next|_vercel|.*\\..*).*)',
+  // Everything but Next internals, the health route, the API's paths this app forwards (the
+  // product-view beacon) and files with an extension.
+  matcher: '/((?!api|v1/|_next|_vercel|.*\\..*).*)',
 };

@@ -1,3 +1,4 @@
+import { scrubSearchTerm } from '@vet/analytics-events';
 import { DomainError } from '@vet/contracts';
 import { fallbackOrder, pickTranslation } from '@vet/i18n';
 import { Money } from '@vet/money';
@@ -10,7 +11,6 @@ import {
   MAX_QUERY_LENGTH,
   MIN_FUZZY_LENGTH,
   scriptOf,
-  scrubSearchTerm,
   tsqueryOf,
 } from '../domain/query.js';
 import type { SearchLexicon } from './lexicon.js';

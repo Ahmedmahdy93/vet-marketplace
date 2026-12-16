@@ -65,6 +65,12 @@ function nextSequence(sequenceNumber: number): RawBuilder<string> {
 }
 
 /** `analytics.domain_events`: stored once by event id, projected in the order events happened. */
+/** The user id of an event's stored actor (`{ userId }`), null for the system. */
+function actorUserIdOf(actor: unknown): string | null {
+  if (typeof actor !== 'object' || actor === null || !('userId' in actor)) return null;
+  return typeof actor.userId === 'string' ? actor.userId : null;
+}
+
 export class KyselyArchiveRepository implements ArchiveRepository {
   constructor(private readonly db: ModuleDatabase<DB>) {}
 
@@ -108,7 +114,7 @@ export class KyselyArchiveRepository implements ArchiveRepository {
   async lockWaiting(eventId: string): Promise<ArchivedEvent | undefined> {
     const row = await this.db.query
       .selectFrom('domainEvents')
-      .select(['eventId', 'eventType', 'sequenceNumber', 'occurredAt', 'payload'])
+      .select(['eventId', 'eventType', 'sequenceNumber', 'occurredAt', 'payload', 'actor'])
       .where('eventId', '=', eventId)
       .where('projectedAt', 'is', null)
       .forUpdate()
@@ -121,6 +127,7 @@ export class KyselyArchiveRepository implements ArchiveRepository {
       sequenceNumber: Number(row.sequenceNumber),
       occurredAt: row.occurredAt,
       payload: row.payload,
+      actorUserId: actorUserIdOf(row.actor),
     };
   }
 
@@ -641,6 +648,27 @@ export class KyselyReportsRepository implements ReportsRepository {
       quantity: row.quantity,
       gmv: moneyOf(row.gmv),
     }));
+  }
+
+  async productViews(
+    productIds: readonly string[],
+    period: ReportPeriod,
+  ): Promise<ReadonlyMap<string, number>> {
+    const views = new Map<string, number>();
+    if (productIds.length === 0) return views;
+    // A merged duplicate's views count under the product it went into, as its sales do.
+    const productId = sql<string>`coalesce(p.merged_into_id, v.product_id)`;
+    const rows = await this.db.query
+      .selectFrom('productViewsDaily as v')
+      .leftJoin('products as p', 'p.productId', 'v.productId')
+      .select([productId.as('productId'), sql<string>`sum(v.views)`.as('views')])
+      .where('v.day', '>=', dateOf(period.from))
+      .where('v.day', '<=', dateOf(period.to))
+      .where(productId, 'in', [...productIds])
+      .groupBy(productId)
+      .execute();
+    for (const row of rows) views.set(row.productId, Number(row.views));
+    return views;
   }
 
   async productNames(productIds: readonly string[]): Promise<ReadonlyMap<string, readonly Name[]>> {

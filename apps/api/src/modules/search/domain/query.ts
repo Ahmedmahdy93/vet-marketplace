@@ -1,3 +1,5 @@
+import { asciiDigits, isBarcode } from '@vet/analytics-events';
+
 /** Longest query the search accepts; the rest is cut, not refused. */
 export const MAX_QUERY_LENGTH = 120;
 /** Words of a query that take part in the search; the rest are ignored. */
@@ -20,26 +22,6 @@ export function scriptOf(text: string): Script {
   const latin = text.match(LATIN_LETTERS)?.length ?? 0;
   if (arabic === 0 && latin === 0) return 'other';
   return arabic >= latin ? 'arabic' : 'latin';
-}
-
-const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-const PERSIAN_DIGITS = '۰۱۲۳۴۵۶۷۸۹';
-
-/** The same text with Arabic-Indic and Persian digits as ASCII digits. */
-export function asciiDigits(text: string): string {
-  return text.replace(/[٠-٩۰-۹]/gu, (digit) => {
-    const index = ARABIC_DIGITS.indexOf(digit);
-    return String(index === -1 ? PERSIAN_DIGITS.indexOf(digit) : index);
-  });
-}
-
-/**
- * Whether digits alone are a GTIN barcode: 8, 12, 13 or 14 of them, and not an Egyptian mobile
- * number (11 digits from 01, or 12 from the country code 20), which must never be kept.
- */
-export function isBarcode(digits: string): boolean {
-  if (!/^[0-9]{8}$|^[0-9]{12,14}$/u.test(digits)) return false;
-  return !(digits.length === 12 && digits.startsWith('20'));
 }
 
 /** The query as a GTIN barcode when it is only that, else null. */
@@ -91,31 +73,4 @@ export function tsqueryOf(stems: readonly string[], lexicon: QueryLexicon): stri
       return `(${alternatives.map((alternative) => lexeme(alternative, prefix)).join(' | ')})`;
     })
     .join(' & ');
-}
-
-const DIACRITICS = /[ً-ْٰـ]/gu;
-const EMAIL = /[^\s@]+@[^\s@]+\.[^\s@]+/u;
-const DIGIT_RUN = /[0-9][0-9\s().-]{4,}[0-9]/u;
-
-/**
- * A search term as the analytics counters may keep it (architecture doc, "Analytics"): trimmed,
- * lower-cased, Arabic letter forms unified. Null for a term over 100 characters or holding an
- * email, a phone number, or a run of 6 or more digits that is not a whole barcode.
- */
-export function scrubSearchTerm(term: string): string | null {
-  const unified = asciiDigits(term.normalize('NFC'))
-    .trim()
-    .replaceAll(/\s+/gu, ' ')
-    .toLowerCase()
-    .replaceAll(DIACRITICS, '')
-    .replaceAll(/[أإآٱ]/gu, 'ا')
-    .replaceAll('ة', 'ه')
-    .replaceAll('ى', 'ي');
-  if (unified === '' || unified.length > 100) return null;
-  if (EMAIL.test(unified)) return null;
-  if (isBarcode(unified)) return unified;
-  const digitsOnly = unified.replaceAll(/[^0-9]/gu, '');
-  if (DIGIT_RUN.test(unified) && digitsOnly.length >= 6) return null;
-  if (/[0-9]{6,}/u.test(unified)) return null;
-  return unified;
 }

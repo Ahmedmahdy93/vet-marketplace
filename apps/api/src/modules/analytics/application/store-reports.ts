@@ -18,6 +18,11 @@ export interface TopProduct extends ProductSales {
   /** The product's name in the reader's language, else the default, else any; null without a copy. */
   readonly name: string | null;
   readonly language: string | null;
+  /**
+   * Views of the product's page in the period (architecture doc, "Analytics": product page views
+   * against their orders). The page is shared, so every store selling the product sees the same.
+   */
+  readonly views: number;
 }
 
 export interface TopProducts {
@@ -51,15 +56,22 @@ export class StoreReports {
     const period = reportPeriod(query, cairoDay(now));
     const limit = Math.min(query.limit ?? DEFAULT_TOP_PRODUCTS, MAX_TOP_PRODUCTS);
     const sales = await this.reports.topProducts(sellerId, period, limit);
-    const [names, order] = await Promise.all([
-      this.reports.productNames(sales.map((product) => product.productId)),
+    const productIds = sales.map((product) => product.productId);
+    const [names, views, order] = await Promise.all([
+      this.reports.productNames(productIds),
+      this.reports.productViews(productIds, period),
       this.languages.order(language),
     ]);
     return {
       period,
       products: sales.map((product) => {
         const name = pickTranslation(names.get(product.productId) ?? [], order);
-        return { ...product, name: name?.name ?? null, language: name?.languageCode ?? null };
+        return {
+          ...product,
+          name: name?.name ?? null,
+          language: name?.languageCode ?? null,
+          views: views.get(product.productId) ?? 0,
+        };
       }),
     };
   }

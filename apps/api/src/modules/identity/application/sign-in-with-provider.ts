@@ -108,6 +108,7 @@ export class SignInWithProvider {
         hasPhone: false,
         preferredLanguage: user.preferredLanguage,
         platform: client.platform,
+        firstTouch: client.firstTouch,
       },
     });
     return user;
