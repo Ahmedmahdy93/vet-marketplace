@@ -1,7 +1,9 @@
 # Local services for development. Start with: pnpm db:up (PostgreSQL 18, Redis, S3 stand-in)
+# Images come from ECR Public's mirrors (Docker's official images, LocalStack's own), which
+# need no sign-in and are not rate-limited like anonymous Docker Hub pulls.
 services:
   postgres:
-    image: postgres:18
+    image: public.ecr.aws/docker/library/postgres:18
     environment:
       POSTGRES_USER: vet
       POSTGRES_PASSWORD: vet
@@ -17,7 +19,7 @@ services:
       timeout: 3s
       retries: 10
   redis:
-    image: redis:8
+    image: public.ecr.aws/docker/library/redis:8
     # BullMQ needs noeviction so queued jobs are never dropped.
     command: ['redis-server', '--maxmemory-policy', 'noeviction']
     ports:
@@ -30,7 +32,7 @@ services:
   # S3 stand-in for product images and documents (LocalStack's free S3). docker/localstack/init-s3.sh
   # creates the vet-uploads-local bucket with open CORS when the container is ready.
   s3:
-    image: localstack/localstack:4
+    image: public.ecr.aws/localstack/localstack:4
     environment:
       SERVICES: s3
     ports:

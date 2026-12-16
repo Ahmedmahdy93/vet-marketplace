@@ -1,10 +1,9 @@
-# syntax=docker/dockerfile:1.7
 # The API and worker image. Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t vet/api .
 # CI builds it for linux/arm64 (Fargate on Graviton). The build stage runs on the builder's own
 # architecture, since everything it produces is JavaScript; only the runtime stage is arm64.
 
-FROM --platform=$BUILDPLATFORM node:26-alpine AS build
+FROM --platform=$BUILDPLATFORM public.ecr.aws/docker/library/node:26-alpine AS build
 # Node 25+ ships no Corepack: install the pnpm pinned in package.json.
 RUN npm install --global pnpm@12.26.0
 WORKDIR /repo
@@ -16,7 +15,7 @@ RUN pnpm install --prod --frozen-lockfile --filter "@vet/api..."
 # The Amazon RDS certificate bundle, so the API verifies the database's certificate (DB_SSL_CA_FILE).
 ADD --chmod=644 https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem /rds-global-bundle.pem
 
-FROM node:26-alpine AS runtime
+FROM public.ecr.aws/docker/library/node:26-alpine AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=build /rds-global-bundle.pem /app/rds-global-bundle.pem

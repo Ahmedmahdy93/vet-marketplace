@@ -155,6 +155,15 @@ Optional, whenever ready:
   sign in with Google and finish Metabase's setup: the first person through creates the admin
   account. Then load the owner metrics as `apps/metabase/README.md` ("Production") describes.
 
+- Docker Hub sign-in: every image CI pulls comes from ECR Public's mirrors (Docker's official
+  images, LocalStack's and Liquibase's own), except Metabase, which is published only on Docker
+  Hub. Docker Hub refuses anonymous pulls from GitHub's shared runners at times (429 Too Many
+  Requests), which fails the Metabase check and the images job. If that keeps happening, create a
+  free Docker Hub account with a read-only personal access token and set the repository variable
+  `DOCKERHUB_USERNAME` and the Actions secret `DOCKERHUB_TOKEN` (only CI pulls with it, so this
+  one credential is kept in GitHub rather than Secrets Manager); CI then signs in before those
+  two steps.
+
 ## How a deploy runs
 
 `scripts/deploy.sh <env> <tag>` (the CI deploy jobs call it; it needs the AWS CLI, `jq`, pnpm):
