@@ -153,6 +153,8 @@ export interface OrdersRepository {
   list(filter: StaffOrderFilter): Promise<readonly Order[]>;
   /** The orders' lines with their names, by position. */
   linesOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, readonly OrderLine[]>>;
+  /** Lines by id with their names; an unknown id is left out. */
+  linesById(lineIds: readonly string[]): Promise<ReadonlyMap<string, OrderLine>>;
   /** The order_totals view. */
   totalsOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, OrderTotals>>;
   /** Oldest first. */

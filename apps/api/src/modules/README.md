@@ -267,6 +267,9 @@ await this.uow.run(async () => {
 - Reads: buyers at `/v1/organizations/{id}/orders`, the seller's team at `/v1/sellers/{id}/orders`,
   staff at `/v1/admin/orders` (the orders desk). Each side sees only its own orders (404 otherwise);
   buyers never see the commission or the late flags, and only staff see who took each step.
+- Other modules read an order through `modules/orders/index.ts`: `OrderDirectory` (the frozen
+  names and who placed it, for messages) and `OrderLineDirectory` (the order's status, store,
+  delivery time and lines with their prices, names and commission, for claims).
 
 ### The order's life
 
@@ -435,6 +438,52 @@ so an accepted quote holds real stock.
   offer per item and its default fee; ops read everything at `/v1/admin/quote-requests`. An open
   quote whose time ran out reads `expired` before the job marks it.
 
+## Defect claims
+
+Returns are only for defective or expired packs, and the store that sold them answers. A member of
+the buyer's organization opens a claim (`claims.claims`, numbered from 1001) on packs of one line
+of a delivered order within the `claimWindowDays` setting (default 7) from the delivery: `defective`
+or `expired`, how many packs, what is wrong (kept with the language of its script) and one to
+`MAX_PHOTOS` (5) `claim_photo` uploads, checked with `head()` (422 `claims.photo_upload_missing` by
+pointer) and attached to one claim only (409 `claims.photo_already_attached`). The claim copies
+what it needs from the order (Orders' `OrderLineDirectory`: the organization's and store's names,
+the price paid, the line's commission percent), so it reads the same after the order closes. A line
+has one claim in progress at a time (a partial unique index, 409 `claims.claim_in_progress`) and
+its packs are claimed once: a withdrawn claim or a rejection that closed frees them (422
+`claims.quantity_too_large { available }`).
+
+| From                           | To          | Who                                                                                    |
+| ------------------------------ | ----------- | -------------------------------------------------------------------------------------- |
+| `open`                         | `withdrawn` | the buyer                                                                              |
+| `open`, `resolved`             | `resolved`  | the store's team: refund (at most packs × price paid), replace, or reject with reasons |
+| `open`                         | `disputed`  | the buyer, once the store's `ANSWER_DAYS` (3) passed with no answer (`answer_by`)      |
+| `resolved`                     | `disputed`  | the buyer, within `DISPUTE_DAYS` (7) of the store's latest answer (`dispute_by`)       |
+| `resolved`                     | `closed`    | the system, once `dispute_by` passed: the store's answer stands                        |
+| `open`, `resolved`, `disputed` | `closed`    | staff deciding, with a reason; the decision is final                                   |
+
+- Every step locks the claim, takes its `version` (409 `common.version_conflict`), refuses a step
+  its status does not allow (409 `claims.claim_not_open { status }`; a dispute too early or too
+  late answers 409 `claims.answer_window_open { days }` or `claims.dispute_window_closed { days }`),
+  writes a `claims.status_changes` row (append-only) and publishes
+  `claims.ClaimOpened|ClaimResolved|ClaimDisputed|ClaimWithdrawn|ClaimClosed` (aggregate `claim`,
+  sequence = version: ids, numbers, the store's name, kind, packs, the answer and its note, the
+  dispute's reason; never the description) and then `claims.AuditRecorded`
+  (`claim.resolved|disputed|decided|withdrawn|closed`).
+- A refund is a whole number of piastres above zero (422 `claims.invalid_amount`) and at most the
+  packs times the price paid (422 `claims.refund_too_large { maximum }`). Replacements and refunds
+  happen between the store and the buyer outside the platform: no order, stock or payment moves.
+- `claims.ClaimClosed` is the end of every claim that was answered, with the resolution, the refund,
+  who decided (`seller` when the answer stood, `staff`), the frozen commission percent and whether
+  the store is the platform's own; Commission turns a refund into an adjustment of the store's next
+  statement from it.
+- The worker job `claims.close` (every 15 minutes, `infrastructure/claim-jobs.ts`) closes answers
+  that stood (`ClaimClosing`, as the system); reads already show such a claim `closed`.
+- Reads (`ClaimReads`): the buyer's organization at `/v1/organizations/{id}/claims`, the store's
+  team at `/v1/sellers/{id}/claims`, ops at `/v1/admin/claims` (`status`, `sellerId`,
+  `organizationId`, `unanswered=true` for open claims past `answer_by`); each claim lists the
+  reader's `actions`, its photos (read through `.../photos/{photoId}/file-url`, signed for 5
+  minutes) and its history. Product names come from the order's frozen names by `Languages.order`.
+
 ## Files
 
 Files never pass through the API (see "Security", Files, in the architecture doc). A client first
@@ -550,6 +599,10 @@ and _which values_ it carries, staff decide _the words_.
   another store's quote); to the buyer (the member who asked, `Trigger.buyerUserId`, and the
   owners) `quote_submitted` (also for a new revision), `quote_declined` and `quote_withdrawn`. An
   accepted quote speaks through its order's `order_placed`; an expiry sends nothing.
+- The messages about defect claims: to the store's team `claim_opened` (with the Cairo day to
+  answer by), `claim_disputed` and `claim_withdrawn`; to the buyer (the member who opened the claim
+  and the owners) `claim_resolved` (the store's answer and the day to dispute it by); to both sides
+  `claim_decided` when staff decide. An answer that stood sends nothing more.
 - Texts are ICU messages (`intl-messageformat`), so counts use `plural` with Arabic's six forms.
   Staff edit them at `PUT /v1/admin/notifications/templates/{key}`; a text that does not compile or
   names a value the kind does not carry is refused, and an enabled template must be complete.
@@ -583,7 +636,7 @@ and _which values_ it carries, staff decide _the words_.
 | `orders`        | Orders, lines (price, tier, VAT, commission and product names frozen at checkout), status history, shipments                                                                 | OrderPlaced, OrderAccepted, OrderRejected, OrderShipped, OrderDelivered, OrderDeliveryFailed, OrderCancelled, OrderClosed, OrderOverdue, AuditRecorded      |
 | `payments`      | One payment per order (COD, InstaPay now; gateways later), InstaPay proofs and their review, confirmation, refunds, sellers' InstaPay addresses                              | PaymentOpened, PaymentConfirmed, PaymentFailed, PaymentRefundDue, PaymentRefunded, PaymentProofSubmitted, PaymentProofRejected, AuditRecorded               |
 | `quotes`        | Requests for quote, seller quotes on their own offers with revisions, expiry, conversion to order                                                                            | QuoteRequested, QuoteSubmitted, QuoteDeclined, QuoteWithdrawn, QuoteAccepted, QuoteRejected, QuoteExpired, QuoteCancelled                                   |
-| `claims`        | Defect and expiry claims, photos, resolution                                                                                                                                 | ClaimOpened, ClaimResolved                                                                                                                                  |
+| `claims`        | Defect and expiry claims, photos, the store's answer, disputes, staff decisions, status history                                                                              | ClaimOpened, ClaimResolved, ClaimDisputed, ClaimWithdrawn, ClaimClosed, AuditRecorded                                                                       |
 | `commission`    | Commission agreements and promo periods (append-only), commission calculation, monthly statements, adjustments, seller payments                                              | AuditRecorded, SettlementIssued, SettlementPaymentRecorded, SettlementOverdue                                                                               |
 | `notifications` | SMS, WhatsApp, email, later push; templates with one translation row per language; deliveries                                                                                | AuditRecorded                                                                                                                                               |
 | `platform`      | Feature switches, typed settings, regions (Egypt's governorates), languages, VAT rates per tax category, audit log                                                           | FeatureToggled, AuditRecorded                                                                                                                               |

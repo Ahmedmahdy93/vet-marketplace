@@ -337,6 +337,26 @@ export class KyselyOrdersRepository implements OrdersRepository {
       .orderBy('orderId')
       .orderBy('position')
       .execute();
+    for (const line of await this.withNames(rows)) {
+      const list = lines.get(line.orderId) ?? [];
+      list.push(line);
+      lines.set(line.orderId, list);
+    }
+    return lines;
+  }
+
+  async linesById(lineIds: readonly string[]): Promise<ReadonlyMap<string, OrderLine>> {
+    if (lineIds.length === 0) return new Map();
+    const rows = await this.db.query
+      .selectFrom('orderLines')
+      .selectAll()
+      .where('id', 'in', [...new Set(lineIds)])
+      .execute();
+    return new Map((await this.withNames(rows)).map((line) => [line.id, line]));
+  }
+
+  /** The lines with the product names they froze, in the rows' order. */
+  private async withNames(rows: readonly Selectable<OrderLines>[]): Promise<OrderLine[]> {
     const names = new Map<string, LineName[]>();
     if (rows.length > 0) {
       const translations = await this.db.query
@@ -355,12 +375,7 @@ export class KyselyOrdersRepository implements OrdersRepository {
         names.set(translation.orderLineId, list);
       }
     }
-    for (const row of rows) {
-      const list = lines.get(row.orderId) ?? [];
-      list.push(toLine(row, names.get(row.id) ?? []));
-      lines.set(row.orderId, list);
-    }
-    return lines;
+    return rows.map((row) => toLine(row, names.get(row.id) ?? []));
   }
 
   async totalsOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, OrderTotals>> {

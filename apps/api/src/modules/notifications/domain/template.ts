@@ -75,6 +75,7 @@ export interface MessageKind {
 const STORE = { storeName: 'Nile Vet Supplies' };
 const CLINIC = { organizationName: 'Maadi Vet Clinic' };
 const ORDER = { orderNumber: '1042-1' };
+const PRODUCT = { productName: 'Drontal Plus 20 tablets' };
 
 /**
  * The messages the platform sends (the code decides when, staff decide the words): one row of
@@ -258,6 +259,83 @@ export const MESSAGE_KINDS = {
   quote_withdrawn: {
     params: ['requestNumber', 'storeName'],
     sample: { ...STORE, requestNumber: '1001' },
+  },
+
+  // Claims on defective or expired packs: to the store's team when a buyer opens, disputes or
+  // withdraws one; to the buyer (the member who opened it and the owners) when the store answers;
+  // to both when staff decide. An answer that stands sends nothing more.
+  claim_opened: {
+    params: [
+      'claimNumber',
+      'orderNumber',
+      'organizationName',
+      'productName',
+      'kind',
+      'quantity',
+      'answerBy',
+    ],
+    dates: ['answerBy'],
+    sample: {
+      ...ORDER,
+      ...CLINIC,
+      ...PRODUCT,
+      claimNumber: '1001',
+      kind: 'defective',
+      quantity: 2,
+      answerBy: '2027-01-17',
+    },
+  },
+  claim_resolved: {
+    params: [
+      'claimNumber',
+      'orderNumber',
+      'storeName',
+      'productName',
+      'resolution',
+      'refundAmount',
+      'hasNote',
+      'note',
+      'disputeBy',
+    ],
+    amounts: ['refundAmount'],
+    dates: ['disputeBy'],
+    sample: {
+      ...ORDER,
+      ...STORE,
+      ...PRODUCT,
+      claimNumber: '1001',
+      resolution: 'refund',
+      refundAmount: '240.00',
+      hasNote: 'yes',
+      note: 'The transfer goes out today',
+      disputeBy: '2027-01-24',
+    },
+  },
+  claim_disputed: {
+    params: ['claimNumber', 'orderNumber', 'organizationName', 'productName', 'reason'],
+    sample: {
+      ...ORDER,
+      ...CLINIC,
+      ...PRODUCT,
+      claimNumber: '1001',
+      reason: 'The refund does not cover both packs',
+    },
+  },
+  claim_decided: {
+    params: ['claimNumber', 'orderNumber', 'productName', 'resolution', 'refundAmount', 'reason'],
+    amounts: ['refundAmount'],
+    sample: {
+      ...ORDER,
+      ...PRODUCT,
+      claimNumber: '1001',
+      resolution: 'refund',
+      refundAmount: '240.00',
+      reason: 'The photos show both packs expired on delivery',
+    },
+  },
+  claim_withdrawn: {
+    params: ['claimNumber', 'orderNumber', 'organizationName', 'productName'],
+    sample: { ...ORDER, ...CLINIC, ...PRODUCT, claimNumber: '1001' },
   },
 } as const satisfies Record<string, MessageKind>;
 
