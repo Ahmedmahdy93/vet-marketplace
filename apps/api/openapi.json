@@ -15100,6 +15100,835 @@
         "summary": "The best offer per product",
         "tags": ["Offers"]
       }
+    },
+    "/v1/search": {
+      "get": {
+        "description": "Published products that match the words, in Arabic or English, with spelling variants, stop words and synonyms handled, or a whole barcode; narrowed by category (with its sub-categories), brand, manufacturer, species, availability and price. Each product carries the number of offers that pass for the governorate, the lowest price among them and whether any has stock, plus the counts behind the filters. Text comes in the response language with the usual fallback. An unknown governorate answers 422 search.unknown_region.",
+        "operationId": "search.find",
+        "parameters": [
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "description": "Words in Arabic or English, in any spelling of the Arabic letters, or a whole barcode. Without it the filters alone decide.",
+            "schema": {
+              "description": "Words in Arabic or English, in any spelling of the Arabic letters, or a whole barcode. Without it the filters alone decide.",
+              "type": "string",
+              "maxLength": 120
+            }
+          },
+          {
+            "name": "categoryId",
+            "required": false,
+            "in": "query",
+            "description": "A category; a top-level one includes its sub-categories.",
+            "schema": {
+              "description": "A category; a top-level one includes its sub-categories.",
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "brandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "manufacturerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "speciesCode",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z0-9_]+$"
+            }
+          },
+          {
+            "name": "regionCode",
+            "required": false,
+            "in": "query",
+            "description": "The buyer's governorate: offers count only when a seller delivers there. Without it, every live offer counts.",
+            "schema": {
+              "description": "The buyer's governorate: offers count only when a seller delivers there. Without it, every live offer counts.",
+              "type": "string",
+              "pattern": "^EG-[A-Z]{1,3}$"
+            }
+          },
+          {
+            "name": "availability",
+            "required": false,
+            "in": "query",
+            "description": "available: only products with at least one offer that passes.",
+            "schema": {
+              "default": "all",
+              "description": "available: only products with at least one offer that passes.",
+              "type": "string",
+              "enum": ["all", "available"]
+            }
+          },
+          {
+            "name": "minPrice",
+            "required": false,
+            "in": "query",
+            "description": "The lowest \"from\" price, inclusive.",
+            "schema": {
+              "description": "The lowest \"from\" price, inclusive.",
+              "$ref": "#/components/schemas/Money"
+            }
+          },
+          {
+            "name": "maxPrice",
+            "required": false,
+            "in": "query",
+            "description": "The highest \"from\" price, inclusive.",
+            "schema": {
+              "description": "The highest \"from\" price, inclusive.",
+              "$ref": "#/components/schemas/Money"
+            }
+          },
+          {
+            "name": "sort",
+            "required": false,
+            "in": "query",
+            "description": "Default: relevance with words, newest without.",
+            "schema": {
+              "description": "Default: relevance with words, newest without.",
+              "type": "string",
+              "enum": ["relevance", "price_asc", "price_desc", "newest"]
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 24,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 48
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of products with facets.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchResult"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Search and browse products",
+        "tags": ["Search"]
+      }
+    },
+    "/v1/admin/search/stop-words/{language}": {
+      "get": {
+        "description": "Words a query ignores, such as \"for\" or \"و\", with the stem each becomes.",
+        "operationId": "adminSearch.stopWords",
+        "parameters": [
+          {
+            "name": "language",
+            "required": true,
+            "in": "path",
+            "description": "A language code from GET /v1/languages.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z]{2}$",
+              "description": "A language code from GET /v1/languages."
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopWords"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The stop words of a language",
+        "tags": ["AdminSearch"]
+      },
+      "put": {
+        "description": "The whole list at once; queries use the new list within a minute. An unknown language answers 422 search.unknown_language. Audited.",
+        "operationId": "adminSearch.replaceStopWords",
+        "parameters": [
+          {
+            "name": "language",
+            "required": true,
+            "in": "path",
+            "description": "A language code from GET /v1/languages.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z]{2}$",
+              "description": "A language code from GET /v1/languages."
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "words": {
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "description": "The whole list; words that normalise to the same stem count once."
+                  }
+                },
+                "required": ["words"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The list as stored.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StopWords"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Replace the stop words of a language",
+        "tags": ["AdminSearch"]
+      }
+    },
+    "/v1/admin/search/synonyms": {
+      "get": {
+        "description": "Oldest first. A query with a word of a group also matches the other words.",
+        "operationId": "adminSearch.synonyms",
+        "parameters": [
+          {
+            "name": "language",
+            "required": true,
+            "in": "query",
+            "description": "A language code from GET /v1/languages.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-z]{2}$",
+              "description": "A language code from GET /v1/languages."
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The groups.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/SynonymGroup"
+                      }
+                    }
+                  },
+                  "required": ["groups"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The synonym groups of a language",
+        "tags": ["AdminSearch"]
+      },
+      "post": {
+        "description": "Two or more words of one language. A word already in another group answers 409 search.synonym_conflict; a word with nothing to index (punctuation only, or a stop-word-like particle) answers 422 search.invalid_word. Audited.",
+        "operationId": "adminSearch.createSynonyms",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "language": {
+                    "type": "string",
+                    "pattern": "^[a-z]{2}$",
+                    "description": "A language code from GET /v1/languages."
+                  },
+                  "words": {
+                    "minItems": 2,
+                    "maxItems": 500,
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 60
+                    },
+                    "description": "Words a buyer may use for one another; a query with any of them matches products named with the others. A word belongs to one group per language."
+                  }
+                },
+                "required": ["language", "words"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The group.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SynonymGroup"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add a synonym group",
+        "tags": ["AdminSearch"]
+      }
+    },
+    "/v1/admin/search/synonyms/{groupId}": {
+      "delete": {
+        "description": "Audited.",
+        "operationId": "adminSearch.deleteSynonyms",
+        "parameters": [
+          {
+            "name": "groupId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Removed."
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a synonym group",
+        "tags": ["AdminSearch"]
+      }
+    },
+    "/v1/admin/search/rebuild": {
+      "post": {
+        "description": "Reads every term, product and offer again through their modules and rewrites the documents, in the background. For after a change to the normaliser or a lost event; a request while one is queued joins it.",
+        "operationId": "adminSearch.rebuildIndex",
+        "parameters": [
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "Queued.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "queued": {
+                      "type": "boolean",
+                      "enum": [true]
+                    }
+                  },
+                  "required": ["queued"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Rebuild the search index",
+        "tags": ["AdminSearch"]
+      }
     }
   },
   "info": {
@@ -17010,6 +17839,283 @@
         "required": ["code", "name"],
         "additionalProperties": false
       },
+      "SearchFacets": {
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["id", "name", "slug", "count"],
+              "additionalProperties": false
+            }
+          },
+          "brands": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["id", "name", "slug", "count"],
+              "additionalProperties": false
+            }
+          },
+          "species": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": ["code", "name", "count"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["categories", "brands", "species"],
+        "additionalProperties": false,
+        "description": "How the matching products spread over categories, brands and species, for the filters."
+      },
+      "SearchResult": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": ["string", "null"]
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "description": "A language code from GET /v1/languages."
+          },
+          "sort": {
+            "type": "string",
+            "enum": ["relevance", "price_asc", "price_desc", "newest"]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "page": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "pageCount": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "slug": {
+                  "type": "string",
+                  "description": "The address in `language`."
+                },
+                "language": {
+                  "type": "string",
+                  "pattern": "^[a-z]{2}$",
+                  "description": "The language of the text: the one asked for unless it fell back."
+                },
+                "image": {
+                  "description": "The main image, if any.",
+                  "type": ["string", "null"]
+                },
+                "category": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "slug": {
+                      "type": "string"
+                    }
+                  },
+                  "required": ["id", "name", "slug"],
+                  "additionalProperties": false
+                },
+                "brand": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "slug": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["id", "name", "slug"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pack": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "quantity": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "unitCode": {
+                          "type": "string"
+                        },
+                        "unitName": {
+                          "type": "string"
+                        }
+                      },
+                      "required": ["quantity", "unitCode", "unitName"],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "speciesCodes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "offers": {
+                  "type": "object",
+                  "properties": {
+                    "count": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "The offers that pass, in the governorate if given."
+                    },
+                    "fromPrice": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/components/schemas/Money"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ],
+                      "description": "The lowest unit price among them."
+                    },
+                    "inStock": {
+                      "type": "boolean",
+                      "description": "Whether any of them has stock."
+                    }
+                  },
+                  "required": ["count", "fromPrice", "inStock"],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "slug",
+                "language",
+                "image",
+                "category",
+                "brand",
+                "pack",
+                "speciesCodes",
+                "offers"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "facets": {
+            "$ref": "#/components/schemas/SearchFacets"
+          }
+        },
+        "required": [
+          "query",
+          "language",
+          "sort",
+          "total",
+          "page",
+          "limit",
+          "pageCount",
+          "products",
+          "facets"
+        ],
+        "additionalProperties": false
+      },
       "Seller": {
         "type": "object",
         "properties": {
@@ -17518,6 +18624,74 @@
           }
         },
         "required": ["onHand", "reserved", "available", "lowStockThreshold", "averageCost"],
+        "additionalProperties": false
+      },
+      "StopWords": {
+        "type": "object",
+        "properties": {
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "description": "A language code from GET /v1/languages."
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "word": {
+                  "type": "string"
+                },
+                "stem": {
+                  "type": "string",
+                  "description": "What the word becomes in the index."
+                }
+              },
+              "required": ["word", "stem"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["language", "words"],
+        "additionalProperties": false
+      },
+      "SynonymGroup": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2}$",
+            "description": "A language code from GET /v1/languages."
+          },
+          "words": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "word": {
+                  "type": "string"
+                },
+                "stem": {
+                  "type": "string",
+                  "description": "What the word becomes in the index."
+                }
+              },
+              "required": ["word", "stem"],
+              "additionalProperties": false
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+          }
+        },
+        "required": ["id", "language", "words", "createdAt"],
         "additionalProperties": false
       },
       "TaxCategory": {

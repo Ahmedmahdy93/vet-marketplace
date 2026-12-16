@@ -33,6 +33,7 @@ import {
   TERMS_REPOSITORY,
   type TermsRepository,
 } from './application/ports.js';
+import { CatalogImages } from './application/catalog-images.js';
 import { CatalogProducts } from './application/products.js';
 import { CatalogTerms } from './application/terms.js';
 import type { DB } from './infrastructure/database.types.js';
@@ -82,6 +83,11 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
       inject: [STORAGE_CONFIG, OBJECT_STORAGE],
     },
     { provide: IMPORT_FILES, useExisting: OBJECT_STORAGE },
+    {
+      provide: CatalogImages,
+      useFactory: (urls: ImageUrls) => new CatalogImages(urls),
+      inject: [IMAGE_URLS],
+    },
     {
       provide: CatalogTerms,
       useFactory: (
@@ -165,6 +171,6 @@ import { KyselyTermsRepository } from './infrastructure/terms.repository.js';
       inject: [CatalogTerms, LANGUAGE_DIRECTORY, IMAGE_URLS],
     },
   ],
-  exports: [CatalogTerms, CatalogProducts],
+  exports: [CatalogTerms, CatalogProducts, CatalogImages],
 })
 export class CatalogModule {}

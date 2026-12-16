@@ -1,0 +1,20 @@
+# Personal data in the search schema and what erasure does to each column (architecture doc,
+# "Data protection"). The schema holds read copies of products, catalog terms and offers and the
+# documents built from them; the names are products', brands', manufacturers' and categories',
+# never a person's, so an erased account changes nothing here.
+columns:
+  documents.name:
+    erasure: keep
+    note: The product's name in the document's language, copied from Catalog.
+  documents.brand_name:
+    erasure: keep
+    note: The brand's name, a business's, copied from Catalog.
+  documents.manufacturer_name:
+    erasure: keep
+    note: The manufacturer's name, a business's, copied from Catalog.
+  product_translations.name:
+    erasure: keep
+    note: The product's name per language, copied from catalog.ProductUpdated.
+  term_translations.name:
+    erasure: keep
+    note: The name of a category, brand, manufacturer, species, active ingredient or pack unit per language, copied from catalog.CatalogTermUpdated.

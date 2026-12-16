@@ -1,0 +1,1736 @@
+{
+  "$comment": "Regression stand-in for the Phase 5 exit check (90% of 200 real search pairs). 53 bilingual products from the Phase 4 sample sheet and the queries buyers type, each with the product(s) expected in the top three. Run by test/search/search.db.test.ts. Known misses (3 of 107): a typo inside a three-letter word (trigrams cannot bridge it), a transliterated name in one script with a word in the other, and a word only a synonym could bridge.",
+  "brands": {
+    "Bayer": "باير",
+    "Zoetis": "زويتس",
+    "MSD Animal Health": "إم إس دي لصحة الحيوان",
+    "Elanco": "إلانكو",
+    "Boehringer Ingelheim": "بوهرينجر إنجلهايم",
+    "Virbac": "فيرباك",
+    "Ceva": "سيفا",
+    "Royal Canin": "رويال كانين",
+    "Hill's": "هيلز",
+    "Kruuse": "كروز",
+    "B. Braun": "بي. براون",
+    "Mindray": "مايندراي",
+    "Pharco": "فاركو",
+    "Adwia": "أدويا",
+    "EIPICO": "إيبيكو",
+    "Beaphar": "بيفار"
+  },
+  "manufacturers": {
+    "Bayer Animal Health GmbH": "باير لصحة الحيوان",
+    "Zoetis Inc.": "شركة زويتس",
+    "Intervet International": "إنترفيت الدولية",
+    "Elanco Animal Health": "إلانكو لصحة الحيوان",
+    "Boehringer Ingelheim Vetmedica": "بوهرينجر إنجلهايم فيتميديكا",
+    "Virbac S.A.": "فيرباك إس إيه",
+    "Ceva Santé Animale": "سيفا سانتيه أنيمال",
+    "Royal Canin SAS": "رويال كانين إس إيه إس",
+    "Hill's Pet Nutrition": "هيلز لتغذية الحيوانات الأليفة",
+    "Kruuse A/S": "كروز إيه/إس",
+    "Pharco Pharmaceuticals": "فاركو للأدوية",
+    "Adwia Pharmaceuticals": "أدويا للأدوية"
+  },
+  "ingredients": {
+    "Praziquantel": "برازيكوانتيل",
+    "Pyrantel": "بيرانتيل",
+    "Febantel": "فيبانتيل",
+    "Fipronil": "فيبرونيل",
+    "(S)-Methoprene": "ميثوبرين",
+    "Ivermectin": "إيفرمكتين",
+    "Amoxicillin": "أموكسيسيلين",
+    "Clavulanic acid": "حمض الكلافولانيك",
+    "Enrofloxacin": "إنروفلوكساسين",
+    "Oxytetracycline": "أوكسي تتراسيكلين",
+    "Meloxicam": "ميلوكسيكام",
+    "Vitamin A": "فيتامين أ",
+    "Vitamin D3": "فيتامين د3",
+    "Vitamin E": "فيتامين هـ",
+    "Selenium": "سيلينيوم",
+    "Calcium": "كالسيوم",
+    "Chlorhexidine": "كلورهيكسيدين",
+    "Ketoconazole": "كيتوكونازول",
+    "Albendazole": "ألبيندازول",
+    "Doxycycline": "دوكسيسيكلين"
+  },
+  "products": [
+    {
+      "key": "drontal-plus",
+      "name": {
+        "en": "Drontal Plus Tablets",
+        "ar": "دورنتال بلس أقراص"
+      },
+      "description": {
+        "en": "Broad-spectrum dewormer for dogs against roundworms, hookworms, whipworms and tapeworms. One tablet per 10 kg.",
+        "ar": "طارد ديدان واسع الطيف للكلاب ضد الديدان الأسطوانية والخطافية والسوطية والشريطية. قرص واحد لكل 10 كجم."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Bayer",
+      "manufacturer": "Bayer Animal Health GmbH",
+      "packQuantity": 20,
+      "packUnitCode": "tablet",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000013",
+      "speciesCodes": ["dog"],
+      "ingredients": [
+        {
+          "name": "Praziquantel",
+          "strength": "50 mg"
+        },
+        {
+          "name": "Pyrantel",
+          "strength": "144 mg"
+        },
+        {
+          "name": "Febantel",
+          "strength": "150 mg"
+        }
+      ]
+    },
+    {
+      "key": "drontal-cat",
+      "name": {
+        "en": "Drontal Cat Tablets",
+        "ar": "دورنتال للقطط أقراص"
+      },
+      "description": {
+        "en": "Dewormer for cats and kittens against roundworms, hookworms and tapeworms. One tablet per 4 kg.",
+        "ar": "طارد ديدان للقطط والقطط الصغيرة ضد الديدان الأسطوانية والخطافية والشريطية. قرص واحد لكل 4 كجم."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Bayer",
+      "manufacturer": "Bayer Animal Health GmbH",
+      "packQuantity": 24,
+      "packUnitCode": "tablet",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000020",
+      "speciesCodes": ["cat"],
+      "ingredients": [
+        {
+          "name": "Praziquantel",
+          "strength": "20 mg"
+        },
+        {
+          "name": "Pyrantel",
+          "strength": "230 mg"
+        }
+      ]
+    },
+    {
+      "key": "frontline-dog",
+      "name": {
+        "en": "Frontline Spot On Dog M",
+        "ar": "فرونت لاين سبوت أون للكلاب M"
+      },
+      "description": {
+        "en": "Monthly spot-on against fleas and ticks for dogs of 10 to 20 kg. Three pipettes.",
+        "ar": "نقط موضعية شهرية ضد البراغيث والقراد للكلاب من 10 إلى 20 كجم. ثلاث ماصات."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Boehringer Ingelheim",
+      "manufacturer": "Boehringer Ingelheim Vetmedica",
+      "packQuantity": 3,
+      "packUnitCode": "pack",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000037",
+      "speciesCodes": ["dog"],
+      "ingredients": [
+        {
+          "name": "Fipronil",
+          "strength": "134 mg"
+        }
+      ]
+    },
+    {
+      "key": "frontline-cat",
+      "name": {
+        "en": "Frontline Combo Cat",
+        "ar": "فرونت لاين كومبو للقطط"
+      },
+      "description": {
+        "en": "Spot-on for cats that kills fleas, ticks and flea eggs. Three pipettes of 0.5 ml.",
+        "ar": "نقط موضعية للقطط تقتل البراغيث والقراد وبيض البراغيث. ثلاث ماصات 0.5 مل."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Boehringer Ingelheim",
+      "manufacturer": "Boehringer Ingelheim Vetmedica",
+      "packQuantity": 3,
+      "packUnitCode": "pack",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000044",
+      "speciesCodes": ["cat"],
+      "ingredients": [
+        {
+          "name": "Fipronil",
+          "strength": "50 mg"
+        },
+        {
+          "name": "(S)-Methoprene",
+          "strength": "60 mg"
+        }
+      ]
+    },
+    {
+      "key": "ivomec",
+      "name": {
+        "en": "Ivomec Injection 50 ml",
+        "ar": "إيفوميك حقن 50 مل"
+      },
+      "description": {
+        "en": "Injectable endectocide for cattle, sheep and goats against internal and external parasites. 1 ml per 50 kg.",
+        "ar": "مبيد داخلي وخارجي بالحقن للأبقار والأغنام والماعز ضد الطفيليات الداخلية والخارجية. 1 مل لكل 50 كجم."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Boehringer Ingelheim",
+      "manufacturer": "Boehringer Ingelheim Vetmedica",
+      "packQuantity": 50,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000051",
+      "speciesCodes": ["cattle", "sheep", "goat"],
+      "ingredients": [
+        {
+          "name": "Ivermectin",
+          "strength": "10 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "albendazole",
+      "name": {
+        "en": "Albendazole 10% Oral Suspension 1 L",
+        "ar": "ألبيندازول 10٪ معلق فموي 1 لتر"
+      },
+      "description": {
+        "en": "Oral dewormer for ruminants against gastrointestinal worms, lungworms and liver flukes.",
+        "ar": "طارد ديدان فموي للمجترات ضد ديدان الجهاز الهضمي وديدان الرئة وديدان الكبد."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Pharco",
+      "manufacturer": "Pharco Pharmaceuticals",
+      "packQuantity": 1,
+      "packUnitCode": "l",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000068",
+      "speciesCodes": ["cattle", "buffalo", "sheep", "goat", "camel"],
+      "ingredients": [
+        {
+          "name": "Albendazole",
+          "strength": "100 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "synulox",
+      "name": {
+        "en": "Synulox 250 mg Tablets",
+        "ar": "سينولوكس 250 مجم أقراص"
+      },
+      "description": {
+        "en": "Palatable antibiotic tablets for dogs and cats against skin, urinary and respiratory infections.",
+        "ar": "أقراص مضاد حيوي مستساغة للكلاب والقطط ضد عدوى الجلد والمسالك البولية والجهاز التنفسي."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Zoetis",
+      "manufacturer": "Zoetis Inc.",
+      "packQuantity": 10,
+      "packUnitCode": "tablet",
+      "dispensingClass": "prescription",
+      "storageClass": "ambient",
+      "barcode": "6220000000075",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": [
+        {
+          "name": "Amoxicillin",
+          "strength": "200 mg"
+        },
+        {
+          "name": "Clavulanic acid",
+          "strength": "50 mg"
+        }
+      ]
+    },
+    {
+      "key": "baytril",
+      "name": {
+        "en": "Baytril 5% Injection 100 ml",
+        "ar": "بايتريل 5٪ حقن 100 مل"
+      },
+      "description": {
+        "en": "Injectable fluoroquinolone antibiotic for cattle, dogs and cats.",
+        "ar": "مضاد حيوي من مجموعة الفلوروكينولون بالحقن للأبقار والكلاب والقطط."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Bayer",
+      "manufacturer": "Bayer Animal Health GmbH",
+      "packQuantity": 100,
+      "packUnitCode": "ml",
+      "dispensingClass": "prescription",
+      "storageClass": "ambient",
+      "barcode": "6220000000082",
+      "speciesCodes": ["cattle", "dog", "cat"],
+      "ingredients": [
+        {
+          "name": "Enrofloxacin",
+          "strength": "50 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "terramycin",
+      "name": {
+        "en": "Terramycin LA Injection 100 ml",
+        "ar": "تيراميسين طويل المفعول حقن 100 مل"
+      },
+      "description": {
+        "en": "Long-acting oxytetracycline injection for ruminants, one dose covers three to four days.",
+        "ar": "حقن أوكسي تتراسيكلين طويلة المفعول للمجترات، جرعة واحدة تغطي ثلاثة إلى أربعة أيام."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Zoetis",
+      "manufacturer": "Zoetis Inc.",
+      "packQuantity": 100,
+      "packUnitCode": "ml",
+      "dispensingClass": "prescription",
+      "storageClass": "ambient",
+      "barcode": "6220000000099",
+      "speciesCodes": ["cattle", "buffalo", "sheep", "goat"],
+      "ingredients": [
+        {
+          "name": "Oxytetracycline",
+          "strength": "200 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "metacam",
+      "name": {
+        "en": "Metacam 1.5 mg/ml Oral Suspension 32 ml",
+        "ar": "ميتاكام 1.5 مجم/مل معلق فموي 32 مل"
+      },
+      "description": {
+        "en": "Anti-inflammatory and pain relief for dogs with osteoarthritis, with a dosing syringe.",
+        "ar": "مضاد للالتهاب ومسكّن للكلاب المصابة بالتهاب المفاصل، مع محقنة للجرعات."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Boehringer Ingelheim",
+      "manufacturer": "Boehringer Ingelheim Vetmedica",
+      "packQuantity": 32,
+      "packUnitCode": "bottle",
+      "dispensingClass": "prescription",
+      "storageClass": "ambient",
+      "barcode": "6220000000105",
+      "speciesCodes": ["dog"],
+      "ingredients": [
+        {
+          "name": "Meloxicam",
+          "strength": "1.5 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "doxycycline",
+      "name": {
+        "en": "Doxycycline 50% Water-Soluble Powder 1 kg",
+        "ar": "دوكسيسيكلين 50٪ بودرة قابلة للذوبان 1 كجم"
+      },
+      "description": {
+        "en": "Water-soluble antibiotic powder for poultry against respiratory infections.",
+        "ar": "بودرة مضاد حيوي قابلة للذوبان في الماء للدواجن ضد عدوى الجهاز التنفسي."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Adwia",
+      "manufacturer": "Adwia Pharmaceuticals",
+      "packQuantity": 1,
+      "packUnitCode": "kg",
+      "dispensingClass": "prescription",
+      "storageClass": "ambient",
+      "barcode": "6220000000112",
+      "speciesCodes": ["poultry"],
+      "ingredients": [
+        {
+          "name": "Doxycycline",
+          "strength": "500 mg/g"
+        }
+      ]
+    },
+    {
+      "key": "chlorhexidine-solution",
+      "name": {
+        "en": "Chlorhexidine 2% Wound Solution 500 ml",
+        "ar": "كلورهيكسيدين 2٪ محلول للجروح 500 مل"
+      },
+      "description": {
+        "en": "Antiseptic solution for cleaning wounds and skin before procedures.",
+        "ar": "محلول مطهّر لتنظيف الجروح والجلد قبل الإجراءات."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Virbac",
+      "manufacturer": "Virbac S.A.",
+      "packQuantity": 500,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000129",
+      "speciesCodes": ["dog", "cat", "horse"],
+      "ingredients": [
+        {
+          "name": "Chlorhexidine",
+          "strength": "20 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "epi-otic",
+      "name": {
+        "en": "Epi-Otic Ear Cleaner 125 ml",
+        "ar": "إيبي أوتيك منظف الأذن 125 مل"
+      },
+      "description": {
+        "en": "Gentle ear cleanser that removes wax and dries the ear canal.",
+        "ar": "منظف أذن لطيف يزيل الشمع ويجفف قناة الأذن."
+      },
+      "category": "over-the-counter-care",
+      "brand": "Virbac",
+      "manufacturer": "Virbac S.A.",
+      "packQuantity": 125,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000136",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "ad3e",
+      "name": {
+        "en": "AD3E Vitamin Injection 100 ml",
+        "ar": "فيتامين أ د3 هـ حقن 100 مل"
+      },
+      "description": {
+        "en": "Injectable vitamins A, D3 and E for growth, fertility and recovery in ruminants.",
+        "ar": "فيتامينات أ ود3 وهـ بالحقن للنمو والخصوبة والتعافي في المجترات."
+      },
+      "category": "supplements-and-vitamins",
+      "brand": "Pharco",
+      "manufacturer": "Pharco Pharmaceuticals",
+      "packQuantity": 100,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000143",
+      "speciesCodes": ["cattle", "buffalo", "sheep", "goat"],
+      "ingredients": [
+        {
+          "name": "Vitamin A",
+          "strength": "80000 IU/ml"
+        },
+        {
+          "name": "Vitamin D3",
+          "strength": "40000 IU/ml"
+        },
+        {
+          "name": "Vitamin E",
+          "strength": "20 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "multivitamin",
+      "name": {
+        "en": "Multivitamin Oral Solution 1 L",
+        "ar": "فيتامينات متعددة محلول فموي 1 لتر"
+      },
+      "description": {
+        "en": "Water-soluble multivitamin for poultry during stress, heat and after vaccination.",
+        "ar": "فيتامينات متعددة قابلة للذوبان في الماء للدواجن أثناء الإجهاد والحرارة وبعد التحصين."
+      },
+      "category": "supplements-and-vitamins",
+      "brand": "Adwia",
+      "manufacturer": "Adwia Pharmaceuticals",
+      "packQuantity": 1,
+      "packUnitCode": "l",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000150",
+      "speciesCodes": ["poultry"],
+      "ingredients": [
+        {
+          "name": "Vitamin A",
+          "strength": null
+        },
+        {
+          "name": "Vitamin D3",
+          "strength": null
+        },
+        {
+          "name": "Vitamin E",
+          "strength": null
+        }
+      ]
+    },
+    {
+      "key": "calcium",
+      "name": {
+        "en": "Calcium Borogluconate 40% Injection 500 ml",
+        "ar": "كالسيوم بوروجلوكونات 40٪ حقن 500 مل"
+      },
+      "description": {
+        "en": "Calcium solution for milk fever and hypocalcaemia in dairy cows and buffaloes.",
+        "ar": "محلول كالسيوم لحمى اللبن ونقص الكالسيوم في الأبقار والجاموس الحلوب."
+      },
+      "category": "supplements-and-vitamins",
+      "brand": "EIPICO",
+      "manufacturer": "Adwia Pharmaceuticals",
+      "packQuantity": 500,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000167",
+      "speciesCodes": ["cattle", "buffalo"],
+      "ingredients": [
+        {
+          "name": "Calcium",
+          "strength": "400 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "vit-e-selenium",
+      "name": {
+        "en": "Vitamin E and Selenium Injection 100 ml",
+        "ar": "فيتامين هـ وسيلينيوم حقن 100 مل"
+      },
+      "description": {
+        "en": "Prevents white muscle disease in lambs and calves and supports fertility.",
+        "ar": "يقي من مرض العضلات البيضاء في الحملان والعجول ويدعم الخصوبة."
+      },
+      "category": "supplements-and-vitamins",
+      "brand": "Pharco",
+      "manufacturer": "Pharco Pharmaceuticals",
+      "packQuantity": 100,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000174",
+      "speciesCodes": ["sheep", "goat", "cattle"],
+      "ingredients": [
+        {
+          "name": "Vitamin E",
+          "strength": "50 mg/ml"
+        },
+        {
+          "name": "Selenium",
+          "strength": "0.5 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "joint-chews",
+      "name": {
+        "en": "Joint Support Chews for Dogs",
+        "ar": "مكعبات دعم المفاصل للكلاب"
+      },
+      "description": {
+        "en": "Glucosamine and chondroitin chews for joint comfort in adult and senior dogs.",
+        "ar": "مكعبات جلوكوزامين وكوندرويتين لراحة المفاصل في الكلاب البالغة والمسنة."
+      },
+      "category": "supplements-and-vitamins",
+      "brand": "Beaphar",
+      "manufacturer": "Virbac S.A.",
+      "packQuantity": 60,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000181",
+      "speciesCodes": ["dog"],
+      "ingredients": []
+    },
+    {
+      "key": "kitten-milk",
+      "name": {
+        "en": "Kitten Milk Replacer 200 g",
+        "ar": "بديل حليب للقطط الصغيرة 200 جم"
+      },
+      "description": {
+        "en": "Complete milk replacer for orphaned kittens from birth to weaning.",
+        "ar": "بديل حليب كامل للقطط الصغيرة اليتيمة من الولادة إلى الفطام."
+      },
+      "category": "supplements-and-vitamins",
+      "brand": "Beaphar",
+      "manufacturer": "Virbac S.A.",
+      "packQuantity": 200,
+      "packUnitCode": "g",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000198",
+      "speciesCodes": ["cat"],
+      "ingredients": []
+    },
+    {
+      "key": "electrolytes",
+      "name": {
+        "en": "Oral Electrolytes Sachets",
+        "ar": "أكياس إلكتروليتات فموية"
+      },
+      "description": {
+        "en": "Rehydration sachets for scouring calves and lambs; one sachet per two litres of water.",
+        "ar": "أكياس لتعويض السوائل للعجول والحملان المصابة بالإسهال؛ كيس واحد لكل لترين من الماء."
+      },
+      "category": "supplements-and-vitamins",
+      "brand": "Ceva",
+      "manufacturer": "Ceva Santé Animale",
+      "packQuantity": 24,
+      "packUnitCode": "sachet",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000204",
+      "speciesCodes": ["cattle", "buffalo", "sheep"],
+      "ingredients": []
+    },
+    {
+      "key": "syringes-5",
+      "name": {
+        "en": "Disposable Syringes 5 ml",
+        "ar": "محاقن 5 مل للاستعمال مرة واحدة"
+      },
+      "description": {
+        "en": "Sterile three-part syringes with Luer slip tip, box of 100.",
+        "ar": "محاقن معقمة من ثلاثة أجزاء بطرف لوير، علبة 100."
+      },
+      "category": "clinic-consumables",
+      "brand": "B. Braun",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 100,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000211",
+      "speciesCodes": ["dog", "cat", "cattle", "sheep", "goat"],
+      "ingredients": []
+    },
+    {
+      "key": "syringes-20",
+      "name": {
+        "en": "Disposable Syringes 20 ml",
+        "ar": "محاقن 20 مل للاستعمال مرة واحدة"
+      },
+      "description": {
+        "en": "Sterile three-part syringes with Luer lock tip for large animals, box of 50.",
+        "ar": "محاقن معقمة من ثلاثة أجزاء بطرف لوير لوك للحيوانات الكبيرة، علبة 50."
+      },
+      "category": "clinic-consumables",
+      "brand": "B. Braun",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 50,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000228",
+      "speciesCodes": ["cattle", "buffalo", "horse", "camel"],
+      "ingredients": []
+    },
+    {
+      "key": "needles-18",
+      "name": {
+        "en": "Hypodermic Needles 18G x 1.5\"",
+        "ar": "إبر 18G × 1.5 بوصة"
+      },
+      "description": {
+        "en": "Sterile stainless-steel needles for large-animal injections, box of 100.",
+        "ar": "إبر معقمة من الفولاذ المقاوم للصدأ لحقن الحيوانات الكبيرة، علبة 100."
+      },
+      "category": "clinic-consumables",
+      "brand": "B. Braun",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 100,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000235",
+      "speciesCodes": ["cattle", "buffalo", "horse"],
+      "ingredients": []
+    },
+    {
+      "key": "needles-23",
+      "name": {
+        "en": "Hypodermic Needles 23G x 1\"",
+        "ar": "إبر 23G × 1 بوصة"
+      },
+      "description": {
+        "en": "Sterile fine needles for small-animal injections, box of 100.",
+        "ar": "إبر معقمة دقيقة لحقن الحيوانات الصغيرة، علبة 100."
+      },
+      "category": "clinic-consumables",
+      "brand": "B. Braun",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 100,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000242",
+      "speciesCodes": ["dog", "cat", "rabbit"],
+      "ingredients": []
+    },
+    {
+      "key": "iv-catheter",
+      "name": {
+        "en": "IV Catheter 22G",
+        "ar": "قسطرة وريدية 22G"
+      },
+      "description": {
+        "en": "Over-the-needle intravenous catheters with injection port, box of 50.",
+        "ar": "قسطرات وريدية فوق الإبرة بمنفذ حقن، علبة 50."
+      },
+      "category": "clinic-consumables",
+      "brand": "B. Braun",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 50,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000259",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "gloves",
+      "name": {
+        "en": "Nitrile Examination Gloves M",
+        "ar": "قفازات فحص نيتريل مقاس M"
+      },
+      "description": {
+        "en": "Powder-free nitrile gloves, medium, box of 100.",
+        "ar": "قفازات نيتريل خالية من البودرة، مقاس متوسط، علبة 100."
+      },
+      "category": "clinic-consumables",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 100,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000266",
+      "speciesCodes": ["dog", "cat", "cattle", "horse"],
+      "ingredients": []
+    },
+    {
+      "key": "bandage",
+      "name": {
+        "en": "Elastic Cohesive Bandage 10 cm",
+        "ar": "رباط ضاغط مرن 10 سم"
+      },
+      "description": {
+        "en": "Self-adhering bandage that sticks to itself and not to hair, 10 cm by 4.5 m, pack of 12.",
+        "ar": "رباط ذاتي الالتصاق يلتصق بنفسه لا بالشعر، 10 سم × 4.5 م، عبوة 12."
+      },
+      "category": "clinic-consumables",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 12,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000273",
+      "speciesCodes": ["dog", "cat", "horse"],
+      "ingredients": []
+    },
+    {
+      "key": "gauze",
+      "name": {
+        "en": "Sterile Gauze Swabs 10 x 10 cm",
+        "ar": "شاش معقم 10 × 10 سم"
+      },
+      "description": {
+        "en": "Eight-ply absorbent gauze swabs, sterile, pack of 100.",
+        "ar": "شاش ماص من ثماني طبقات، معقم، عبوة 100."
+      },
+      "category": "clinic-consumables",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 100,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000280",
+      "speciesCodes": ["dog", "cat", "cattle"],
+      "ingredients": []
+    },
+    {
+      "key": "suture",
+      "name": {
+        "en": "Absorbable Suture PGA 3-0",
+        "ar": "خيط جراحي قابل للامتصاص PGA 3-0"
+      },
+      "description": {
+        "en": "Braided polyglycolic acid suture with a 26 mm reverse-cutting needle, box of 12.",
+        "ar": "خيط مجدول من حمض البولي جليكوليك بإبرة قاطعة عكسية 26 مم، علبة 12."
+      },
+      "category": "clinic-consumables",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 12,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000297",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "scalpel",
+      "name": {
+        "en": "Scalpel Blades No. 10",
+        "ar": "شفرات مشرط رقم 10"
+      },
+      "description": {
+        "en": "Sterile carbon-steel scalpel blades, box of 100.",
+        "ar": "شفرات مشرط معقمة من الفولاذ الكربوني، علبة 100."
+      },
+      "category": "surgical-instruments",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 100,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000303",
+      "speciesCodes": ["dog", "cat", "cattle", "horse"],
+      "ingredients": []
+    },
+    {
+      "key": "scissors",
+      "name": {
+        "en": "Mayo Scissors 17 cm Straight",
+        "ar": "مقص مايو 17 سم مستقيم"
+      },
+      "description": {
+        "en": "Stainless-steel dissecting scissors with blunt tips.",
+        "ar": "مقص تشريح من الفولاذ المقاوم للصدأ بأطراف غير حادة."
+      },
+      "category": "surgical-instruments",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000310",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "forceps",
+      "name": {
+        "en": "Adson Tissue Forceps 12 cm",
+        "ar": "ملقط أنسجة أدسون 12 سم"
+      },
+      "description": {
+        "en": "Fine toothed forceps for delicate tissue handling.",
+        "ar": "ملقط دقيق مسنن للتعامل مع الأنسجة الرقيقة."
+      },
+      "category": "surgical-instruments",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000327",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "needle-holder",
+      "name": {
+        "en": "Needle Holder Mayo-Hegar 16 cm",
+        "ar": "حامل إبر مايو-هيجار 16 سم"
+      },
+      "description": {
+        "en": "Tungsten-carbide needle holder with ratchet lock.",
+        "ar": "حامل إبر بكربيد التنجستن مع قفل مسنن."
+      },
+      "category": "surgical-instruments",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000334",
+      "speciesCodes": ["dog", "cat", "cattle"],
+      "ingredients": []
+    },
+    {
+      "key": "hoof-knife",
+      "name": {
+        "en": "Hoof Knife Double Edge",
+        "ar": "سكين حافر ذو حدين"
+      },
+      "description": {
+        "en": "Double-edged hoof knife with a wooden handle for trimming claws and hooves.",
+        "ar": "سكين حافر ذو حدين بمقبض خشبي لتقليم الأظلاف والحوافر."
+      },
+      "category": "surgical-instruments",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000341",
+      "speciesCodes": ["cattle", "buffalo", "horse", "sheep", "goat"],
+      "ingredients": []
+    },
+    {
+      "key": "parvo-test",
+      "name": {
+        "en": "Canine Parvovirus Rapid Test",
+        "ar": "اختبار سريع لفيروس بارفو الكلاب"
+      },
+      "description": {
+        "en": "Lateral-flow antigen test on faecal samples; result in ten minutes. Ten tests.",
+        "ar": "اختبار تدفق جانبي للمستضد في عينات البراز؛ النتيجة في عشر دقائق. عشرة اختبارات."
+      },
+      "category": "diagnostics-and-test-kits",
+      "brand": "Zoetis",
+      "manufacturer": "Zoetis Inc.",
+      "packQuantity": 10,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "chilled",
+      "barcode": "6220000000358",
+      "speciesCodes": ["dog"],
+      "ingredients": []
+    },
+    {
+      "key": "fiv-test",
+      "name": {
+        "en": "Feline FIV/FeLV Combo Test",
+        "ar": "اختبار مشترك لفيروس نقص المناعة وابيضاض الدم في القطط"
+      },
+      "description": {
+        "en": "Detects FIV antibodies and FeLV antigen from a drop of blood. Ten tests.",
+        "ar": "يكشف أجسام مضادة لفيروس نقص المناعة ومستضد ابيضاض الدم من قطرة دم. عشرة اختبارات."
+      },
+      "category": "diagnostics-and-test-kits",
+      "brand": "Zoetis",
+      "manufacturer": "Zoetis Inc.",
+      "packQuantity": 10,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "chilled",
+      "barcode": "6220000000365",
+      "speciesCodes": ["cat"],
+      "ingredients": []
+    },
+    {
+      "key": "brucella",
+      "name": {
+        "en": "Brucella Rose Bengal Antigen 20 ml",
+        "ar": "مستضد بروسيلا روز بنغال 20 مل"
+      },
+      "description": {
+        "en": "Stained antigen for the rapid plate test of brucellosis in ruminant serum.",
+        "ar": "مستضد ملوّن لاختبار الشريحة السريع لداء البروسيلا في مصل المجترات."
+      },
+      "category": "diagnostics-and-test-kits",
+      "brand": "MSD Animal Health",
+      "manufacturer": "Intervet International",
+      "packQuantity": 20,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "chilled",
+      "barcode": "6220000000372",
+      "speciesCodes": ["cattle", "buffalo", "sheep", "goat"],
+      "ingredients": []
+    },
+    {
+      "key": "cmt",
+      "name": {
+        "en": "California Mastitis Test Kit",
+        "ar": "عدة اختبار كاليفورنيا لالتهاب الضرع"
+      },
+      "description": {
+        "en": "Paddle and one litre of reagent for cow-side detection of subclinical mastitis.",
+        "ar": "لوح ولتر من الكاشف لكشف التهاب الضرع تحت السريري بجانب البقرة."
+      },
+      "category": "diagnostics-and-test-kits",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000389",
+      "speciesCodes": ["cattle", "buffalo"],
+      "ingredients": []
+    },
+    {
+      "key": "urine-strips",
+      "name": {
+        "en": "Urine Test Strips 10 Parameters",
+        "ar": "شرائط اختبار البول 10 معايير"
+      },
+      "description": {
+        "en": "Dip-and-read strips for glucose, protein, blood, pH and more. Tube of 100.",
+        "ar": "شرائط غمس وقراءة للجلوكوز والبروتين والدم ودرجة الحموضة وغيرها. أنبوب 100."
+      },
+      "category": "diagnostics-and-test-kits",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 100,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000396",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "thermometer",
+      "name": {
+        "en": "Digital Veterinary Thermometer",
+        "ar": "ترمومتر بيطري رقمي"
+      },
+      "description": {
+        "en": "Fast-reading flexible-tip thermometer with a beep and memory of the last reading.",
+        "ar": "ترمومتر سريع القراءة بطرف مرن مع صوت تنبيه وذاكرة لآخر قراءة."
+      },
+      "category": "clinic-equipment",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000402",
+      "speciesCodes": ["dog", "cat", "cattle", "horse"],
+      "ingredients": []
+    },
+    {
+      "key": "stethoscope",
+      "name": {
+        "en": "Veterinary Stethoscope Dual Head",
+        "ar": "سماعة طبية بيطرية مزدوجة الرأس"
+      },
+      "description": {
+        "en": "Dual-head stethoscope with a long tube for large and small animals.",
+        "ar": "سماعة مزدوجة الرأس بأنبوب طويل للحيوانات الكبيرة والصغيرة."
+      },
+      "category": "clinic-equipment",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000419",
+      "speciesCodes": ["dog", "cat", "cattle", "horse"],
+      "ingredients": []
+    },
+    {
+      "key": "ultrasound",
+      "name": {
+        "en": "Portable Veterinary Ultrasound Scanner",
+        "ar": "جهاز موجات فوق صوتية بيطري محمول"
+      },
+      "description": {
+        "en": "Battery-powered B-mode scanner with a rectal linear probe for pregnancy diagnosis.",
+        "ar": "جهاز مسح B-mode يعمل بالبطارية بمسبار خطي شرجي لتشخيص الحمل."
+      },
+      "category": "clinic-equipment",
+      "brand": "Mindray",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000426",
+      "speciesCodes": ["cattle", "buffalo", "horse", "dog"],
+      "ingredients": []
+    },
+    {
+      "key": "infusion-pump",
+      "name": {
+        "en": "Veterinary Infusion Pump",
+        "ar": "مضخة تسريب بيطرية"
+      },
+      "description": {
+        "en": "Volumetric infusion pump with occlusion alarms, 0.1 to 1200 ml/h.",
+        "ar": "مضخة تسريب حجمية بإنذارات الانسداد، من 0.1 إلى 1200 مل/ساعة."
+      },
+      "category": "clinic-equipment",
+      "brand": "Mindray",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000433",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "scale",
+      "name": {
+        "en": "Digital Platform Scale 150 kg",
+        "ar": "ميزان منصة رقمي 150 كجم"
+      },
+      "description": {
+        "en": "Low platform scale for weighing dogs up to 150 kg with hold function.",
+        "ar": "ميزان منصة منخفض لوزن الكلاب حتى 150 كجم مع وظيفة التثبيت."
+      },
+      "category": "clinic-equipment",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000440",
+      "speciesCodes": ["dog"],
+      "ingredients": []
+    },
+    {
+      "key": "chx-shampoo",
+      "name": {
+        "en": "Chlorhexidine Shampoo 4% 250 ml",
+        "ar": "شامبو كلورهيكسيدين 4٪ 250 مل"
+      },
+      "description": {
+        "en": "Antibacterial shampoo for skin infections and hot spots in dogs and cats.",
+        "ar": "شامبو مضاد للبكتيريا لعدوى الجلد والبقع الساخنة في الكلاب والقطط."
+      },
+      "category": "grooming-and-hygiene",
+      "brand": "Virbac",
+      "manufacturer": "Virbac S.A.",
+      "packQuantity": 250,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000457",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": [
+        {
+          "name": "Chlorhexidine",
+          "strength": "40 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "antifungal-shampoo",
+      "name": {
+        "en": "Antifungal Shampoo Ketoconazole 200 ml",
+        "ar": "شامبو مضاد للفطريات كيتوكونازول 200 مل"
+      },
+      "description": {
+        "en": "Medicated shampoo for ringworm and yeast dermatitis.",
+        "ar": "شامبو طبي للقوباء الحلقية والتهاب الجلد الفطري."
+      },
+      "category": "grooming-and-hygiene",
+      "brand": "Virbac",
+      "manufacturer": "Virbac S.A.",
+      "packQuantity": 200,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000464",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": [
+        {
+          "name": "Ketoconazole",
+          "strength": "20 mg/ml"
+        },
+        {
+          "name": "Chlorhexidine",
+          "strength": "20 mg/ml"
+        }
+      ]
+    },
+    {
+      "key": "puppy-shampoo",
+      "name": {
+        "en": "Puppy Gentle Shampoo 300 ml",
+        "ar": "شامبو لطيف للجراء 300 مل"
+      },
+      "description": {
+        "en": "Tear-free mild shampoo for puppies from eight weeks.",
+        "ar": "شامبو خفيف لا يسبب الدموع للجراء من عمر ثمانية أسابيع."
+      },
+      "category": "grooming-and-hygiene",
+      "brand": "Beaphar",
+      "manufacturer": "Virbac S.A.",
+      "packQuantity": 300,
+      "packUnitCode": "ml",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000471",
+      "speciesCodes": ["dog"],
+      "ingredients": []
+    },
+    {
+      "key": "nail-clippers",
+      "name": {
+        "en": "Nail Clippers for Dogs and Cats",
+        "ar": "قصافة أظافر للكلاب والقطط"
+      },
+      "description": {
+        "en": "Stainless-steel clippers with a safety guard and non-slip grip.",
+        "ar": "قصافة من الفولاذ المقاوم للصدأ بواقٍ للأمان ومقبض مانع للانزلاق."
+      },
+      "category": "grooming-and-hygiene",
+      "brand": "Beaphar",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000488",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "rc-renal",
+      "name": {
+        "en": "Royal Canin Renal Dog 2 kg",
+        "ar": "رويال كانين رينال للكلاب 2 كجم"
+      },
+      "description": {
+        "en": "Veterinary diet supporting kidney function in dogs with chronic kidney disease.",
+        "ar": "نظام غذائي بيطري يدعم وظائف الكلى في الكلاب المصابة بمرض الكلى المزمن."
+      },
+      "category": "pet-food-and-therapeutic-diets",
+      "brand": "Royal Canin",
+      "manufacturer": "Royal Canin SAS",
+      "packQuantity": 2,
+      "packUnitCode": "kg",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000495",
+      "speciesCodes": ["dog"],
+      "ingredients": []
+    },
+    {
+      "key": "rc-urinary",
+      "name": {
+        "en": "Royal Canin Urinary S/O Cat 1.5 kg",
+        "ar": "رويال كانين يورينري S/O للقطط 1.5 كجم"
+      },
+      "description": {
+        "en": "Dissolves struvite stones and reduces the risk of recurrence in cats.",
+        "ar": "يذيب حصوات الستروفيت ويقلل خطر تكرارها في القطط."
+      },
+      "category": "pet-food-and-therapeutic-diets",
+      "brand": "Royal Canin",
+      "manufacturer": "Royal Canin SAS",
+      "packQuantity": 1,
+      "packUnitCode": "bag",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000501",
+      "speciesCodes": ["cat"],
+      "ingredients": []
+    },
+    {
+      "key": "hills-id",
+      "name": {
+        "en": "Hill's Prescription Diet i/d Dog 2 kg",
+        "ar": "هيلز بريسكريبشن دايت i/d للكلاب 2 كجم"
+      },
+      "description": {
+        "en": "Highly digestible diet for dogs with digestive upsets, with prebiotic fibre.",
+        "ar": "نظام غذائي سهل الهضم للكلاب المصابة باضطرابات الجهاز الهضمي، مع ألياف بريبيوتيك."
+      },
+      "category": "pet-food-and-therapeutic-diets",
+      "brand": "Hill's",
+      "manufacturer": "Hill's Pet Nutrition",
+      "packQuantity": 2,
+      "packUnitCode": "kg",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000518",
+      "speciesCodes": ["dog"],
+      "ingredients": []
+    },
+    {
+      "key": "e-collar",
+      "name": {
+        "en": "Elizabethan Collar Size 15",
+        "ar": "طوق إليزابيثي مقاس 15"
+      },
+      "description": {
+        "en": "Transparent recovery collar with soft padded edge, neck 25 to 30 cm.",
+        "ar": "طوق تعافٍ شفاف بحافة مبطنة ناعمة، للرقبة من 25 إلى 30 سم."
+      },
+      "category": "pet-accessories",
+      "brand": "Kruuse",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000525",
+      "speciesCodes": ["dog", "cat"],
+      "ingredients": []
+    },
+    {
+      "key": "carrier",
+      "name": {
+        "en": "Pet Carrier Medium",
+        "ar": "حاملة حيوانات أليفة مقاس متوسط"
+      },
+      "description": {
+        "en": "Ventilated plastic carrier with a metal door for cats and small dogs up to 8 kg.",
+        "ar": "حاملة بلاستيكية جيدة التهوية بباب معدني للقطط والكلاب الصغيرة حتى 8 كجم."
+      },
+      "category": "pet-accessories",
+      "brand": "Beaphar",
+      "manufacturer": "Kruuse A/S",
+      "packQuantity": 1,
+      "packUnitCode": "piece",
+      "dispensingClass": "otc",
+      "storageClass": "ambient",
+      "barcode": "6220000000532",
+      "speciesCodes": ["cat", "dog", "rabbit"],
+      "ingredients": []
+    }
+  ],
+  "pairs": [
+    {
+      "q": "دورنتال",
+      "expect": ["drontal-plus", "drontal-cat"]
+    },
+    {
+      "q": "دورنتال للقطط",
+      "expect": ["drontal-cat"]
+    },
+    {
+      "q": "فرونت لاين",
+      "expect": ["frontline-dog", "frontline-cat"]
+    },
+    {
+      "q": "فرونتلاين",
+      "expect": ["frontline-dog", "frontline-cat"]
+    },
+    {
+      "q": "براغيث",
+      "expect": ["frontline-dog", "frontline-cat"]
+    },
+    {
+      "q": "طارد ديدان",
+      "expect": ["drontal-plus", "drontal-cat", "albendazole"]
+    },
+    {
+      "q": "مضاد حيوي",
+      "expect": ["synulox", "baytril", "doxycycline"]
+    },
+    {
+      "q": "حقن فيتامين",
+      "expect": ["ad3e", "vit-e-selenium"]
+    },
+    {
+      "q": "فيتامينات للدواجن",
+      "expect": ["multivitamin"]
+    },
+    {
+      "q": "عايز فيتامينات للدواجن",
+      "expect": ["multivitamin"]
+    },
+    {
+      "q": "الكالسيوم",
+      "expect": ["calcium"]
+    },
+    {
+      "q": "كلورهكسيدين",
+      "expect": ["chlorhexidine-solution", "chx-shampoo", "antifungal-shampoo"]
+    },
+    {
+      "q": "شامبو للكلاب",
+      "expect": ["chx-shampoo", "antifungal-shampoo", "puppy-shampoo"]
+    },
+    {
+      "q": "شامبو مضاد للفطريات",
+      "expect": ["antifungal-shampoo"]
+    },
+    {
+      "q": "ميزان",
+      "expect": ["scale"]
+    },
+    {
+      "q": "ترمومتر",
+      "expect": ["thermometer"]
+    },
+    {
+      "q": "ثرمومتر",
+      "expect": ["thermometer"]
+    },
+    {
+      "q": "سماعة",
+      "expect": ["stethoscope"]
+    },
+    {
+      "q": "قفازات",
+      "expect": ["gloves"]
+    },
+    {
+      "q": "جوانتي",
+      "expect": ["gloves"]
+    },
+    {
+      "q": "سرنجة 5 مل",
+      "expect": ["syringes-5"]
+    },
+    {
+      "q": "سرنجات",
+      "expect": ["syringes-5", "syringes-20"]
+    },
+    {
+      "q": "ابر",
+      "expect": ["needles-18", "needles-23", "needle-holder"]
+    },
+    {
+      "q": "خيط جراحي",
+      "expect": ["suture"]
+    },
+    {
+      "q": "مشرط",
+      "expect": ["scalpel"]
+    },
+    {
+      "q": "شفرات",
+      "expect": ["scalpel"]
+    },
+    {
+      "q": "مقص",
+      "expect": ["scissors"]
+    },
+    {
+      "q": "ملقط",
+      "expect": ["forceps"]
+    },
+    {
+      "q": "سكين حافر",
+      "expect": ["hoof-knife"]
+    },
+    {
+      "q": "اختبار بارفو",
+      "expect": ["parvo-test"]
+    },
+    {
+      "q": "التهاب الضرع",
+      "expect": ["cmt"]
+    },
+    {
+      "q": "اختبار بول",
+      "expect": ["urine-strips"]
+    },
+    {
+      "q": "بروسيلا",
+      "expect": ["brucella"]
+    },
+    {
+      "q": "جهاز موجات صوتية",
+      "expect": ["ultrasound"]
+    },
+    {
+      "q": "مضخة",
+      "expect": ["infusion-pump"]
+    },
+    {
+      "q": "رويال كانين",
+      "expect": ["rc-renal", "rc-urinary"]
+    },
+    {
+      "q": "رويال كانين للقطط",
+      "expect": ["rc-urinary"]
+    },
+    {
+      "q": "هيلز",
+      "expect": ["hills-id"]
+    },
+    {
+      "q": "طوق",
+      "expect": ["e-collar"]
+    },
+    {
+      "q": "حاملة قطط",
+      "expect": ["carrier"]
+    },
+    {
+      "q": "قصافة اظافر",
+      "expect": ["nail-clippers"]
+    },
+    {
+      "q": "الكتروليتات",
+      "expect": ["electrolytes"]
+    },
+    {
+      "q": "بديل حليب",
+      "expect": ["kitten-milk"]
+    },
+    {
+      "q": "لبن للقطط الصغيرة",
+      "expect": ["kitten-milk"]
+    },
+    {
+      "q": "محلول للجروح",
+      "expect": ["chlorhexidine-solution"]
+    },
+    {
+      "q": "منظف اذن",
+      "expect": ["epi-otic"]
+    },
+    {
+      "q": "كيتوكونازول",
+      "expect": ["antifungal-shampoo"]
+    },
+    {
+      "q": "البيندازول",
+      "expect": ["albendazole"]
+    },
+    {
+      "q": "قسطرة",
+      "expect": ["iv-catheter"]
+    },
+    {
+      "q": "شاش",
+      "expect": ["gauze"]
+    },
+    {
+      "q": "مكعبات مفاصل",
+      "expect": ["joint-chews"]
+    },
+    {
+      "q": "حقن 100 مل",
+      "expect": ["baytril", "terramycin", "ad3e", "vit-e-selenium"]
+    },
+    {
+      "q": "باير",
+      "expect": ["drontal-plus", "drontal-cat", "baytril"]
+    },
+    {
+      "q": "فيرباك شامبو",
+      "expect": ["chx-shampoo", "antifungal-shampoo"]
+    },
+    {
+      "q": "دورنتل",
+      "expect": ["drontal-plus", "drontal-cat"]
+    },
+    {
+      "q": "فرونت لين",
+      "expect": ["frontline-dog", "frontline-cat"]
+    },
+    {
+      "q": "بيتريل",
+      "expect": ["baytril"]
+    },
+    {
+      "q": "ايفوميك",
+      "expect": ["ivomec"]
+    },
+    {
+      "q": "ميتاكم",
+      "expect": ["metacam"]
+    },
+    {
+      "q": "تيرامايسين",
+      "expect": ["terramycin"]
+    },
+    {
+      "q": "drontal for dogs",
+      "expect": ["drontal-plus"]
+    },
+    {
+      "q": "dewormer for cats",
+      "expect": ["drontal-cat"]
+    },
+    {
+      "q": "flea and tick for dogs",
+      "expect": ["frontline-dog"]
+    },
+    {
+      "q": "ivermectin injection",
+      "expect": ["ivomec"]
+    },
+    {
+      "q": "amoxicillin tablets",
+      "expect": ["synulox"]
+    },
+    {
+      "q": "enrofloxacin",
+      "expect": ["baytril"]
+    },
+    {
+      "q": "meloxicam dogs",
+      "expect": ["metacam"]
+    },
+    {
+      "q": "doxycycline poultry",
+      "expect": ["doxycycline"]
+    },
+    {
+      "q": "multivitamin chicken",
+      "expect": ["multivitamin"]
+    },
+    {
+      "q": "calcium for cows",
+      "expect": ["calcium"]
+    },
+    {
+      "q": "joint supplement dog",
+      "expect": ["joint-chews"]
+    },
+    {
+      "q": "kitten milk",
+      "expect": ["kitten-milk"]
+    },
+    {
+      "q": "electrolytes calves",
+      "expect": ["electrolytes"]
+    },
+    {
+      "q": "syringe 20 ml",
+      "expect": ["syringes-20"]
+    },
+    {
+      "q": "needles 18g",
+      "expect": ["needles-18"]
+    },
+    {
+      "q": "nitrile gloves",
+      "expect": ["gloves"]
+    },
+    {
+      "q": "bandage",
+      "expect": ["bandage", "gauze"]
+    },
+    {
+      "q": "scalpel blades",
+      "expect": ["scalpel"]
+    },
+    {
+      "q": "surgical scissors",
+      "expect": ["scissors"]
+    },
+    {
+      "q": "hoof knife",
+      "expect": ["hoof-knife"]
+    },
+    {
+      "q": "parvo test",
+      "expect": ["parvo-test"]
+    },
+    {
+      "q": "fiv felv",
+      "expect": ["fiv-test"]
+    },
+    {
+      "q": "mastitis test",
+      "expect": ["cmt"]
+    },
+    {
+      "q": "urine strips",
+      "expect": ["urine-strips"]
+    },
+    {
+      "q": "infusion pump",
+      "expect": ["infusion-pump"]
+    },
+    {
+      "q": "dog scale",
+      "expect": ["scale"]
+    },
+    {
+      "q": "chlorhexidine shampoo",
+      "expect": ["chx-shampoo", "antifungal-shampoo"]
+    },
+    {
+      "q": "puppy shampoo",
+      "expect": ["puppy-shampoo"]
+    },
+    {
+      "q": "nail clipper",
+      "expect": ["nail-clippers"]
+    },
+    {
+      "q": "renal dog food",
+      "expect": ["rc-renal"]
+    },
+    {
+      "q": "urinary cat",
+      "expect": ["rc-urinary"]
+    },
+    {
+      "q": "hills prescription diet",
+      "expect": ["hills-id"]
+    },
+    {
+      "q": "elizabethan collar",
+      "expect": ["e-collar"]
+    },
+    {
+      "q": "pet carrier",
+      "expect": ["carrier"]
+    },
+    {
+      "q": "milk fever",
+      "expect": ["calcium"]
+    },
+    {
+      "q": "white muscle disease",
+      "expect": ["vit-e-selenium"]
+    },
+    {
+      "q": "struvite",
+      "expect": ["rc-urinary"]
+    },
+    {
+      "q": "kidney diet dog",
+      "expect": ["rc-renal"]
+    },
+    {
+      "q": "antibiotic for dogs",
+      "expect": ["synulox", "baytril"]
+    },
+    {
+      "q": "zoetis tablets",
+      "expect": ["synulox"]
+    },
+    {
+      "q": "frontlin",
+      "expect": ["frontline-dog", "frontline-cat"]
+    },
+    {
+      "q": "ivermectine",
+      "expect": ["ivomec"]
+    },
+    {
+      "q": "amoxicilin",
+      "expect": ["synulox"]
+    },
+    {
+      "q": "stetoscope",
+      "expect": ["stethoscope"]
+    },
+    {
+      "q": "termometer",
+      "expect": ["thermometer"]
+    },
+    {
+      "q": "frontline للقطط",
+      "expect": ["frontline-cat"]
+    },
+    {
+      "q": "اكل كلاب",
+      "expect": ["rc-renal", "hills-id"]
+    }
+  ]
+}

@@ -439,6 +439,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/search/rebuild": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rebuild the search index
+         * @description Reads every term, product and offer again through their modules and rewrites the documents, in the background. For after a change to the normaliser or a lost event; a request while one is queued joins it.
+         */
+        post: operations["adminSearch.rebuildIndex"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/search/stop-words/{language}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The stop words of a language
+         * @description Words a query ignores, such as "for" or "و", with the stem each becomes.
+         */
+        get: operations["adminSearch.stopWords"];
+        /**
+         * Replace the stop words of a language
+         * @description The whole list at once; queries use the new list within a minute. An unknown language answers 422 search.unknown_language. Audited.
+         */
+        put: operations["adminSearch.replaceStopWords"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/search/synonyms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The synonym groups of a language
+         * @description Oldest first. A query with a word of a group also matches the other words.
+         */
+        get: operations["adminSearch.synonyms"];
+        put?: never;
+        /**
+         * Add a synonym group
+         * @description Two or more words of one language. A word already in another group answers 409 search.synonym_conflict; a word with nothing to index (punctuation only, or a stop-word-like particle) answers 422 search.invalid_word. Audited.
+         */
+        post: operations["adminSearch.createSynonyms"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/search/synonyms/{groupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a synonym group
+         * @description Audited.
+         */
+        delete: operations["adminSearch.deleteSynonyms"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/sellers": {
         parameters: {
             query?: never;
@@ -1689,6 +1777,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search and browse products
+         * @description Published products that match the words, in Arabic or English, with spelling variants, stop words and synonyms handled, or a whole barcode; narrowed by category (with its sub-categories), brand, manufacturer, species, availability and price. Each product carries the number of offers that pass for the governorate, the lowest price among them and whether any has stock, plus the counts behind the filters. Text comes in the response language with the usual fallback. An unknown governorate answers 422 search.unknown_region.
+         */
+        get: operations["search.find"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/seller-invites/accept": {
         parameters: {
             query?: never;
@@ -2579,6 +2687,77 @@ export interface components {
             /** @description In the response language. */
             name: string;
         };
+        /** @description How the matching products spread over categories, brands and species, for the filters. */
+        SearchFacets: {
+            brands: {
+                count: number;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+            }[];
+            categories: {
+                count: number;
+                /** Format: uuid */
+                id: string;
+                name: string;
+                slug: string;
+            }[];
+            species: {
+                code: string;
+                count: number;
+                name: string;
+            }[];
+        };
+        SearchResult: {
+            facets: components["schemas"]["SearchFacets"];
+            /** @description A language code from GET /v1/languages. */
+            language: string;
+            limit: number;
+            page: number;
+            pageCount: number;
+            products: {
+                brand: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    slug: string;
+                } | null;
+                category: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                    slug: string;
+                };
+                /** Format: uuid */
+                id: string;
+                /** @description The main image, if any. */
+                image: string | null;
+                /** @description The language of the text: the one asked for unless it fell back. */
+                language: string;
+                name: string;
+                offers: {
+                    /** @description The offers that pass, in the governorate if given. */
+                    count: number;
+                    /** @description The lowest unit price among them. */
+                    fromPrice: components["schemas"]["Money"] | null;
+                    /** @description Whether any of them has stock. */
+                    inStock: boolean;
+                };
+                pack: {
+                    quantity: number;
+                    unitCode: string;
+                    unitName: string;
+                } | null;
+                /** @description The address in `language`. */
+                slug: string;
+                speciesCodes: string[];
+            }[];
+            query: string | null;
+            /** @enum {string} */
+            sort: "relevance" | "price_asc" | "price_desc" | "newest";
+            total: number;
+        };
         Seller: {
             about: string | null;
             aboutLanguage: ("ar" | "en") | null;
@@ -2727,6 +2906,28 @@ export interface components {
             onHand: number;
             /** @description Packs checkouts hold. */
             reserved: number;
+        };
+        StopWords: {
+            /** @description A language code from GET /v1/languages. */
+            language: string;
+            words: {
+                /** @description What the word becomes in the index. */
+                stem: string;
+                word: string;
+            }[];
+        };
+        SynonymGroup: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            /** @description A language code from GET /v1/languages. */
+            language: string;
+            words: {
+                /** @description What the word becomes in the index. */
+                stem: string;
+                word: string;
+            }[];
         };
         TaxCategory: {
             /** @description Today's rate in Cairo; null before the category's first period. */
@@ -4467,6 +4668,329 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Verification"];
                 };
+            };
+        };
+    };
+    "adminSearch.rebuildIndex": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Queued. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        queued: true;
+                    };
+                };
+            };
+        };
+    };
+    "adminSearch.stopWords": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                /** @description A language code from GET /v1/languages. */
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopWords"];
+                };
+            };
+        };
+    };
+    "adminSearch.replaceStopWords": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                /** @description A language code from GET /v1/languages. */
+                language: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The whole list; words that normalise to the same stem count once. */
+                    words: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The list as stored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StopWords"];
+                };
+            };
+        };
+    };
+    "adminSearch.synonyms": {
+        parameters: {
+            query: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                /** @description A language code from GET /v1/languages. */
+                language: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        groups: components["schemas"]["SynonymGroup"][];
+                    };
+                };
+            };
+        };
+    };
+    "adminSearch.createSynonyms": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description A language code from GET /v1/languages. */
+                    language: string;
+                    /** @description Words a buyer may use for one another; a query with any of them matches products named with the others. A word belongs to one group per language. */
+                    words: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The group. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SynonymGroup"];
+                };
+            };
+        };
+    };
+    "adminSearch.deleteSynonyms": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Removed. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -8820,6 +9344,74 @@ export interface operations {
                     "application/json": {
                         regions: components["schemas"]["Region"][];
                     };
+                };
+            };
+        };
+    };
+    "search.find": {
+        parameters: {
+            query?: {
+                /** @description available: only products with at least one offer that passes. */
+                availability?: "all" | "available";
+                brandId?: string;
+                /** @description A category; a top-level one includes its sub-categories. */
+                categoryId?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                manufacturerId?: string;
+                /** @description The highest "from" price, inclusive. */
+                maxPrice?: components["schemas"]["Money"];
+                /** @description The lowest "from" price, inclusive. */
+                minPrice?: components["schemas"]["Money"];
+                page?: number;
+                /** @description Words in Arabic or English, in any spelling of the Arabic letters, or a whole barcode. Without it the filters alone decide. */
+                q?: string;
+                /** @description The buyer's governorate: offers count only when a seller delivers there. Without it, every live offer counts. */
+                regionCode?: string;
+                /** @description Default: relevance with words, newest without. */
+                sort?: "relevance" | "price_asc" | "price_desc" | "newest";
+                speciesCode?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description One page of products with facets. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchResult"];
                 };
             };
         };

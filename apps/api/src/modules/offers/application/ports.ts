@@ -48,6 +48,8 @@ export interface OffersRepository {
   listActiveByProducts(productIds: readonly string[]): Promise<readonly Offer[]>;
   /** Every offer of the seller that is not withdrawn, for republishing. */
   listLiveBySeller(sellerId: string): Promise<readonly Offer[]>;
+  /** Every offer, withdrawn too, by id from after `cursor`: for another module's rebuild. */
+  listAll(cursor: string | null, limit: number): Promise<readonly Offer[]>;
   /** Applies the changes and bumps `version` when it still equals `expectedVersion`; undefined when it does not. */
   update(
     id: string,
