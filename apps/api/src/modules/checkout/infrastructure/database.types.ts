@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,51 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface CartItems {
+  cartId: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  offerId: string;
+  productId: string;
+  quantity: number;
+  sellerId: string;
+  unitPrice: DecimalString;
+  updatedAt: Generated<Timestamp>;
+}
+
+export interface Carts {
+  addressId: string | null;
+  checkedOutAt: Timestamp | null;
+  checkoutId: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  organizationId: string;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  userId: string;
+}
+
+export interface Checkouts {
+  cartId: string;
+  createdAt: Generated<Timestamp>;
+  id: string;
+  number: Int8;
+  orderCount: number;
+  organizationId: string;
+  placedBy: string;
+  totalDue: DecimalString;
+}
+
+export interface IdempotencyKeys {
+  caller: string;
+  createdAt: Generated<Timestamp>;
+  idempotencyKey: string;
+  operation: string;
+  requestHash: string;
+  responseBody: Json;
+  responseStatus: number;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -49,6 +95,10 @@ export interface ProcessedEvents {
 }
 
 export interface DB {
+  cartItems: CartItems;
+  carts: Carts;
+  checkouts: Checkouts;
+  idempotencyKeys: IdempotencyKeys;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
 }

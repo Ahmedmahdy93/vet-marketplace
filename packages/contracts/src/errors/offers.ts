@@ -52,4 +52,10 @@ export const offers = {
   insufficient_stock: def<{ count: number }>(409),
   /** One short line of a reservation: how many packs are available right now. */
   only_available: def<{ available: number }>(409),
+  /** The offer was paused or withdrawn, or its seller cannot sell right now. */
+  offer_unavailable: def(409),
+  /** The seller does not deliver to the governorate of the delivery address. */
+  not_delivered_here: def(409),
+  /** Fewer packs than the offer's minimum order quantity. */
+  below_min_quantity: def<{ minQuantity: number }>(422),
 } as const;

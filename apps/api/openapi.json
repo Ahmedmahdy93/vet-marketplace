@@ -18687,6 +18687,964 @@
         "tags": ["AdminSearch"]
       }
     },
+    "/v1/organizations/{organizationId}/cart": {
+      "get": {
+        "description": "The caller's open cart in the organization: lines grouped by seller (each group becomes one order), today's prices after tiers, delivery fees for the address, totals and issues: everything that would stop a checkout, with lineId or sellerId. Reading holds no stock. An empty cart when there is none yet.",
+        "operationId": "cart.get",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "The cart",
+        "tags": ["Cart"]
+      }
+    },
+    "/v1/organizations/{organizationId}/cart/address": {
+      "put": {
+        "description": "One of the organization's addresses; delivery fees and what each seller delivers depend on its governorate. Without one, the cart uses the organization's default address. 422 checkout.unknown_address.",
+        "operationId": "cart.setAddress",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addressId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "One of the organization's addresses."
+                  }
+                },
+                "required": ["addressId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Pick the delivery address",
+        "tags": ["Cart"]
+      }
+    },
+    "/v1/organizations/{organizationId}/cart/items": {
+      "post": {
+        "description": "Adds the packs to the offer's line, or makes one. The line takes the offer's current price for its new quantity, after tiers, as the price the buyer agreed to. 409 offers.offer_unavailable when the offer or its seller cannot sell, 409 checkout.product_unavailable when the product is off the catalog, 422 offers.below_min_quantity under the offer's minimum, 422 checkout.cart_full past 100 lines. Stock and delivery are not refused here: they show as issues.",
+        "operationId": "cart.addItem",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "offerId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000,
+                    "description": "Packs to add; they are added to the line when the offer is already in the cart. At least the offer's minimum order quantity."
+                  }
+                },
+                "required": ["offerId", "quantity"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Add an offer to the cart",
+        "tags": ["Cart"]
+      }
+    },
+    "/v1/organizations/{organizationId}/cart/items/{lineId}": {
+      "put": {
+        "description": "The line takes the offer's current price for the new quantity. 404 for a line that is not in the caller's open cart; the same refusals as adding.",
+        "operationId": "cart.setQuantity",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "quantity": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000
+                  }
+                },
+                "required": ["quantity"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Change the quantity of a line",
+        "tags": ["Cart"]
+      },
+      "delete": {
+        "description": "404 for a line that is not in the caller's open cart.",
+        "operationId": "cart.removeItem",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Remove a line",
+        "tags": ["Cart"]
+      }
+    },
+    "/v1/organizations/{organizationId}/cart/confirm-prices": {
+      "post": {
+        "description": "For lines whose price changed (issue checkout.price_changed), send the price the buyer saw. A line takes it only while it still is the price, so a price that changed again stays an issue. Unknown lines are ignored.",
+        "operationId": "cart.confirmPrices",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lines": {
+                    "minItems": 1,
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "lineId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "unitPrice": {
+                          "description": "The price of one pack the buyer saw (the current value of the issue).",
+                          "$ref": "#/components/schemas/Money"
+                        }
+                      },
+                      "required": ["lineId", "unitPrice"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["lines"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cart.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cart"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Agree to changed prices",
+        "tags": ["Cart"]
+      }
+    },
+    "/v1/organizations/{organizationId}/cart/reorder": {
+      "post": {
+        "description": "Quick reorder: each line of a past order of the organization comes back at today's price, from the same offer while it still sells to the cart's address, else from the product's best offer now. A quantity below the offer's minimum is raised to it; a line already in the cart grows. Lines that cannot come back are listed in skipped. 404 for another organization's order.",
+        "operationId": "cart.reorder",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "orderId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "A past order of the organization."
+                  }
+                },
+                "required": ["orderId"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The cart and what came back.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CartReorder"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Put a past order back in the cart",
+        "tags": ["Cart"]
+      }
+    },
+    "/v1/organizations/{organizationId}/checkout": {
+      "post": {
+        "description": "Places one order per seller in the cart, in one transaction: every line is checked again for the address (price, tier, seller, delivery, minimum quantity, stock), each seller's part must reach its minimum order value, the stock is held and the cart closes. Any line that fails rolls it all back with 409 checkout.cart_out_of_date, listing every affected line by lineId (or seller by sellerId) as the cart's issues do: read the cart, fix them and send the same key again. 409 checkout.cart_empty for an empty cart (also after a checkout with another key), 403 checkout.buyer_not_verified while buyer verification is on and the organization is not verified, 422 checkout.unknown_address, 422 common.validation_failed with checkout.payment_method_missing or checkout.seller_not_in_cart for the payments.",
+        "operationId": "checkout.checkout",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key the client makes once per intended action (a UUID) and sends again on every retry of it. The same key with the same request answers the saved response (header Idempotent-Replayed: true) for 24 hours; with another request, 422 common.idempotency_key_reused; while the first request still runs, 409 common.idempotency_key_in_use with Retry-After.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          },
+          {
+            "name": "lang",
+            "in": "query",
+            "required": false,
+            "description": "The response language. Without it, Accept-Language decides, then Arabic.",
+            "schema": {
+              "type": "string",
+              "enum": ["ar", "en"],
+              "default": "ar"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "addressId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+                    "description": "One of the organization's addresses; the orders copy it."
+                  },
+                  "payments": {
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "sellerId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "method": {
+                          "type": "string",
+                          "enum": ["cod", "instapay"]
+                        }
+                      },
+                      "required": ["sellerId", "method"],
+                      "additionalProperties": false
+                    },
+                    "description": "One payment method for each seller in the cart."
+                  }
+                },
+                "required": ["addressId", "payments"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The checkout and its orders; replayed with Idempotent-Replayed: true for a repeated key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Checkout"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "The request was refused; code says why and errors lists invalid fields.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 429: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "Something failed on our side. A 503 is temporary: retry after Retry-After.",
+            "headers": {
+              "X-Request-Id": {
+                "description": "The support code; the same value as requestId in the body.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Retry-After": {
+                "description": "On 503: seconds to wait before trying again.",
+                "schema": {
+                  "type": "integer"
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check out the cart",
+        "tags": ["Checkout"]
+      }
+    },
     "/v1/organizations/{organizationId}/orders": {
       "get": {
         "description": "Newest first, one order per seller of each checkout, with the totals. Filter by status; page with nextCursor.",
@@ -21098,6 +22056,405 @@
         "required": ["id", "name", "language", "slug", "description", "slugs"],
         "additionalProperties": false
       },
+      "Cart": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null until the cart is first used."
+          },
+          "addressId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the cart delivers: the address picked for it, else the organization's default address."
+          },
+          "regionCode": {
+            "description": "The address's governorate.",
+            "type": ["string", "null"]
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CartGroup"
+            },
+            "description": "One per seller, each becoming one order at checkout."
+          },
+          "lineCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "itemsTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "deliveryTotal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemError"
+            },
+            "description": "Everything that would stop a checkout, in the shape of the errors of 409 checkout.cart_out_of_date: lineId or sellerId name what each is about."
+          },
+          "canCheckOut": {
+            "type": "boolean",
+            "description": "Lines and no issues."
+          },
+          "updatedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "addressId",
+          "regionCode",
+          "groups",
+          "lineCount",
+          "itemsTotal",
+          "deliveryTotal",
+          "total",
+          "issues",
+          "canCheckOut",
+          "updatedAt"
+        ],
+        "additionalProperties": false
+      },
+      "CartDelivery": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": ["courier", "self"],
+            "description": "By courier, or by the seller itself."
+          },
+          "fee": {
+            "description": "Zero for free delivery.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": ["mode", "fee"],
+        "additionalProperties": false
+      },
+      "CartGroup": {
+        "type": "object",
+        "properties": {
+          "seller": {
+            "$ref": "#/components/schemas/CartSeller"
+          },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartDelivery"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the seller delivers to the cart's address; null without an address or when it does not deliver there."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CartLine"
+            }
+          },
+          "subtotal": {
+            "description": "The orderable lines.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "subtotal + the delivery fee; null while the delivery is unknown."
+          }
+        },
+        "required": ["seller", "delivery", "lines", "subtotal", "total"],
+        "additionalProperties": false
+      },
+      "CartLine": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "offerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "product": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CartProduct"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null only when the catalog no longer knows the product."
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "unitPrice": {
+            "description": "What one pack costs now for this quantity, after price tiers: what checkout charges once the price is confirmed. The confirmed price when the offer is no longer sold.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "confirmedUnitPrice": {
+            "description": "The price of one pack the buyer last saw and agreed to. When it differs from unitPrice, issues hold checkout.price_changed for the line.",
+            "$ref": "#/components/schemas/Money"
+          },
+          "listUnitPrice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Money"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The offer's own price before tiers; null when the offer is no longer sold."
+          },
+          "tierMinQuantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The price tier that sets unitPrice; null for the offer's own price."
+          },
+          "lineTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "minOrderQuantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "available": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Packs the seller has that nobody holds."
+          },
+          "orderable": {
+            "type": "boolean",
+            "description": "False when the offer or the product is no longer sold: the line counts in no total and must be removed."
+          }
+        },
+        "required": [
+          "id",
+          "offerId",
+          "productId",
+          "product",
+          "quantity",
+          "unitPrice",
+          "confirmedUnitPrice",
+          "listUnitPrice",
+          "tierMinQuantity",
+          "lineTotal",
+          "minOrderQuantity",
+          "available",
+          "orderable"
+        ],
+        "additionalProperties": false
+      },
+      "CartProduct": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": "string",
+            "description": "In the response language or the nearest one."
+          },
+          "language": {
+            "type": "string",
+            "description": "The language name and slug are in."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "packQuantity": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "packUnit": {
+            "description": "A pack unit code, such as ml.",
+            "type": ["string", "null"]
+          },
+          "imageUrl": {
+            "description": "The main picture.",
+            "type": ["string", "null"]
+          }
+        },
+        "required": ["id", "name", "language", "slug", "packQuantity", "packUnit", "imageUrl"],
+        "additionalProperties": false
+      },
+      "CartReorder": {
+        "type": "object",
+        "properties": {
+          "cart": {
+            "$ref": "#/components/schemas/Cart"
+          },
+          "added": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CartReorderLine"
+            }
+          },
+          "skipped": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProblemError"
+            },
+            "description": "Lines of the past order that did not come back, with productId and offerId: checkout.product_unavailable or checkout.cart_full."
+          }
+        },
+        "required": ["cart", "added", "skipped"],
+        "additionalProperties": false
+      },
+      "CartReorderLine": {
+        "type": "object",
+        "properties": {
+          "lineId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "offerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000000
+          },
+          "replacedOfferId": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The past order's offer, when the line now comes from the product's best offer."
+          }
+        },
+        "required": ["lineId", "offerId", "productId", "quantity", "replacedOfferId"],
+        "additionalProperties": false
+      },
+      "CartSeller": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "name": {
+            "type": ["string", "null"]
+          },
+          "minOrderValue": {
+            "description": "Zero when the seller has no minimum.",
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": ["id", "name", "minOrderValue"],
+        "additionalProperties": false
+      },
       "CatalogImportResult": {
         "type": "object",
         "properties": {
@@ -21711,6 +23068,84 @@
           "slugs",
           "parent",
           "children"
+        ],
+        "additionalProperties": false
+      },
+      "Checkout": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "number": {
+            "type": "string",
+            "description": "The checkout number every order number starts with."
+          },
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckoutOrder"
+            },
+            "description": "One per seller."
+          },
+          "totalDue": {
+            "$ref": "#/components/schemas/Money"
+          }
+        },
+        "required": ["id", "number", "orders", "totalDue"],
+        "additionalProperties": false
+      },
+      "CheckoutOrder": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "number": {
+            "type": "string",
+            "description": "The checkout number and the position, such as 1042-1."
+          },
+          "sellerId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+          },
+          "sellerName": {
+            "type": "string"
+          },
+          "paymentMethod": {
+            "type": "string",
+            "enum": ["cod", "instapay"]
+          },
+          "linesTotal": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "deliveryFee": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "totalDue": {
+            "$ref": "#/components/schemas/Money"
+          },
+          "lineCount": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "number",
+          "sellerId",
+          "sellerName",
+          "paymentMethod",
+          "linesTotal",
+          "deliveryFee",
+          "totalDue",
+          "lineCount"
         ],
         "additionalProperties": false
       },

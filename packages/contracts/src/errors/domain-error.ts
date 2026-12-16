@@ -11,6 +11,8 @@ export interface DomainErrorItem {
   readonly pointer?: string;
   readonly code: ValidationIssueCode | ErrorCode;
   readonly params?: ErrorParams;
+  /** Ids of the stored records the item is about, such as `{ lineId }`; each becomes a key of the entry. */
+  readonly records?: Readonly<Record<string, string>>;
 }
 
 /** Params are required exactly when the code declares some; `errors` may follow them. */

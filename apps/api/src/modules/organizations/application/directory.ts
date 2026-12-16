@@ -58,10 +58,14 @@ export class OrganizationDirectory {
     organizationId: string,
     addressId: string,
   ): Promise<OrganizationAddress | undefined> {
+    const addresses = await this.addressesOf(organizationId);
+    return addresses.find((candidate) => candidate.id === addressId);
+  }
+
+  /** The organization's addresses, as its address list orders them; empty for an unknown organization. */
+  async addressesOf(organizationId: string): Promise<readonly OrganizationAddress[]> {
     const addresses = await this.addresses.list(organizationId);
-    const address = addresses.find((candidate) => candidate.id === addressId);
-    if (address === undefined) return undefined;
-    return {
+    return addresses.map((address) => ({
       id: address.id,
       regionCode: address.regionCode,
       city: address.city,
@@ -69,7 +73,7 @@ export class OrganizationDirectory {
       contactName: address.contactName,
       phone: address.phone,
       isDefault: address.isDefault,
-    };
+    }));
   }
 
   /** The members' user ids and roles, by when they joined; empty for an unknown organization. */

@@ -1,0 +1,7 @@
+# Personal data in the checkout schema and what erasure does to each column (architecture doc,
+# "Data protection"). Carts point at people and addresses by id only; the address itself lives in
+# Organizations and the person in Identity.
+columns:
+  carts.address_id:
+    erasure: none
+    note: The id of the organization's delivery address the buyer picked; the address itself is in Organizations.

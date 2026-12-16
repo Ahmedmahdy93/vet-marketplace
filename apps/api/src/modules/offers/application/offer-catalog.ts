@@ -1,11 +1,13 @@
 import { DomainError } from '@vet/contracts';
 import type { Money } from '@vet/money';
 import {
+  availableQuantity,
   canSell,
   isInStock,
   type Offer,
   type OfferStatus,
   type PriceTier,
+  priceFor,
   rankOffers,
   sellableRegions,
 } from '../domain/offer.js';
@@ -36,6 +38,39 @@ export interface BestOffer {
 }
 
 export const MAX_BEST_OFFER_PRODUCTS = 48;
+
+/** One cart line for the re-check: which offer, and how many packs. */
+export interface OfferCheckRequest {
+  readonly offerId: string;
+  readonly quantity: number;
+}
+
+/** What keeps a line from being ordered as it is; the codes are Offers' own, shown as they are. */
+export type OfferProblem =
+  | { readonly code: 'offers.offer_unavailable' }
+  | { readonly code: 'offers.not_delivered_here' }
+  | { readonly code: 'offers.below_min_quantity'; readonly params: { minQuantity: number } }
+  | { readonly code: 'offers.only_available'; readonly params: { available: number } };
+
+/** A cart line's offer as it is right now. */
+export interface OfferCheck {
+  readonly offerId: string;
+  readonly quantity: number;
+  /** Undefined when no offer has the id. */
+  readonly offer: Offer | undefined;
+  readonly seller: SellerCopy | undefined;
+  /** How the seller delivers to the governorate; null when none was given or the seller does not deliver there. */
+  readonly zone: SellerZone | null;
+  /** The price of one pack for the quantity, after tiers; undefined when no offer has the id. */
+  readonly unitPrice: Money | undefined;
+  readonly tierMinQuantity: number | null;
+  /** Packs on hand that no checkout holds. */
+  readonly available: number;
+  /** The weighted average cost of own stock; null for a marketplace seller. */
+  readonly unitCost: Money | null;
+  /** Empty when the line can be ordered as it is. */
+  readonly problems: readonly OfferProblem[];
+}
 
 /**
  * Offers as buyers see them (architecture doc, "Best offer"): the one `canSell()` check hides
@@ -99,6 +134,80 @@ export class OfferCatalog {
     return unique.map((productId) => {
       const ranked = rankOffers(byProduct.get(productId) ?? []);
       return { productId, offerCount: ranked.length, best: ranked[0] };
+    });
+  }
+
+  /**
+   * Checkout's re-check (architecture doc, "Checkout"): for each line, the offer's price for the
+   * quantity after tiers, and what keeps it from being ordered: the offer or its seller cannot
+   * sell (`canSell()`), the seller does not deliver to `regionCode`, the quantity is below the
+   * minimum, or fewer packs are available. Holds nothing: the cart reads it on every view, and
+   * checkout reserves afterwards. `regionCode` null skips the delivery check.
+   */
+  async check(
+    requests: readonly OfferCheckRequest[],
+    regionCode: string | null,
+  ): Promise<readonly OfferCheck[]> {
+    const ids = [...new Set(requests.map((request) => request.offerId))];
+    const offers = await this.offers.findMany(ids);
+    const known = [...offers.keys()];
+    const [tiers, stock, sellers] = await Promise.all([
+      this.tiers.listForOffers(known),
+      this.stock.findForOffers(known),
+      this.sellers.findMany([...new Set([...offers.values()].map((offer) => offer.sellerId))]),
+    ]);
+    return requests.map((request): OfferCheck => {
+      const offer = offers.get(request.offerId);
+      if (offer === undefined) {
+        return {
+          offerId: request.offerId,
+          quantity: request.quantity,
+          offer: undefined,
+          seller: undefined,
+          zone: null,
+          unitPrice: undefined,
+          tierMinQuantity: null,
+          available: 0,
+          unitCost: null,
+          problems: [{ code: 'offers.offer_unavailable' }],
+        };
+      }
+      const seller = sellers.get(offer.sellerId);
+      const level = stock.get(offer.id);
+      const available = level === undefined ? 0 : availableQuantity(level);
+      const price = priceFor(offer, tiers.get(offer.id) ?? [], request.quantity);
+      const zone =
+        regionCode === null
+          ? null
+          : (seller?.zones.find((candidate) => candidate.regionCode === regionCode) ?? null);
+      const problems: OfferProblem[] = [];
+      if (!canSell(offer, seller, null)) {
+        problems.push({ code: 'offers.offer_unavailable' });
+      } else {
+        if (regionCode !== null && zone === null)
+          problems.push({ code: 'offers.not_delivered_here' });
+        if (request.quantity < offer.minOrderQuantity) {
+          problems.push({
+            code: 'offers.below_min_quantity',
+            params: { minQuantity: offer.minOrderQuantity },
+          });
+        }
+        if (request.quantity > available) {
+          problems.push({ code: 'offers.only_available', params: { available } });
+        }
+      }
+      return {
+        offerId: offer.id,
+        quantity: request.quantity,
+        offer,
+        seller,
+        zone,
+        unitPrice: price.unitPrice,
+        tierMinQuantity: price.tierMinQuantity,
+        available,
+        unitCost: level?.averageCost ?? null,
+        problems,
+      };
     });
   }
 

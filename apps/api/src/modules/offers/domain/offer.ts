@@ -92,6 +92,35 @@ export function isLowStock(stock: StockLevel): boolean {
   return availableQuantity(stock) <= stock.lowStockThreshold;
 }
 
+/** The price of one pack for an order quantity, and the tier that set it (null: the offer's own price). */
+export interface QuantityPrice {
+  readonly unitPrice: Money;
+  readonly tierMinQuantity: number | null;
+}
+
+/**
+ * The price per pack for `quantity` packs: the tier with the largest minimum the quantity reaches,
+ * else the offer's price. The tier rule makes that tier the cheapest one reached.
+ */
+export function priceFor(
+  offer: Pick<Offer, 'unitPrice'>,
+  tiers: readonly PriceTier[],
+  quantity: number,
+): QuantityPrice {
+  let reached: PriceTier | undefined;
+  for (const tier of tiers) {
+    if (
+      tier.minQuantity <= quantity &&
+      (reached === undefined || tier.minQuantity > reached.minQuantity)
+    ) {
+      reached = tier;
+    }
+  }
+  return reached === undefined
+    ? { unitPrice: offer.unitPrice, tierMinQuantity: null }
+    : { unitPrice: reached.unitPrice, tierMinQuantity: reached.minQuantity };
+}
+
 /** A tier as the request sent it, with its position for the error pointer. */
 export interface PriceTierInput {
   readonly minQuantity: number;

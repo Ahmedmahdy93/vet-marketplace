@@ -2087,6 +2087,150 @@ export interface paths {
         patch: operations["addresses.update"];
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/cart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cart
+         * @description The caller's open cart in the organization: lines grouped by seller (each group becomes one order), today's prices after tiers, delivery fees for the address, totals and issues: everything that would stop a checkout, with lineId or sellerId. Reading holds no stock. An empty cart when there is none yet.
+         */
+        get: operations["cart.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/cart/address": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pick the delivery address
+         * @description One of the organization's addresses; delivery fees and what each seller delivers depend on its governorate. Without one, the cart uses the organization's default address. 422 checkout.unknown_address.
+         */
+        put: operations["cart.setAddress"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/cart/confirm-prices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Agree to changed prices
+         * @description For lines whose price changed (issue checkout.price_changed), send the price the buyer saw. A line takes it only while it still is the price, so a price that changed again stays an issue. Unknown lines are ignored.
+         */
+        post: operations["cart.confirmPrices"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/cart/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an offer to the cart
+         * @description Adds the packs to the offer's line, or makes one. The line takes the offer's current price for its new quantity, after tiers, as the price the buyer agreed to. 409 offers.offer_unavailable when the offer or its seller cannot sell, 409 checkout.product_unavailable when the product is off the catalog, 422 offers.below_min_quantity under the offer's minimum, 422 checkout.cart_full past 100 lines. Stock and delivery are not refused here: they show as issues.
+         */
+        post: operations["cart.addItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/cart/items/{lineId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the quantity of a line
+         * @description The line takes the offer's current price for the new quantity. 404 for a line that is not in the caller's open cart; the same refusals as adding.
+         */
+        put: operations["cart.setQuantity"];
+        post?: never;
+        /**
+         * Remove a line
+         * @description 404 for a line that is not in the caller's open cart.
+         */
+        delete: operations["cart.removeItem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/cart/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a past order back in the cart
+         * @description Quick reorder: each line of a past order of the organization comes back at today's price, from the same offer while it still sells to the cart's address, else from the product's best offer now. A quantity below the offer's minimum is raised to it; a line already in the cart grows. Lines that cannot come back are listed in skipped. 404 for another organization's order.
+         */
+        post: operations["cart.reorder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/checkout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check out the cart
+         * @description Places one order per seller in the cart, in one transaction: every line is checked again for the address (price, tier, seller, delivery, minimum quantity, stock), each seller's part must reach its minimum order value, the stock is held and the cart closes. Any line that fails rolls it all back with 409 checkout.cart_out_of_date, listing every affected line by lineId (or seller by sellerId) as the cart's issues do: read the cart, fix them and send the same key again. 409 checkout.cart_empty for an empty cart (also after a checkout with another key), 403 checkout.buyer_not_verified while buyer verification is on and the organization is not verified, 422 checkout.unknown_address, 422 common.validation_failed with checkout.payment_method_missing or checkout.seller_not_in_cart for the payments.
+         */
+        post: operations["checkout.checkout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/documents": {
         parameters: {
             query?: never;
@@ -2916,6 +3060,107 @@ export interface components {
                 [key: string]: string;
             };
         };
+        Cart: {
+            /** @description Where the cart delivers: the address picked for it, else the organization's default address. */
+            addressId: string | null;
+            /** @description Lines and no issues. */
+            canCheckOut: boolean;
+            deliveryTotal: components["schemas"]["Money"] | null;
+            /** @description One per seller, each becoming one order at checkout. */
+            groups: components["schemas"]["CartGroup"][];
+            /** @description Null until the cart is first used. */
+            id: string | null;
+            /** @description Everything that would stop a checkout, in the shape of the errors of 409 checkout.cart_out_of_date: lineId or sellerId name what each is about. */
+            issues: components["schemas"]["ProblemError"][];
+            itemsTotal: components["schemas"]["Money"];
+            lineCount: number;
+            /** @description The address's governorate. */
+            regionCode: string | null;
+            total: components["schemas"]["Money"] | null;
+            updatedAt: string | null;
+        };
+        CartDelivery: {
+            /** @description Zero for free delivery. */
+            fee: components["schemas"]["Money"];
+            /**
+             * @description By courier, or by the seller itself.
+             * @enum {string}
+             */
+            mode: "courier" | "self";
+        };
+        CartGroup: {
+            /** @description How the seller delivers to the cart's address; null without an address or when it does not deliver there. */
+            delivery: components["schemas"]["CartDelivery"] | null;
+            lines: components["schemas"]["CartLine"][];
+            seller: components["schemas"]["CartSeller"];
+            /** @description The orderable lines. */
+            subtotal: components["schemas"]["Money"];
+            /** @description subtotal + the delivery fee; null while the delivery is unknown. */
+            total: components["schemas"]["Money"] | null;
+        };
+        CartLine: {
+            /** @description Packs the seller has that nobody holds. */
+            available: number;
+            /** @description The price of one pack the buyer last saw and agreed to. When it differs from unitPrice, issues hold checkout.price_changed for the line. */
+            confirmedUnitPrice: components["schemas"]["Money"];
+            /** Format: uuid */
+            id: string;
+            lineTotal: components["schemas"]["Money"];
+            /** @description The offer's own price before tiers; null when the offer is no longer sold. */
+            listUnitPrice: components["schemas"]["Money"] | null;
+            minOrderQuantity: number | null;
+            /** Format: uuid */
+            offerId: string;
+            /** @description False when the offer or the product is no longer sold: the line counts in no total and must be removed. */
+            orderable: boolean;
+            /** @description Null only when the catalog no longer knows the product. */
+            product: components["schemas"]["CartProduct"] | null;
+            /** Format: uuid */
+            productId: string;
+            quantity: number;
+            /** @description The price tier that sets unitPrice; null for the offer's own price. */
+            tierMinQuantity: number | null;
+            /** @description What one pack costs now for this quantity, after price tiers: what checkout charges once the price is confirmed. The confirmed price when the offer is no longer sold. */
+            unitPrice: components["schemas"]["Money"];
+        };
+        CartProduct: {
+            /** Format: uuid */
+            id: string;
+            /** @description The main picture. */
+            imageUrl: string | null;
+            /** @description The language name and slug are in. */
+            language: string;
+            /** @description In the response language or the nearest one. */
+            name: string;
+            packQuantity: number | null;
+            /** @description A pack unit code, such as ml. */
+            packUnit: string | null;
+            slug: string;
+        };
+        CartReorder: {
+            added: components["schemas"]["CartReorderLine"][];
+            cart: components["schemas"]["Cart"];
+            /** @description Lines of the past order that did not come back, with productId and offerId: checkout.product_unavailable or checkout.cart_full. */
+            skipped: components["schemas"]["ProblemError"][];
+        };
+        CartReorderLine: {
+            /** Format: uuid */
+            lineId: string;
+            /** Format: uuid */
+            offerId: string;
+            /** Format: uuid */
+            productId: string;
+            quantity: number;
+            /** @description The past order's offer, when the line now comes from the product's best offer. */
+            replacedOfferId: string | null;
+        };
+        CartSeller: {
+            /** Format: uuid */
+            id: string;
+            /** @description Zero when the seller has no minimum. */
+            minOrderValue: components["schemas"]["Money"];
+            name: string | null;
+        };
         /** @description What the import did, or with mode validate, what it would do. */
         CatalogImportResult: {
             created: number;
@@ -3057,6 +3302,30 @@ export interface components {
             slugs: {
                 [key: string]: string;
             };
+        };
+        Checkout: {
+            /** Format: uuid */
+            id: string;
+            /** @description The checkout number every order number starts with. */
+            number: string;
+            /** @description One per seller. */
+            orders: components["schemas"]["CheckoutOrder"][];
+            totalDue: components["schemas"]["Money"];
+        };
+        CheckoutOrder: {
+            deliveryFee: components["schemas"]["Money"];
+            /** Format: uuid */
+            id: string;
+            lineCount: number;
+            linesTotal: components["schemas"]["Money"];
+            /** @description The checkout number and the position, such as 1042-1. */
+            number: string;
+            /** @enum {string} */
+            paymentMethod: "cod" | "instapay";
+            /** Format: uuid */
+            sellerId: string;
+            sellerName: string;
+            totalDue: components["schemas"]["Money"];
         };
         CommissionAgreement: {
             /** @description The category it covers, with the categories under it; null for all categories. */
@@ -11467,6 +11736,482 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Address"];
+                };
+            };
+        };
+    };
+    "cart.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+        };
+    };
+    "cart.setAddress": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description One of the organization's addresses.
+                     */
+                    addressId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+        };
+    };
+    "cart.confirmPrices": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    lines: {
+                        /** Format: uuid */
+                        lineId: string;
+                        /** @description The price of one pack the buyer saw (the current value of the issue). */
+                        unitPrice: components["schemas"]["Money"];
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+        };
+    };
+    "cart.addItem": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    offerId: string;
+                    /** @description Packs to add; they are added to the line when the offer is already in the cart. At least the offer's minimum order quantity. */
+                    quantity: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+        };
+    };
+    "cart.setQuantity": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                lineId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    quantity: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+        };
+    };
+    "cart.removeItem": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                lineId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cart. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cart"];
+                };
+            };
+        };
+    };
+    "cart.reorder": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description A past order of the organization.
+                     */
+                    orderId: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cart and what came back. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CartReorder"];
+                };
+            };
+        };
+    };
+    "checkout.checkout": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header: {
+                /** @description A key the client makes once per intended action (a UUID) and sends again on every retry of it. The same key with the same request answers the saved response (header Idempotent-Replayed: true) for 24 hours; with another request, 422 common.idempotency_key_reused; while the first request still runs, 409 common.idempotency_key_in_use with Retry-After. */
+                "Idempotency-Key": string;
+            };
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /**
+                     * Format: uuid
+                     * @description One of the organization's addresses; the orders copy it.
+                     */
+                    addressId: string;
+                    /** @description One payment method for each seller in the cart. */
+                    payments: {
+                        /** @enum {string} */
+                        method: "cod" | "instapay";
+                        /** Format: uuid */
+                        sellerId: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The checkout and its orders; replayed with Idempotent-Replayed: true for a repeated key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Checkout"];
                 };
             };
         };
