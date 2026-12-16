@@ -4,6 +4,13 @@ import type { PublishInput } from '../../../shared/events/module-outbox.js';
 import type { CommissionRate } from '../../commission/index.js';
 import type { TaxCategory } from '../../platform/index.js';
 import type {
+  OverdueFlag,
+  OverdueKind,
+  Shipment,
+  ShipmentDetails,
+  TargetStatus,
+} from '../domain/lifecycle.js';
+import type {
   CommissionSourceRef,
   LineName,
   Order,
@@ -57,6 +64,7 @@ export interface NewOrderLine {
   readonly commissionAmount: Money;
   readonly commissionSource: CommissionSourceRef;
   readonly unitCost: Money | null;
+  readonly leadTimeDays: number;
   readonly names: readonly LineName[];
 }
 
@@ -69,11 +77,41 @@ export interface NewStatusChange {
   readonly reason: string | null;
 }
 
+export interface NewShipment extends ShipmentDetails {
+  readonly orderId: string;
+}
+
+export interface NewOverdueFlag {
+  readonly orderId: string;
+  readonly kind: OverdueKind;
+  readonly dueAt: Date;
+  readonly raisedAt: Date;
+}
+
+/** An order that passed a deadline and has no flag of that kind yet. */
+export interface OverdueCandidate {
+  readonly order: Order;
+  readonly dueAt: Date;
+}
+
 export interface OrderFilter {
   readonly status?: OrderStatus | undefined;
+  /** Orders whose flag of this kind is open, or of either kind with `any`. */
+  readonly overdue?: OverdueKind | 'any' | undefined;
   /** The last id of the previous page. */
   readonly cursor?: string | undefined;
   readonly limit: number;
+}
+
+/** The orders desk reads across every organization and seller. */
+export interface StaffOrderFilter extends OrderFilter {
+  readonly sellerId?: string | undefined;
+  readonly organizationId?: string | undefined;
+  /** Cairo calendar days, `yyyy-mm-dd`, both included. */
+  readonly placedFrom?: string | undefined;
+  readonly placedTo?: string | undefined;
+  /** An order number (1042-1) or a checkout number (1042), which finds every order of the checkout. */
+  readonly number?: string | undefined;
 }
 
 /** Orders, lines and the status history: lines and history are inserted and read, never changed. */
@@ -86,9 +124,33 @@ export interface OrdersRepository {
   insertLines(lines: readonly NewOrderLine[]): Promise<readonly OrderLine[]>;
   insertStatusChange(change: NewStatusChange): Promise<StatusChange>;
   find(orderId: string): Promise<Order | undefined>;
+  /**
+   * Moves the status only from `from` and only at `expectedVersion`, raising the version; undefined
+   * when another change came first.
+   */
+  updateStatus(
+    orderId: string,
+    from: OrderStatus,
+    to: TargetStatus,
+    expectedVersion: number,
+  ): Promise<Order | undefined>;
+  insertShipment(shipment: NewShipment): Promise<Shipment>;
+  shipmentOf(orderId: string): Promise<Shipment | undefined>;
+  /** Inserts the flag unless the order has one of that kind; undefined then. */
+  insertOverdueFlag(flag: NewOverdueFlag): Promise<OverdueFlag | undefined>;
+  /** Every flag the orders ever had, oldest first. */
+  overdueFlagsOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, readonly OverdueFlag[]>>;
+  /** Orders still waiting for the seller `acceptHours` after they were placed, with no such flag yet; oldest first. */
+  lateToAccept(now: Date, acceptHours: number, limit: number): Promise<readonly OverdueCandidate[]>;
+  /** Accepted orders past their ship-by time with no such flag yet; oldest first. */
+  lateToShip(now: Date, limit: number): Promise<readonly OverdueCandidate[]>;
+  /** Delivered orders whose delivery was recorded at or before `cutoff`, oldest delivery first. */
+  deliveredBefore(
+    cutoff: Date,
+    limit: number,
+  ): Promise<readonly { readonly orderId: string; readonly version: number }[]>;
   /** Newest first, `limit + 1` rows at most so the caller knows whether a next page exists. */
-  listForOrganization(organizationId: string, filter: OrderFilter): Promise<readonly Order[]>;
-  listForSeller(sellerId: string, filter: OrderFilter): Promise<readonly Order[]>;
+  list(filter: StaffOrderFilter): Promise<readonly Order[]>;
   /** The orders' lines with their names, by position. */
   linesOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, readonly OrderLine[]>>;
   /** The order_totals view. */
@@ -164,6 +226,11 @@ export interface SellerAccessPort {
   require(principal: Principal, sellerId: string, role?: 'owner'): Promise<unknown>;
 }
 
+/** Platform's settings, bound to `Settings`: how long a seller has to accept, and the claim window. */
+export interface SettingsSource {
+  current(): Promise<{ readonly orderAcceptHours: number; readonly claimWindowDays: number }>;
+}
+
 /** Platform's languages: the order to try when picking a name for a response. */
 export interface LanguageOrder {
   order(requested: string): Promise<readonly string[]>;
@@ -182,4 +249,5 @@ export const ORGANIZATION_SOURCE = Symbol('OrganizationSource');
 export const ORGANIZATION_ACCESS = Symbol('OrganizationAccessPort');
 export const SELLER_ACCESS = Symbol('SellerAccessPort');
 export const LANGUAGE_ORDER = Symbol('LanguageOrder');
+export const SETTINGS_SOURCE = Symbol('SettingsSource');
 export const EVENT_PUBLISHER = Symbol('EventPublisher');

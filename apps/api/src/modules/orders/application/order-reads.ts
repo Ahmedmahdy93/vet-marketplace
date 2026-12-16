@@ -1,15 +1,20 @@
 import { DomainError } from '@vet/contracts';
+import { openFlag, type OverdueFlag, type Shipment } from '../domain/lifecycle.js';
 import type { Order, OrderLine, OrderTotals, StatusChange } from '../domain/order.js';
-import type { OrderFilter, OrdersRepository } from './ports.js';
+import type { OrderFilter, OrdersRepository, StaffOrderFilter } from './ports.js';
 
 export interface OrderSummary {
   readonly order: Order;
   readonly totals: OrderTotals;
+  /** The late flag raised for the status the order is in now, if any. */
+  readonly overdue: OverdueFlag | null;
 }
 
 export interface OrderView extends OrderSummary {
   readonly lines: readonly OrderLine[];
   readonly statusChanges: readonly StatusChange[];
+  /** Recorded when the order shipped. */
+  readonly shipment: Shipment | null;
 }
 
 export interface OrderPage {
@@ -20,19 +25,22 @@ export interface OrderPage {
 
 /**
  * Reading orders from each side (architecture doc, "Who is calling"): a buyer organization sees
- * its orders, a seller's team sees the store's. An order that belongs to another organization or
- * seller answers 404, as if it did not exist. Staff read everything through the orders desk
- * (Phase 7 PR 4).
+ * its orders, a seller's team sees the store's, and staff read every order at the orders desk.
+ * An order that belongs to another organization or seller answers 404, as if it did not exist.
  */
 export class OrderReads {
   constructor(private readonly orders: OrdersRepository) {}
 
   async listForOrganization(organizationId: string, filter: OrderFilter): Promise<OrderPage> {
-    return this.page(await this.orders.listForOrganization(organizationId, filter), filter.limit);
+    return this.page(await this.orders.list({ ...filter, organizationId }), filter.limit);
   }
 
   async listForSeller(sellerId: string, filter: OrderFilter): Promise<OrderPage> {
-    return this.page(await this.orders.listForSeller(sellerId, filter), filter.limit);
+    return this.page(await this.orders.list({ ...filter, sellerId }), filter.limit);
+  }
+
+  async listForStaff(filter: StaffOrderFilter): Promise<OrderPage> {
+    return this.page(await this.orders.list(filter), filter.limit);
   }
 
   async forOrganization(organizationId: string, orderId: string): Promise<OrderView> {
@@ -47,12 +55,24 @@ export class OrderReads {
     return this.view(order);
   }
 
+  async forStaff(orderId: string): Promise<OrderView> {
+    const order = await this.orders.find(orderId);
+    if (order === undefined) throw new DomainError('common.not_found');
+    return this.view(order);
+  }
+
   private async page(rows: readonly Order[], limit: number): Promise<OrderPage> {
     const orders = rows.slice(0, limit);
-    const totals = await this.orders.totalsOf(orders.map((order) => order.id));
+    const ids = orders.map((order) => order.id);
+    const totals = await this.orders.totalsOf(ids);
+    const flags = await this.orders.overdueFlagsOf(ids);
     const last = orders.at(-1);
     return {
-      items: orders.map((order) => ({ order, totals: requireTotals(totals, order.id) })),
+      items: orders.map((order) => ({
+        order,
+        totals: requireTotals(totals, order.id),
+        overdue: openFlag(order, flags.get(order.id) ?? []),
+      })),
       nextCursor: rows.length > limit && last !== undefined ? last.id : null,
     };
   }
@@ -60,12 +80,14 @@ export class OrderReads {
   private async view(order: Order): Promise<OrderView> {
     const lines = await this.orders.linesOf([order.id]);
     const totals = await this.orders.totalsOf([order.id]);
-    const statusChanges = await this.orders.statusChangesOf(order.id);
+    const flags = await this.orders.overdueFlagsOf([order.id]);
     return {
       order,
       lines: lines.get(order.id) ?? [],
       totals: requireTotals(totals, order.id),
-      statusChanges,
+      overdue: openFlag(order, flags.get(order.id) ?? []),
+      statusChanges: await this.orders.statusChangesOf(order.id),
+      shipment: (await this.orders.shipmentOf(order.id)) ?? null,
     };
   }
 }

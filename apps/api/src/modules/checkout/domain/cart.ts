@@ -69,6 +69,8 @@ export interface LineFacts {
   readonly available: number;
   /** The average cost of own stock, copied onto the order line; null for a marketplace seller. */
   readonly unitCost: Money | null;
+  /** The days the offer promises to need before shipping, copied onto the order line; null when the offer is gone. */
+  readonly leadTimeDays: number | null;
   /** The product is published and not deleted. */
   readonly productOnSale: boolean;
   /** Offers' re-check: the offer cannot sell, does not deliver here, is below its minimum or short of stock. */
@@ -214,6 +216,7 @@ const UNKNOWN_FACTS: Omit<LineFacts, 'productId'> = {
   minOrderQuantity: null,
   available: 0,
   unitCost: null,
+  leadTimeDays: null,
   productOnSale: false,
   problems: [{ code: 'offers.offer_unavailable' }],
 };

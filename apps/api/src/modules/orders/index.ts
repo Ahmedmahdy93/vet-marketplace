@@ -28,3 +28,4 @@ export type {
   ShipTo,
   StatusChange,
 } from './domain/order.js';
+export type { OverdueFlag, OverdueKind, Shipment } from './domain/lifecycle.js';

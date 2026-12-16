@@ -62,6 +62,9 @@ export default async function SettingsPage({ params }: PageProps) {
             <DetailItem label={t('settings.fields.settlementGraceDays')}>
               {t('settings.days', count(settings.settlementGraceDays))}
             </DetailItem>
+            <DetailItem label={t('settings.fields.orderAcceptHours')}>
+              {t('settings.hours', count(settings.orderAcceptHours))}
+            </DetailItem>
             <DetailItem label={t('settings.lastChanged')}>{lastChange}</DetailItem>
           </dl>
         </CardContent>
@@ -80,6 +83,7 @@ export default async function SettingsPage({ params }: PageProps) {
                 promoMonths: String(settings.promoMonths),
                 claimWindowDays: String(settings.claimWindowDays),
                 settlementGraceDays: String(settings.settlementGraceDays),
+                orderAcceptHours: String(settings.orderAcceptHours),
                 version: settings.version,
               }}
             />

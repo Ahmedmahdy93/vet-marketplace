@@ -681,6 +681,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every order
+         * @description Newest first, with the totals, the commission and the late flag of each. Filter by status, seller, organization, the Cairo days it was placed, an order or checkout number, or late orders; page with nextCursor.
+         */
+        get: operations["adminOrders.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One order
+         * @description The order as the seller sees it, with who took each step and the steps staff may take now.
+         */
+        get: operations["adminOrders.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/orders/{orderId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change an order's status
+         * @description Any step the buyer or the seller could take (accept, reject, ship, deliver, not delivered, cancel), on their behalf, with a reason; closing stays the claim window's. The step moves the stock as it would for them, and the history and the audit log keep it with the staff member as its actor. 409 orders.invalid_status_transition when the order is not in the status the step starts from, 409 common.version_conflict for a stale version.
+         */
+        post: operations["adminOrders.changeStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/organizations/{organizationId}/documents": {
         parameters: {
             query?: never;
@@ -2420,6 +2480,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/orders/{orderId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an order
+         * @description While the seller has not shipped it: the held stock is freed and the seller is told, with the reason if one is given. 409 orders.invalid_status_transition once it shipped or ended, 409 common.version_conflict for a stale version.
+         */
+        post: operations["buyerOrders.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/verification": {
         parameters: {
             query?: never;
@@ -2851,7 +2931,7 @@ export interface paths {
         };
         /**
          * The store's orders
-         * @description Newest first, with the totals and the commission the platform keeps. Filter by status; page with nextCursor.
+         * @description Newest first, with the totals, the commission the platform keeps and the late flag of each. Filter by status or by late orders; page with nextCursor.
          */
         get: operations["sellerOrders.list"];
         put?: never;
@@ -2871,11 +2951,131 @@ export interface paths {
         };
         /**
          * One order
-         * @description The order with its lines (product names in the response language, the commission percent, amount and source on each), the delivery address, the buyer's tax number and the status history. 404 for another store's order.
+         * @description The order with its lines (product names in the response language, the commission percent, amount and source on each), the delivery address, the buyer's tax number, the status history, the shipment and the steps the team may take now. 404 for another store's order.
          */
         get: operations["sellerOrders.get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders/{orderId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a new order
+         * @description The buyer is told; the stock stays held for it. 409 orders.invalid_status_transition when the order is not in the status this step starts from, 409 common.version_conflict for a stale version.
+         */
+        post: operations["sellerOrders.accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders/{orderId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an accepted order
+         * @description Before it ships, with a reason the buyer reads (a new order is rejected instead); the held stock is freed. 409 orders.invalid_status_transition when the order is not in the status this step starts from, 409 common.version_conflict for a stale version.
+         */
+        post: operations["sellerOrders.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders/{orderId}/deliver": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a shipped order delivered
+         * @description The claim window starts; the order closes when it ends. 409 orders.invalid_status_transition when the order is not in the status this step starts from, 409 common.version_conflict for a stale version.
+         */
+        post: operations["sellerOrders.deliver"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders/{orderId}/fail-delivery": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a shipped order not delivered
+         * @description With a reason; the packs come back into the stock count. 409 orders.invalid_status_transition when the order is not in the status this step starts from, 409 common.version_conflict for a stale version.
+         */
+        post: operations["sellerOrders.failDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders/{orderId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a new order
+         * @description With a reason the buyer reads; the held stock is freed. 409 orders.invalid_status_transition when the order is not in the status this step starts from, 409 common.version_conflict for a stale version.
+         */
+        post: operations["sellerOrders.reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/orders/{orderId}/ship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark an accepted order shipped
+         * @description With the courier and its tracking number when a courier carries it; the held packs leave the stock count. 409 orders.invalid_status_transition when the order is not in the status this step starts from, 409 common.version_conflict for a stale version.
+         */
+        post: operations["sellerOrders.ship"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3652,11 +3852,15 @@ export interface components {
             /** Format: uuid */
             id: string;
             lines: components["schemas"]["OrderLine"][];
+            /** @description The steps the reader may take now, which the order screens offer as buttons. */
+            nextStatuses: ("accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed")[];
             /** @description The checkout number and the order's position in it, such as 1042-1. */
             number: string;
             /** Format: uuid */
             organizationId: string;
             organizationName: string;
+            /** @description Present for the seller's team and staff: the late flag of the status the order is in, or null. */
+            overdue?: components["schemas"]["OrderOverdue"] | null;
             /** @enum {string} */
             paymentMethod: "cod" | "instapay";
             /** Format: date-time */
@@ -3666,6 +3870,8 @@ export interface components {
             sellerIsPlatform: boolean;
             sellerName: string;
             sellerTaxNumber: string | null;
+            /** @description The courier and tracking number, once the order shipped. */
+            shipment: components["schemas"]["OrderShipment"] | null;
             shipTo: components["schemas"]["OrderShipTo"];
             /** @enum {string} */
             status: "placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed";
@@ -3707,6 +3913,26 @@ export interface components {
             vatAmount: components["schemas"]["Money"] | null;
             vatPercent: components["schemas"]["Percent"] | null;
         };
+        OrderOverdue: {
+            /**
+             * Format: date-time
+             * @description When the step was due.
+             */
+            dueAt: string;
+            /**
+             * @description not_accepted: the seller has not answered within the hours the settings allow; not_shipped: accepted and the lead time has passed.
+             * @enum {string}
+             */
+            kind: "not_accepted" | "not_shipped";
+            /** Format: date-time */
+            raisedAt: string;
+        };
+        OrderShipment: {
+            courierName: string | null;
+            /** Format: date-time */
+            shippedAt: string;
+            trackingNumber: string | null;
+        };
         OrderShipTo: {
             addressLine: string;
             city: string;
@@ -3717,6 +3943,8 @@ export interface components {
         OrderStatusChange: {
             /** @enum {string} */
             actorKind: "buyer" | "seller" | "staff" | "system";
+            /** @description Staff only: the person who took the step (names from GET /v1/admin/users); null for the system. */
+            changedBy?: string | null;
             /** Format: date-time */
             createdAt: string;
             fromStatus: ("placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed") | null;
@@ -3734,6 +3962,8 @@ export interface components {
             /** Format: uuid */
             organizationId: string;
             organizationName: string;
+            /** @description Present for the seller's team and staff: the late flag of the status the order is in, or null. */
+            overdue?: components["schemas"]["OrderOverdue"] | null;
             /** @enum {string} */
             paymentMethod: "cod" | "instapay";
             /** Format: date-time */
@@ -4244,6 +4474,8 @@ export interface components {
             /** @description Days after delivery in which a buyer can open a defect claim. */
             claimWindowDays: number;
             defaultCommissionPercent: components["schemas"]["Percent"];
+            /** @description Hours a seller has to accept or reject a new order before the orders desk flags it as late. */
+            orderAcceptHours: number;
             /** @description Commission-free months a new seller gets; 0 ends the promotion. */
             promoMonths: number;
             /** @description Days after a settlement's due date before it counts as overdue. */
@@ -6918,6 +7150,189 @@ export interface operations {
             };
         };
     };
+    "adminOrders.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description An order number such as 1042-1, or a checkout number such as 1042 for every order of the checkout. */
+                number?: string;
+                organizationId?: string;
+                /** @description Late orders only: waiting for the seller too long (not_accepted), accepted and past the lead time (not_shipped), or either (any). */
+                overdue?: "not_accepted" | "not_shipped" | "any";
+                /** @description A Cairo calendar day, included. */
+                placedFrom?: string;
+                /** @description A Cairo calendar day, included. */
+                placedTo?: string;
+                sellerId?: string;
+                status?: "placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderSummaryPage"];
+                };
+            };
+        };
+    };
+    "adminOrders.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "adminOrders.changeStatus": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Shipping only. */
+                    courierName?: string;
+                    /** @description Why staff took the step; kept in the history and the audit log. */
+                    reason: string;
+                    /**
+                     * @description The status to move the order to.
+                     * @enum {string}
+                     */
+                    status: "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled";
+                    /** @description Shipping only. */
+                    trackingNumber?: string;
+                    /** @description The version of the order the caller read; a stale one answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The order after the step. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
     "adminVerifications.listDocuments": {
         parameters: {
             query?: {
@@ -9197,6 +9612,7 @@ export interface operations {
                 "application/json": {
                     claimWindowDays?: number;
                     defaultCommissionPercent?: components["schemas"]["Percent"];
+                    orderAcceptHours?: number;
                     promoMonths?: number;
                     settlementGraceDays?: number;
                     version: number;
@@ -12865,6 +13281,67 @@ export interface operations {
             };
         };
     };
+    "buyerOrders.cancel": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why, if the buyer wants to say; the seller reads it. */
+                    reason?: string;
+                    /** @description The version of the order the caller read; a stale one answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cancelled order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
     "verification.get": {
         parameters: {
             query?: {
@@ -14484,6 +14961,8 @@ export interface operations {
                 /** @description The response language. Without it, Accept-Language decides, then Arabic. */
                 lang?: "ar" | "en";
                 limit?: number;
+                /** @description Late orders only: waiting for the seller too long (not_accepted), accepted and past the lead time (not_shipped), or either (any). */
+                overdue?: "not_accepted" | "not_shipped" | "any";
                 status?: "placed" | "accepted" | "rejected" | "shipped" | "delivered" | "delivery_failed" | "cancelled" | "closed";
             };
             header?: never;
@@ -14573,6 +15052,370 @@ export interface operations {
                 };
             };
             /** @description The order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "sellerOrders.accept": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version of the order the caller read; a stale one answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The accepted order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "sellerOrders.cancel": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why, in a few words; the other side of the order reads it. */
+                    reason: string;
+                    /** @description The version of the order the caller read; a stale one answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The cancelled order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "sellerOrders.deliver": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version of the order the caller read; a stale one answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The delivered order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "sellerOrders.failDelivery": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why, in a few words; the other side of the order reads it. */
+                    reason: string;
+                    /** @description The version of the order the caller read; a stale one answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The order back with the seller. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "sellerOrders.reject": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why, in a few words; the other side of the order reads it. */
+                    reason: string;
+                    /** @description The version of the order the caller read; a stale one answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The rejected order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "sellerOrders.ship": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The courier company, such as Bosta; leave it out when the seller delivers itself. */
+                    courierName?: string;
+                    /** @description The courier's tracking number, up to 100 visible characters. */
+                    trackingNumber?: string;
+                    /** @description The version of the order the caller read; a stale one answers 409. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The shipped order. */
             200: {
                 headers: {
                     [name: string]: unknown;

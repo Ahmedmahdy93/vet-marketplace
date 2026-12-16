@@ -1,13 +1,24 @@
 import { Money, Percent } from '@vet/money';
-import type { Selectable } from 'kysely';
+import { type ExpressionBuilder, type Selectable, sql } from 'kysely';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
 import type {
   NewOrder,
   NewOrderLine,
+  NewOverdueFlag,
+  NewShipment,
   NewStatusChange,
-  OrderFilter,
   OrdersRepository,
+  OverdueCandidate,
+  StaffOrderFilter,
 } from '../application/ports.js';
+import {
+  isOverdueKind,
+  OVERDUE_STATUS,
+  type OverdueFlag,
+  type OverdueKind,
+  type Shipment,
+  type TargetStatus,
+} from '../domain/lifecycle.js';
 import {
   isCommissionSourceKind,
   isOrderStatus,
@@ -25,8 +36,13 @@ import type {
   OrderLines,
   Orders,
   OrderTotals as OrderTotalsRow,
+  OverdueFlags,
+  Shipments,
   StatusChanges,
 } from './database.types.js';
+
+/** Calendar days of the orders desk's filters are Cairo's. */
+const CAIRO = 'Africa/Cairo';
 
 export class KyselyOrdersRepository implements OrdersRepository {
   constructor(private readonly db: ModuleDatabase<DB>) {}
@@ -124,6 +140,7 @@ export class KyselyOrdersRepository implements OrdersRepository {
           commissionSourceKind: line.commissionSource.kind,
           commissionSourceId: line.commissionSource.id,
           unitCost: line.unitCost?.toJSON() ?? null,
+          leadTimeDays: line.leadTimeDays,
         })),
       )
       .returningAll()
@@ -169,12 +186,145 @@ export class KyselyOrdersRepository implements OrdersRepository {
     return row === undefined ? undefined : toOrder(row);
   }
 
-  listForOrganization(organizationId: string, filter: OrderFilter): Promise<readonly Order[]> {
-    return this.list('organizationId', organizationId, filter);
+  async updateStatus(
+    orderId: string,
+    from: OrderStatus,
+    to: TargetStatus,
+    expectedVersion: number,
+  ): Promise<Order | undefined> {
+    const row = await this.db.query
+      .updateTable('orders')
+      .set({ status: to, version: sql`version + 1`, updatedAt: sql`now()` })
+      .where('id', '=', orderId)
+      .where('status', '=', from)
+      .where('version', '=', expectedVersion)
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toOrder(row);
   }
 
-  listForSeller(sellerId: string, filter: OrderFilter): Promise<readonly Order[]> {
-    return this.list('sellerId', sellerId, filter);
+  async insertShipment(shipment: NewShipment): Promise<Shipment> {
+    const row = await this.db.query
+      .insertInto('shipments')
+      .values({
+        orderId: shipment.orderId,
+        courierName: shipment.courierName,
+        trackingNumber: shipment.trackingNumber,
+      })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+    return toShipment(row);
+  }
+
+  async shipmentOf(orderId: string): Promise<Shipment | undefined> {
+    const row = await this.db.query
+      .selectFrom('shipments')
+      .selectAll()
+      .where('orderId', '=', orderId)
+      .executeTakeFirst();
+    return row === undefined ? undefined : toShipment(row);
+  }
+
+  async insertOverdueFlag(flag: NewOverdueFlag): Promise<OverdueFlag | undefined> {
+    const row = await this.db.query
+      .insertInto('overdueFlags')
+      .values({
+        orderId: flag.orderId,
+        kind: flag.kind,
+        dueAt: flag.dueAt,
+        raisedAt: flag.raisedAt,
+      })
+      .onConflict((oc) => oc.columns(['orderId', 'kind']).doNothing())
+      .returningAll()
+      .executeTakeFirst();
+    return row === undefined ? undefined : toOverdueFlag(row);
+  }
+
+  async overdueFlagsOf(
+    orderIds: readonly string[],
+  ): Promise<ReadonlyMap<string, readonly OverdueFlag[]>> {
+    const flags = new Map<string, OverdueFlag[]>();
+    if (orderIds.length === 0) return flags;
+    const rows = await this.db.query
+      .selectFrom('overdueFlags')
+      .selectAll()
+      .where('orderId', 'in', [...orderIds])
+      .orderBy('raisedAt')
+      .orderBy('id')
+      .execute();
+    for (const row of rows) {
+      const list = flags.get(row.orderId) ?? [];
+      list.push(toOverdueFlag(row));
+      flags.set(row.orderId, list);
+    }
+    return flags;
+  }
+
+  async lateToAccept(
+    now: Date,
+    acceptHours: number,
+    limit: number,
+  ): Promise<readonly OverdueCandidate[]> {
+    const dueAt = sql<Date>`${sql.ref('o.placedAt')} + make_interval(hours => ${acceptHours}::int)`;
+    const rows = await this.db.query
+      .selectFrom('orders as o')
+      .selectAll('o')
+      .select(dueAt.as('dueAt'))
+      .where('o.status', '=', OVERDUE_STATUS.not_accepted)
+      .where(dueAt, '<=', now)
+      .where((eb) => eb.not(eb.exists(flagOf(eb, 'not_accepted'))))
+      .orderBy('o.placedAt')
+      .orderBy('o.id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => ({ order: toOrder(row), dueAt: row.dueAt }));
+  }
+
+  async lateToShip(now: Date, limit: number): Promise<readonly OverdueCandidate[]> {
+    // The longest lead time of the order's lines, at least a day (domain/lifecycle.ts, shipDueAt).
+    const dueAt = sql<Date>`${sql.ref('o.placedAt')} + make_interval(days => greatest(${sql.ref('l.leadTimeDays')}, 1))`;
+    const rows = await this.db.query
+      .selectFrom('orders as o')
+      .innerJoin(
+        (eb) =>
+          eb
+            .selectFrom('orderLines as ol')
+            .innerJoin('orders as waiting', 'waiting.id', 'ol.orderId')
+            .where('waiting.status', '=', OVERDUE_STATUS.not_shipped)
+            .groupBy('ol.orderId')
+            .select((line) => ['ol.orderId', line.fn.max('ol.leadTimeDays').as('leadTimeDays')])
+            .as('l'),
+        (join) => join.onRef('l.orderId', '=', 'o.id'),
+      )
+      .selectAll('o')
+      .select(dueAt.as('dueAt'))
+      .where('o.status', '=', OVERDUE_STATUS.not_shipped)
+      .where(dueAt, '<=', now)
+      .where((eb) => eb.not(eb.exists(flagOf(eb, 'not_shipped'))))
+      .orderBy('o.placedAt')
+      .orderBy('o.id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => ({ order: toOrder(row), dueAt: row.dueAt }));
+  }
+
+  async deliveredBefore(
+    cutoff: Date,
+    limit: number,
+  ): Promise<readonly { readonly orderId: string; readonly version: number }[]> {
+    const rows = await this.db.query
+      .selectFrom('orders as o')
+      .innerJoin('statusChanges as s', (join) =>
+        join.onRef('s.orderId', '=', 'o.id').on('s.toStatus', '=', 'delivered'),
+      )
+      .select(['o.id', 'o.version'])
+      .where('o.status', '=', 'delivered')
+      .where('s.createdAt', '<=', cutoff)
+      .orderBy('s.createdAt')
+      .orderBy('o.id')
+      .limit(limit)
+      .execute();
+    return rows.map((row) => ({ orderId: row.id, version: row.version }));
   }
 
   async linesOf(orderIds: readonly string[]): Promise<ReadonlyMap<string, readonly OrderLine[]>> {
@@ -236,22 +386,55 @@ export class KyselyOrdersRepository implements OrdersRepository {
     return rows.map(toStatusChange);
   }
 
-  private async list(
-    column: 'organizationId' | 'sellerId',
-    id: string,
-    filter: OrderFilter,
-  ): Promise<readonly Order[]> {
+  async list(filter: StaffOrderFilter): Promise<readonly Order[]> {
     let query = this.db.query
-      .selectFrom('orders')
-      .selectAll()
-      .where(column, '=', id)
-      .orderBy('id', 'desc')
+      .selectFrom('orders as o')
+      .selectAll('o')
+      .orderBy('o.id', 'desc')
       .limit(filter.limit + 1);
-    if (filter.status !== undefined) query = query.where('status', '=', filter.status);
-    if (filter.cursor !== undefined) query = query.where('id', '<', filter.cursor);
+    if (filter.organizationId !== undefined) {
+      query = query.where('o.organizationId', '=', filter.organizationId);
+    }
+    if (filter.sellerId !== undefined) query = query.where('o.sellerId', '=', filter.sellerId);
+    if (filter.status !== undefined) query = query.where('o.status', '=', filter.status);
+    if (filter.cursor !== undefined) query = query.where('o.id', '<', filter.cursor);
+    const placedOn = sql<string>`(${sql.ref('o.placedAt')} at time zone ${CAIRO})::date`;
+    if (filter.placedFrom !== undefined) {
+      query = query.where(placedOn, '>=', sql<string>`${filter.placedFrom}::date`);
+    }
+    if (filter.placedTo !== undefined) {
+      query = query.where(placedOn, '<=', sql<string>`${filter.placedTo}::date`);
+    }
+    if (filter.number !== undefined) {
+      const number = filter.number;
+      query = number.includes('-')
+        ? query.where('o.number', '=', number)
+        : query.where('o.number', 'like', `${number}-%`);
+    }
+    const overdue = filter.overdue;
+    if (overdue !== undefined) {
+      const kinds: readonly OverdueKind[] =
+        overdue === 'any' ? ['not_accepted', 'not_shipped'] : [overdue];
+      query = query.where((eb) =>
+        eb.or(
+          kinds.map((kind) =>
+            eb.and([eb('o.status', '=', OVERDUE_STATUS[kind]), eb.exists(flagOf(eb, kind))]),
+          ),
+        ),
+      );
+    }
     const rows = await query.execute();
     return rows.map(toOrder);
   }
+}
+
+/** The flag of `kind` raised for the outer query's order `o`. */
+function flagOf(eb: ExpressionBuilder<DB & { o: Orders }, 'o'>, kind: OverdueKind) {
+  return eb
+    .selectFrom('overdueFlags as f')
+    .select('f.id')
+    .whereRef('f.orderId', '=', 'o.id')
+    .where('f.kind', '=', kind);
 }
 
 function status(value: string): OrderStatus {
@@ -325,6 +508,7 @@ function toLine(row: Selectable<OrderLines>, names: readonly LineName[]): OrderL
     commissionAmount: Money.of(row.commissionAmount),
     commissionSource: { kind: row.commissionSourceKind, id: row.commissionSourceId },
     unitCost: row.unitCost === null ? null : Money.of(row.unitCost),
+    leadTimeDays: row.leadTimeDays,
     lineTotal: Money.of(row.lineTotal),
     names,
   };
@@ -341,6 +525,27 @@ function toStatusChange(row: Selectable<StatusChanges>): StatusChange {
     changedBy: row.changedBy,
     reason: row.reason,
     createdAt: row.createdAt,
+  };
+}
+
+function toShipment(row: Selectable<Shipments>): Shipment {
+  return {
+    id: row.id,
+    orderId: row.orderId,
+    courierName: row.courierName,
+    trackingNumber: row.trackingNumber,
+    createdAt: row.createdAt,
+  };
+}
+
+function toOverdueFlag(row: Selectable<OverdueFlags>): OverdueFlag {
+  if (!isOverdueKind(row.kind)) throw new Error(`Unknown overdue kind ${row.kind}`);
+  return {
+    id: row.id,
+    orderId: row.orderId,
+    kind: row.kind,
+    dueAt: row.dueAt,
+    raisedAt: row.raisedAt,
   };
 }
 

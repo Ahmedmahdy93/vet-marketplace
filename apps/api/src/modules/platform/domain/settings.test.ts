@@ -12,6 +12,7 @@ const launch: SettingsValues = {
   promoMonths: 3,
   claimWindowDays: 7,
   settlementGraceDays: 7,
+  orderAcceptHours: 24,
 };
 
 describe('platform settings', () => {
@@ -25,8 +26,9 @@ describe('platform settings', () => {
         settlementGraceDays: 10,
         defaultCommissionPercent: Percent.of('4.5'),
         claimWindowDays: undefined,
+        orderAcceptHours: 12,
       }),
-    ).toEqual(['defaultCommissionPercent', 'settlementGraceDays']);
+    ).toEqual(['defaultCommissionPercent', 'settlementGraceDays', 'orderAcceptHours']);
   });
 
   it('applies a change and snapshots values for the audit log', () => {

@@ -120,6 +120,7 @@ const FIELD_KEYS = [
   'promoMonths',
   'claimWindowDays',
   'settlementGraceDays',
+  'orderAcceptHours',
   'status',
   'barcode',
   'categoryId',

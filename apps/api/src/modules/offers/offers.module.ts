@@ -61,6 +61,7 @@ import {
   KyselyStockRepository,
   KyselyStockReservationsRepository,
 } from './infrastructure/offers.repositories.js';
+import { OnOrderChanged } from './infrastructure/on-order-changed.js';
 import { OnProductMerged } from './infrastructure/on-product-merged.js';
 import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
 
@@ -72,7 +73,9 @@ import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
  * Publishes: OfferChanged (the whole offer and the governorates where it passes), StockLow,
  * AuditRecorded (receipts). Consumes:
  * sellers.SellerUpdated|SellerApproved|SellerSuspended|SellerReinstated|SellerClosed (the seller
- * copies) and catalog.ProductMerged (the duplicate's offers move to the product that stays). Asks Sellers
+ * copies), catalog.ProductMerged (the duplicate's offers move to the product that stays) and
+ * orders.OrderShipped|OrderRejected|OrderCancelled|OrderDeliveryFailed (an order's held stock is
+ * committed, released or returned). Asks Sellers
  * who may act for a seller (`SellerAccess`) and whether it is active (`SellerDirectory`), Catalog
  * whether a product is published and what it is called (`CatalogProducts`), Platform whether a
  * governorate exists and which languages to try (`Languages`).
@@ -262,6 +265,7 @@ import { OnSellerChanged } from './infrastructure/on-seller-changed.js';
     },
     OnSellerChanged,
     OnProductMerged,
+    OnOrderChanged,
     OfferScope,
   ],
   exports: [OfferCatalog, StockReservations],

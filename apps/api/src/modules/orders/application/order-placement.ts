@@ -38,6 +38,8 @@ export interface PlaceOrderLineInput {
   readonly tierMinQuantity: number | null;
   /** The weighted average cost of own stock; null for a marketplace seller. */
   readonly unitCost: Money | null;
+  /** The days the offer promises to need before shipping; the orders desk measures lateness by it. */
+  readonly leadTimeDays: number;
   readonly quoteId?: string | null | undefined;
 }
 
@@ -109,6 +111,11 @@ export class OrderPlacement {
           `An order line needs a whole quantity of 1 or more, not ${String(line.quantity)}`,
         );
       }
+      if (!Number.isInteger(line.leadTimeDays) || line.leadTimeDays < 0) {
+        throw new Error(
+          `An order line needs a whole lead time of 0 days or more, not ${String(line.leadTimeDays)}`,
+        );
+      }
     }
     return this.uow.run(async () => {
       const organization = await this.organizations.find(input.organizationId);
@@ -158,6 +165,7 @@ export class OrderPlacement {
           commissionAmount: this.commission.commissionOn(lineTotal, rate.percent),
           commissionSource: { kind: rate.source.kind, id: rate.source.id },
           unitCost: line.unitCost,
+          leadTimeDays: line.leadTimeDays,
           names: product.translations.map((translation) => ({
             languageCode: translation.languageCode,
             name: translation.name,

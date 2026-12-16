@@ -44,6 +44,7 @@ export interface OrderLines {
   createdAt: Generated<Timestamp>;
   id: Generated<string>;
   itemCode: string | null;
+  leadTimeDays: Generated<number>;
   lineTotal: Generated<DecimalString | null>;
   listUnitPrice: DecimalString;
   offerId: string;
@@ -121,10 +122,26 @@ export interface OutboxEvents {
   sequenceNumber: Int8;
 }
 
+export interface OverdueFlags {
+  dueAt: Timestamp;
+  id: Generated<string>;
+  kind: string;
+  orderId: string;
+  raisedAt: Generated<Timestamp>;
+}
+
 export interface ProcessedEvents {
   consumer: string;
   eventId: string;
   processedAt: Generated<Timestamp>;
+}
+
+export interface Shipments {
+  courierName: string | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  orderId: string;
+  trackingNumber: string | null;
 }
 
 export interface StatusChanges {
@@ -145,6 +162,8 @@ export interface DB {
   orders: Orders;
   orderTotals: OrderTotals;
   outboxEvents: OutboxEvents;
+  overdueFlags: OverdueFlags;
   processedEvents: ProcessedEvents;
+  shipments: Shipments;
   statusChanges: StatusChanges;
 }

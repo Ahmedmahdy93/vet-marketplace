@@ -11,13 +11,15 @@ export const SETTING_KEYS = [
   'promoMonths',
   'claimWindowDays',
   'settlementGraceDays',
+  'orderAcceptHours',
 ] as const;
 
 export type SettingKey = (typeof SETTING_KEYS)[number];
 
 /**
  * The typed platform settings (see "Core tables" in the architecture doc): one row, one column
- * per setting, read by Commission and Settlements, Claims and Sellers through Platform's interface.
+ * per setting, read by Commission and Settlements, Orders, Claims and Sellers through Platform's
+ * interface.
  * A new setting is a column, a migration and a line here.
  */
 export interface SettingsValues {
@@ -29,6 +31,8 @@ export interface SettingsValues {
   readonly claimWindowDays: number;
   /** Days after a settlement's due date before it counts as overdue. */
   readonly settlementGraceDays: number;
+  /** Hours a seller has to accept or reject a new order before the orders desk flags it. */
+  readonly orderAcceptHours: number;
 }
 
 export interface PlatformSettings extends SettingsValues {
@@ -45,6 +49,7 @@ export interface SettingsChange {
   readonly promoMonths?: number | undefined;
   readonly claimWindowDays?: number | undefined;
   readonly settlementGraceDays?: number | undefined;
+  readonly orderAcceptHours?: number | undefined;
 }
 
 /** The settings `change` would alter, in the settings' order; empty when it changes nothing. */
@@ -70,6 +75,11 @@ function differs(current: SettingsValues, change: SettingsChange, key: SettingKe
         change.settlementGraceDays !== undefined &&
         change.settlementGraceDays !== current.settlementGraceDays
       );
+    case 'orderAcceptHours':
+      return (
+        change.orderAcceptHours !== undefined &&
+        change.orderAcceptHours !== current.orderAcceptHours
+      );
   }
 }
 
@@ -83,6 +93,7 @@ export function applySettingsChange(
     promoMonths: change.promoMonths ?? values.promoMonths,
     claimWindowDays: change.claimWindowDays ?? values.claimWindowDays,
     settlementGraceDays: change.settlementGraceDays ?? values.settlementGraceDays,
+    orderAcceptHours: change.orderAcceptHours ?? values.orderAcceptHours,
   };
 }
 
