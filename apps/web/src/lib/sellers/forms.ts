@@ -129,9 +129,10 @@ export function sellerValuesOf(seller: Seller): SellerValues {
 /**
  * Everything the profile form shows, every time; an empty optional field clears the value and an
  * empty minimum order means none. The API validates the rest (the tax number, the governorate,
- * the amount) and answers 422 under the field.
+ * the amount) and answers 422 under the field. On its own it is the body of a seller's
+ * application (`POST /v1/sellers`), which has no platform flag.
  */
-function sellerFields(values: Partial<SellerValues>) {
+export function sellerProfileBody(values: Partial<SellerValues>) {
   const field = (name: SellerField): string => trimmed(values[name]);
   const nullable = (name: SellerField): string | null => (field(name) === '' ? null : field(name));
   return {
@@ -149,12 +150,12 @@ function sellerFields(values: Partial<SellerValues>) {
 }
 
 export function createSellerBody(values: Partial<SellerValues>, isPlatform: boolean) {
-  return { ...sellerFields(values), isPlatform };
+  return { ...sellerProfileBody(values), isPlatform };
 }
 
 /** `version` is the one the form was rendered with: the API answers 409 when it moved on. */
 export function updateSellerBody(values: Partial<SellerValues>, version: number) {
-  return { version, ...sellerFields(values) };
+  return { version, ...sellerProfileBody(values) };
 }
 
 /** The score form's body; a value that is not a whole number reaches the API as null (422). */

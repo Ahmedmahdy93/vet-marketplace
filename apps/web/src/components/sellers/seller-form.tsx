@@ -28,6 +28,8 @@ export interface SellerFormProps {
   ) => Promise<FormStatus<SellerValues>>;
   /** Operations staff see the values; only administrators change them. */
   readOnly?: boolean | undefined;
+  /** Staff create and edit any seller; an owner applies with the same fields and edits their own. */
+  audience?: 'staff' | 'owner' | undefined;
 }
 
 const EMPTY: SellerValues = {
@@ -48,8 +50,15 @@ const EMPTY: SellerValues = {
  * need, where it is, and the minimum order. The API validates the tax number, the governorate and
  * the amount, so each error lands under its own field.
  */
-export function SellerForm({ regions, seller, action, readOnly = false }: SellerFormProps) {
+export function SellerForm({
+  regions,
+  seller,
+  action,
+  readOnly = false,
+  audience = 'staff',
+}: SellerFormProps) {
   const t = useTranslations('admin.sellers.form');
+  const submitKey = seller !== undefined ? 'save' : audience === 'owner' ? 'apply' : 'create';
   const [state, formAction] = useActionState(action, IDLE);
   const saved = seller ?? EMPTY;
   const values: SellerValues = state.status === 'error' ? { ...saved, ...state.values } : saved;
@@ -58,7 +67,9 @@ export function SellerForm({ regions, seller, action, readOnly = false }: Seller
   return (
     <form action={formAction} className="space-y-6">
       <FormError state={state} />
-      {state.status === 'success' && <FormSuccess>{t('saved')}</FormSuccess>}
+      {state.status === 'success' && (
+        <FormSuccess>{t(audience === 'owner' ? 'savedOwn' : 'saved')}</FormSuccess>
+      )}
       <fieldset disabled={readOnly} className="space-y-6">
         {seller !== undefined && <input type="hidden" name="version" value={seller.version} />}
         <div className="grid gap-4 sm:grid-cols-2">
@@ -167,7 +178,7 @@ export function SellerForm({ regions, seller, action, readOnly = false }: Seller
             className="flex flex-col gap-1.5 sm:col-span-2"
           />
         </div>
-        {seller === undefined && (
+        {seller === undefined && audience === 'staff' && (
           <label className="grid grid-cols-[auto_1fr] items-start gap-x-3 rounded-md border p-3 has-checked:border-primary has-checked:bg-primary/5">
             <input type="checkbox" name="isPlatform" className="mt-0.5 size-5 accent-primary" />
             <span className="text-body">{t('isPlatform')}</span>
@@ -176,7 +187,7 @@ export function SellerForm({ regions, seller, action, readOnly = false }: Seller
             </span>
           </label>
         )}
-        {!readOnly && <SubmitButton>{t(seller === undefined ? 'create' : 'save')}</SubmitButton>}
+        {!readOnly && <SubmitButton>{t(submitKey)}</SubmitButton>}
       </fieldset>
     </form>
   );

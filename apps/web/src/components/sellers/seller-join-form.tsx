@@ -5,7 +5,10 @@ import { useActionState } from 'react';
 import { FormError, FormSuccess } from '@/components/forms/form-messages';
 import { SubmitButton } from '@/components/forms/submit-button';
 import { TextField } from '@/components/forms/text-field';
+import { buttonVariants } from '@/components/ui/button';
+import { Link } from '@/i18n/navigation';
 import { type FormStatus, IDLE } from '@/lib/forms';
+import { sellerAreaPath } from '@/lib/seller/forms';
 import type { SellerJoinValues } from '@/lib/sellers/actions';
 
 interface SellerJoinFormProps {
@@ -27,10 +30,17 @@ export function SellerJoinForm({ action, initialCode }: SellerJoinFormProps) {
   if (state.status === 'success' && state.values?.sellerName !== undefined) {
     const role = state.values.role === 'owner' ? roles('owner') : roles('member');
     return (
-      <FormSuccess>
-        <p>{t('joined', { name: state.values.sellerName, role })}</p>
-        <p className="mt-2">{t('next')}</p>
-      </FormSuccess>
+      <div className="space-y-4">
+        <FormSuccess>
+          <p>{t('joined', { name: state.values.sellerName, role })}</p>
+          <p className="mt-2">{t('next')}</p>
+        </FormSuccess>
+        {state.values.sellerId !== undefined && (
+          <Link href={sellerAreaPath(state.values.sellerId)} className={buttonVariants()}>
+            {t('open')}
+          </Link>
+        )}
+      </div>
     );
   }
 
