@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,54 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface ClaimPhotos {
+  claimId: string;
+  contentType: string;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  position: number;
+  sizeBytes: Int8;
+  storageKey: string;
+}
+
+export interface Claims {
+  answerBy: Timestamp;
+  closedAt: Timestamp | null;
+  commissionPercent: DecimalString;
+  createdAt: Generated<Timestamp>;
+  description: string;
+  descriptionLanguageCode: string;
+  disputeBy: Timestamp | null;
+  disputedAt: Timestamp | null;
+  disputeReason: string | null;
+  disputeReasonLanguageCode: string | null;
+  id: Generated<string>;
+  kind: string;
+  number: Generated<Int8>;
+  openedBy: string;
+  orderId: string;
+  orderLineId: string;
+  orderNumber: string;
+  organizationId: string;
+  organizationName: string;
+  productId: string;
+  quantity: number;
+  refundAmount: DecimalString | null;
+  resolution: string | null;
+  resolutionNote: string | null;
+  resolutionNoteLanguageCode: string | null;
+  resolvedAt: Timestamp | null;
+  resolvedBy: string | null;
+  resolvedByKind: string | null;
+  sellerId: string;
+  sellerIsPlatform: boolean;
+  sellerName: string;
+  status: Generated<string>;
+  unitPrice: DecimalString;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -48,7 +97,24 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface StatusChanges {
+  actorKind: string;
+  changedBy: string | null;
+  claimId: string;
+  createdAt: Generated<Timestamp>;
+  fromStatus: string | null;
+  id: Generated<string>;
+  note: string | null;
+  noteLanguageCode: string | null;
+  refundAmount: DecimalString | null;
+  resolution: string | null;
+  toStatus: string;
+}
+
 export interface DB {
+  claimPhotos: ClaimPhotos;
+  claims: Claims;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  statusChanges: StatusChanges;
 }

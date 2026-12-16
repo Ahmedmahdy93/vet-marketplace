@@ -57,6 +57,32 @@ function quote(type: string, extra: Record<string, unknown> = {}) {
   };
 }
 
+const claimId = '0193a5c0-1111-7aaa-8bbb-000000000008';
+const openedBy = '0193a5c0-1111-7aaa-8bbb-000000000009';
+
+function claim(type: string, extra: Record<string, unknown> = {}) {
+  return {
+    type,
+    payload: {
+      claimId,
+      number: '1001',
+      orderId,
+      orderNumber: '1042-1',
+      orderLineId: paymentId,
+      organizationId,
+      openedBy,
+      sellerId,
+      sellerName: 'Nile Vet',
+      sellerIsPlatform: false,
+      productId,
+      kind: 'expired',
+      quantity: 2,
+      status: 'open',
+      ...extra,
+    },
+  };
+}
+
 function payment(type: string, extra: Record<string, unknown> = {}) {
   return {
     type,
@@ -528,6 +554,96 @@ describe('triggersOf', () => {
     expect(triggersOf(quote('quotes.QuoteCancelled', { status: 'cancelled' }))).toBeUndefined();
   });
 
+  it("tells the store's team about a claim and the buyer about the store's answer", () => {
+    const about = { sellerId, organizationId, orderId, productId, buyerUserId: openedBy };
+    expect(
+      triggersOf(claim('claims.ClaimOpened', { answerBy: '2027-01-17T09:00:00.000Z' })),
+    ).toEqual([
+      {
+        ...about,
+        audience: 'seller_team',
+        templateKey: 'claim_opened',
+        values: {
+          claimNumber: '1001',
+          orderNumber: '1042-1',
+          kind: 'expired',
+          quantity: 2,
+          answerBy: '2027-01-17',
+        },
+      },
+    ] satisfies Trigger[]);
+    expect(
+      triggersOf(
+        claim('claims.ClaimResolved', {
+          status: 'resolved',
+          resolution: 'rejected',
+          refundAmount: null,
+          note: 'The packs were stored in the sun',
+          resolvedByKind: 'seller',
+          disputeBy: '2027-01-23T22:30:00.000Z',
+        }),
+      ),
+    ).toEqual([
+      {
+        ...about,
+        audience: 'buyer',
+        templateKey: 'claim_resolved',
+        values: {
+          claimNumber: '1001',
+          orderNumber: '1042-1',
+          resolution: 'rejected',
+          refundAmount: '0.00',
+          hasNote: 'yes',
+          note: 'The packs were stored in the sun',
+          disputeBy: '2027-01-24',
+        },
+      },
+    ] satisfies Trigger[]);
+    expect(
+      triggersOf(claim('claims.ClaimDisputed', { status: 'disputed', reason: 'They were not' })),
+    ).toEqual([
+      {
+        ...about,
+        audience: 'seller_team',
+        templateKey: 'claim_disputed',
+        values: { claimNumber: '1001', orderNumber: '1042-1', reason: 'They were not' },
+      },
+    ] satisfies Trigger[]);
+    expect(triggersOf(claim('claims.ClaimWithdrawn', { status: 'withdrawn' }))).toEqual([
+      {
+        ...about,
+        audience: 'seller_team',
+        templateKey: 'claim_withdrawn',
+        values: { claimNumber: '1001', orderNumber: '1042-1' },
+      },
+    ] satisfies Trigger[]);
+  });
+
+  it("tells both sides staff's decision, and nothing when the store's answer stood", () => {
+    const decided = {
+      status: 'closed',
+      resolution: 'refund',
+      refundAmount: '240.00',
+      note: 'Expired on delivery',
+      commissionPercent: '5.000',
+    };
+    const values = {
+      claimNumber: '1001',
+      orderNumber: '1042-1',
+      resolution: 'refund',
+      refundAmount: '240.00',
+      reason: 'Expired on delivery',
+    };
+    const about = { sellerId, organizationId, orderId, productId, buyerUserId: openedBy };
+    expect(triggersOf(claim('claims.ClaimClosed', { ...decided, decidedBy: 'staff' }))).toEqual([
+      { ...about, audience: 'buyer', templateKey: 'claim_decided', values },
+      { ...about, audience: 'seller_team', templateKey: 'claim_decided', values },
+    ] satisfies Trigger[]);
+    expect(triggersOf(claim('claims.ClaimClosed', { ...decided, decidedBy: 'seller' }))).toEqual(
+      [],
+    );
+  });
+
   it('ignores an event of another kind or with a payload it cannot read', () => {
     expect(
       triggersOf({ type: 'sellers.SellerUpdated', payload: { sellerId, name: 'Nile' } }),
@@ -616,6 +732,22 @@ describe('triggersOf', () => {
       'quotes.QuoteRejected': { reason: 'R' },
       'quotes.QuoteCancelled': { cancelledBecause: 'request_cancelled' },
     };
+    const claimExtras: Record<string, Record<string, unknown>> = {
+      'claims.ClaimOpened': { answerBy: '2027-01-17T09:00:00.000Z' },
+      'claims.ClaimResolved': {
+        resolution: 'refund',
+        refundAmount: '10.00',
+        note: null,
+        disputeBy: '2027-01-24T09:00:00.000Z',
+      },
+      'claims.ClaimDisputed': { reason: 'R' },
+      'claims.ClaimClosed': {
+        resolution: 'replace',
+        refundAmount: null,
+        note: 'R',
+        decidedBy: 'staff',
+      },
+    };
     for (const type of NOTIFIED_EVENTS) {
       const event =
         payloads[type] ??
@@ -623,7 +755,9 @@ describe('triggersOf', () => {
           ? payment(type)
           : type.startsWith('quotes.')
             ? quote(type, quoteExtras[type])
-            : step(type, 'staff', { reason: 'R' }));
+            : type.startsWith('claims.')
+              ? claim(type, claimExtras[type])
+              : step(type, 'staff', { reason: 'R' }));
       const triggers = triggersOf(event);
       expect(triggers, type).toBeDefined();
       expect(triggers?.length, type).toBeGreaterThan(0);

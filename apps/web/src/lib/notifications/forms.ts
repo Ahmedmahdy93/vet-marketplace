@@ -56,6 +56,11 @@ export const TEMPLATE_KEYS = [
   'quote_submitted',
   'quote_declined',
   'quote_withdrawn',
+  'claim_opened',
+  'claim_resolved',
+  'claim_disputed',
+  'claim_decided',
+  'claim_withdrawn',
 ] as const satisfies readonly TemplateKey[];
 export const isTemplateKey = (value: unknown): value is TemplateKey =>
   typeof value === 'string' && (TEMPLATE_KEYS as readonly string[]).includes(value);
@@ -91,6 +96,11 @@ export const TEMPLATE_KEY_WORDS = {
   quote_submitted: 'quoteSubmitted',
   quote_declined: 'quoteDeclined',
   quote_withdrawn: 'quoteWithdrawn',
+  claim_opened: 'claimOpened',
+  claim_resolved: 'claimResolved',
+  claim_disputed: 'claimDisputed',
+  claim_decided: 'claimDecided',
+  claim_withdrawn: 'claimWithdrawn',
 } as const satisfies Record<TemplateKey, string>;
 
 export const DELIVERY_STATUSES = [

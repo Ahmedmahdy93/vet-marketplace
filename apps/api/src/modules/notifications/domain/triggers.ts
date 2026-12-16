@@ -31,6 +31,11 @@ export const NOTIFIED_EVENTS = [
   'quotes.QuoteWithdrawn',
   'quotes.QuoteRejected',
   'quotes.QuoteCancelled',
+  'claims.ClaimOpened',
+  'claims.ClaimResolved',
+  'claims.ClaimDisputed',
+  'claims.ClaimClosed',
+  'claims.ClaimWithdrawn',
 ] as const;
 
 /**
@@ -52,8 +57,8 @@ export interface Trigger {
   /** Named per language from Catalog before rendering. */
   readonly productId?: string;
   /**
-   * The member a `buyer` message goes to besides the owners when no order names one (the member
-   * who asked for a quote), while still a member.
+   * The member a `buyer` message goes to besides the owners, while still a member: the one who
+   * asked for a quote or opened a claim. Without it, the member who placed the order.
    */
   readonly buyerUserId?: string;
   readonly values: MessageValues;
@@ -136,6 +141,34 @@ const QuoteCancelledPayload = QuoteFacts.extend({
   cancelledBecause: z.enum(['request_cancelled', 'another_quote_accepted']),
 });
 
+const ClaimFacts = z.object({
+  claimId: z.uuid(),
+  number: z.string().min(1),
+  orderId: z.uuid(),
+  orderNumber: z.string().min(1),
+  organizationId: z.uuid(),
+  openedBy: z.uuid(),
+  sellerId: z.uuid(),
+  productId: z.uuid(),
+  kind: z.enum(['defective', 'expired']),
+  quantity: z.int().min(1),
+});
+const resolution = z.enum(['refund', 'replace', 'rejected']);
+const ClaimOpenedPayload = ClaimFacts.extend({ answerBy: moment });
+const ClaimResolvedPayload = ClaimFacts.extend({
+  resolution,
+  refundAmount: decimal.nullable(),
+  note: z.string().nullable(),
+  disputeBy: moment,
+});
+const ClaimDisputedPayload = ClaimFacts.extend({ reason: z.string().min(1) });
+const ClaimClosedPayload = ClaimFacts.extend({
+  resolution,
+  refundAmount: decimal.nullable(),
+  note: z.string().nullable(),
+  decidedBy: z.enum(['seller', 'staff']),
+});
+
 const SELLER_TEMPLATES: Readonly<Record<string, TemplateKey>> = {
   'sellers.SellerApproved': 'seller_approved',
   'sellers.SellerSuspended': 'seller_suspended',
@@ -188,6 +221,7 @@ export function triggersOf(event: Event): readonly Trigger[] | undefined {
   if (event.type.startsWith('orders.')) return orderTriggers(event);
   if (event.type.startsWith('payments.')) return paymentTriggers(event);
   if (event.type.startsWith('quotes.')) return quoteTriggers(event);
+  if (event.type.startsWith('claims.')) return claimTriggers(event);
   const trigger = triggerOf(event);
   return trigger === undefined ? undefined : [trigger];
 }
@@ -549,5 +583,112 @@ function quoteClosed(
       hasReason: yesNo(reason),
       reason: reason ?? '',
     },
+  };
+}
+
+/**
+ * A claim on defective or expired packs: the store's team hears that it was opened, disputed or
+ * withdrawn; the buyer (the member who opened it and the owners) hears the store's answer; both
+ * hear staff's decision. An answer that stood closes the claim without a message.
+ */
+function claimTriggers(event: Event): readonly Trigger[] | undefined {
+  switch (event.type) {
+    case 'claims.ClaimOpened': {
+      const parsed = ClaimOpenedPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const claim = parsed.data;
+      return [
+        {
+          ...aboutClaim(claim, 'seller_team'),
+          templateKey: 'claim_opened',
+          values: {
+            claimNumber: claim.number,
+            orderNumber: claim.orderNumber,
+            kind: claim.kind,
+            quantity: claim.quantity,
+            answerBy: cairoDate(claim.answerBy),
+          },
+        },
+      ];
+    }
+    case 'claims.ClaimResolved': {
+      const parsed = ClaimResolvedPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const claim = parsed.data;
+      return [
+        {
+          ...aboutClaim(claim, 'buyer'),
+          templateKey: 'claim_resolved',
+          values: {
+            claimNumber: claim.number,
+            orderNumber: claim.orderNumber,
+            resolution: claim.resolution,
+            refundAmount: claim.refundAmount ?? '0.00',
+            hasNote: yesNo(claim.note),
+            note: claim.note ?? '',
+            disputeBy: cairoDate(claim.disputeBy),
+          },
+        },
+      ];
+    }
+    case 'claims.ClaimDisputed': {
+      const parsed = ClaimDisputedPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const claim = parsed.data;
+      return [
+        {
+          ...aboutClaim(claim, 'seller_team'),
+          templateKey: 'claim_disputed',
+          values: {
+            claimNumber: claim.number,
+            orderNumber: claim.orderNumber,
+            reason: claim.reason,
+          },
+        },
+      ];
+    }
+    case 'claims.ClaimClosed': {
+      const parsed = ClaimClosedPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const claim = parsed.data;
+      if (claim.decidedBy !== 'staff') return [];
+      const values = {
+        claimNumber: claim.number,
+        orderNumber: claim.orderNumber,
+        resolution: claim.resolution,
+        refundAmount: claim.refundAmount ?? '0.00',
+        reason: claim.note ?? '',
+      };
+      return [
+        { ...aboutClaim(claim, 'buyer'), templateKey: 'claim_decided', values },
+        { ...aboutClaim(claim, 'seller_team'), templateKey: 'claim_decided', values },
+      ];
+    }
+    case 'claims.ClaimWithdrawn': {
+      const parsed = ClaimFacts.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const claim = parsed.data;
+      return [
+        {
+          ...aboutClaim(claim, 'seller_team'),
+          templateKey: 'claim_withdrawn',
+          values: { claimNumber: claim.number, orderNumber: claim.orderNumber },
+        },
+      ];
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Who a claim message is about: its order (whose frozen names the text uses), product and people. */
+function aboutClaim(claim: z.infer<typeof ClaimFacts>, audience: Audience) {
+  return {
+    audience,
+    sellerId: claim.sellerId,
+    organizationId: claim.organizationId,
+    orderId: claim.orderId,
+    productId: claim.productId,
+    buyerUserId: claim.openedBy,
   };
 }

@@ -1113,7 +1113,12 @@
           "quoteClosed": "Quote closed by the buyer (to the store)",
           "quoteSubmitted": "Quote sent or changed (to the buyer)",
           "quoteDeclined": "Store declined to quote (to the buyer)",
-          "quoteWithdrawn": "Quote withdrawn (to the buyer)"
+          "quoteWithdrawn": "Quote withdrawn (to the buyer)",
+          "claimOpened": "Claim opened (to the store)",
+          "claimResolved": "Claim answered (to the buyer)",
+          "claimDisputed": "Claim disputed (to the store)",
+          "claimDecided": "Claim decided by staff (to both)",
+          "claimWithdrawn": "Claim withdrawn (to the store)"
         },
         "enabled": "On",
         "disabled": "Off",

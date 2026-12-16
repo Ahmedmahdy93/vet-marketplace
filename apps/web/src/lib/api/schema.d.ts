@@ -469,6 +469,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every claim
+         * @description Newest first. Filter by status (disputed: waiting for staff), store, organization, or unanswered=true for open claims past the store's 3 days; page with nextCursor.
+         */
+        get: operations["adminClaims.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/claims/{claimId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One claim */
+        get: operations["adminClaims.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/claims/{claimId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide the claim for good
+         * @description Staff step in on a claim that is not over, disputed or not: refund (at most the packs claimed at the price paid), replace or reject, always with the reason both sides read. The claim closes; the buyer and the store's team are told, and Commission credits the commission on a refund. 422 common.validation_failed with claims.invalid_amount or claims.refund_too_large on /refundAmount; 409 claims.claim_not_open once the claim is over, common.version_conflict.
+         */
+        post: operations["adminClaims.decide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/claims/{claimId}/photos/{photoId}/file-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A link to one of the claim's photos
+         * @description A signed link valid for 5 minutes.
+         */
+        get: operations["adminClaims.photoUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/features": {
         parameters: {
             query?: never;
@@ -2548,6 +2625,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/organizations/{organizationId}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The organization's claims
+         * @description Newest first; filter by status or order, page with nextCursor.
+         */
+        get: operations["buyerClaims.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/claims/{claimId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One claim
+         * @description The claim with its photos, every step and what the reader may do now. 404 for another organization's claim.
+         */
+        get: operations["buyerClaims.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/claims/{claimId}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask staff to step in
+         * @description Disputes the store's answer within 7 days of it, or takes a claim the store did not answer in its 3 days to staff; the store's team is told, and staff decide for good. 409 claims.answer_window_open while the store may still answer, claims.dispute_window_closed once the answer's 7 days passed (it stands), claims.claim_not_open once the claim is over, common.version_conflict.
+         */
+        post: operations["buyerClaims.dispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/claims/{claimId}/photos/{photoId}/file-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A link to one of the claim's photos
+         * @description A signed link valid for 5 minutes.
+         */
+        get: operations["buyerClaims.photoUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/claims/{claimId}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw the claim
+         * @description While the store has not answered. 409 claims.claim_not_open once it did, 409 common.version_conflict for a stale version.
+         */
+        post: operations["buyerClaims.withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/organizations/{organizationId}/documents": {
         parameters: {
             query?: never;
@@ -2751,6 +2928,26 @@ export interface paths {
          * @description While the seller has not shipped it: the held stock is freed and the seller is told, with the reason if one is given. 409 orders.invalid_status_transition once it shipped or ended, 409 common.version_conflict for a stale version.
          */
         post: operations["buyerOrders.cancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/organizations/{organizationId}/orders/{orderId}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim defective or expired packs
+         * @description Opens a claim on a line of a delivered order, within the claim window from the delivery (Platform's claimWindowDays), with one to five claim_photo uploads; the store's team is told and has 3 days to answer. 404 for another organization's order; 409 claims.order_not_delivered, claims.claim_window_closed, claims.claim_in_progress (another claim on the line is not over), claims.photo_already_attached; 422 common.validation_failed with claims.unknown_line, claims.quantity_too_large (more packs than delivered and not claimed already) or claims.photo_upload_missing by pointer.
+         */
+        post: operations["buyerClaims.open"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3068,6 +3265,86 @@ export interface paths {
          * @description Owners only. Send the version you read; 409 common.version_conflict when it changed since. A closed seller cannot be changed (409 sellers.seller_closed).
          */
         patch: operations["sellers.update"];
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/claims": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The store's claims
+         * @description Newest first; filter by status, page with nextCursor.
+         */
+        get: operations["sellerClaims.list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/claims/{claimId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One claim
+         * @description The claim with its photos, every step and what the reader may do now. 404 for another store's claim.
+         */
+        get: operations["sellerClaims.get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/claims/{claimId}/photos/{photoId}/file-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A link to one of the claim's photos
+         * @description A signed link valid for 5 minutes.
+         */
+        get: operations["sellerClaims.photoUrl"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/sellers/{sellerId}/claims/{claimId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer the claim
+         * @description Refund (pounds, at most the packs claimed at the price paid), replace, or reject with the reason; the buyer is told and has 7 days to dispute the answer, after which it stands. The store may answer again while the claim is not over, also after a dispute. 422 common.validation_failed with claims.invalid_amount or claims.refund_too_large on /refundAmount; 409 claims.claim_not_open once the claim is over, common.version_conflict.
+         */
+        post: operations["sellerClaims.resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/sellers/{sellerId}/commission": {
@@ -4299,6 +4576,159 @@ export interface components {
             sellerName: string;
             totalDue: components["schemas"]["Money"];
         };
+        Claim: {
+            /**
+             * Format: date-time
+             * @description When the store's time to answer ends; the buyer may ask staff after it.
+             */
+            answerBy: string;
+            closedAt: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            description: string;
+            /** @description The language the text was written in. */
+            descriptionLanguage: string;
+            /** @description When the buyer's time to dispute the latest answer ends. */
+            disputeBy: string | null;
+            disputedAt: string | null;
+            disputeReason: string | null;
+            disputeReasonLanguage: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "defective" | "expired";
+            line: components["schemas"]["ClaimLine"] | null;
+            /** @description What people quote on the phone, from 1001. */
+            number: string;
+            /** Format: uuid */
+            orderId: string;
+            /** Format: uuid */
+            orderLineId: string;
+            orderNumber: string;
+            /** Format: uuid */
+            organizationId: string;
+            organizationName: string;
+            /** Format: uuid */
+            productId: string;
+            quantity: number;
+            refundAmount: components["schemas"]["Money"] | null;
+            /** @description The latest answer. */
+            resolution: ("refund" | "replace" | "rejected") | null;
+            /** @description The words with the answer: the reason of a rejection, else a note. */
+            resolutionNote: string | null;
+            resolutionNoteLanguage: string | null;
+            resolvedAt: string | null;
+            /** @description seller: the store's answer; staff: the platform decided. */
+            resolvedBy: ("seller" | "staff") | null;
+            /** Format: uuid */
+            sellerId: string;
+            sellerName: string;
+            /** @enum {string} */
+            status: "open" | "resolved" | "disputed" | "closed" | "withdrawn";
+            /** @description The price paid per pack. */
+            unitPrice: components["schemas"]["Money"];
+            /** Format: date-time */
+            updatedAt: string;
+            version: number;
+        };
+        ClaimAnswer: {
+            note?: string | null;
+            /** @description Pounds the store gives back: at most the packs claimed at the price paid. */
+            refundAmount: components["schemas"]["Money"];
+            /** @enum {string} */
+            resolution: "refund";
+            /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+            version: number;
+        } | {
+            note?: string | null;
+            /** @enum {string} */
+            resolution: "replace";
+            /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+            version: number;
+        } | {
+            /** @description Why the claim is rejected, for the buyer to read. */
+            note: string;
+            /** @enum {string} */
+            resolution: "rejected";
+            /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+            version: number;
+        };
+        ClaimDecision: {
+            note: string;
+            /** @description Pounds the store gives back: at most the packs claimed at the price paid. */
+            refundAmount: components["schemas"]["Money"];
+            /** @enum {string} */
+            resolution: "refund";
+            /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+            version: number;
+        } | {
+            note: string;
+            /** @enum {string} */
+            resolution: "replace";
+            /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+            version: number;
+        } | {
+            note: string;
+            /** @enum {string} */
+            resolution: "rejected";
+            /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+            version: number;
+        };
+        ClaimDetail: {
+            /** @description What the reader may do now: withdraw and dispute (the buyer), resolve (the store), decide (staff). */
+            actions: ("withdraw" | "dispute" | "resolve" | "decide")[];
+            claim: components["schemas"]["Claim"];
+            /** @description Every step, oldest first. */
+            history: components["schemas"]["ClaimStep"][];
+            photos: components["schemas"]["ClaimPhoto"][];
+            /** @description The most a refund may be: the packs claimed at the price paid. */
+            refundCeiling: components["schemas"]["Money"];
+        };
+        ClaimLine: {
+            itemCode: string | null;
+            packQuantity: number | null;
+            packUnit: string | null;
+            /** @description In the response's language when the order has it, else another language it has. */
+            productName: string | null;
+            /** @description Packs delivered on the line. */
+            quantity: number;
+        };
+        ClaimPage: {
+            items: components["schemas"]["Claim"][];
+            nextCursor: string | null;
+        };
+        /** @description Read the file through its file-url route. */
+        ClaimPhoto: {
+            contentType: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: uuid */
+            id: string;
+            sizeBytes: number;
+        };
+        ClaimPhotoUrl: {
+            /** Format: date-time */
+            expiresAt: string;
+            /** @description Valid until expiresAt; fetch it, do not store it. */
+            url: string;
+        };
+        ClaimStep: {
+            /**
+             * @description buyer, seller (the store's team), staff, or system (an answer that stood).
+             * @enum {string}
+             */
+            actorKind: "buyer" | "seller" | "staff" | "system";
+            /** Format: date-time */
+            createdAt: string;
+            fromStatus: ("open" | "resolved" | "disputed" | "closed" | "withdrawn") | null;
+            note: string | null;
+            noteLanguage: string | null;
+            refundAmount: components["schemas"]["Money"] | null;
+            /** @description The answer this step gave. */
+            resolution: ("refund" | "replace" | "rejected") | null;
+            /** @enum {string} */
+            toStatus: "open" | "resolved" | "disputed" | "closed" | "withdrawn";
+        };
         CommissionAgreement: {
             /** @description The category it covers, with the categories under it; null for all categories. */
             categoryId: string | null;
@@ -4559,7 +4989,7 @@ export interface components {
             description: string;
             enabled: boolean;
             /** @enum {string} */
-            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
+            key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn" | "claim_opened" | "claim_resolved" | "claim_disputed" | "claim_decided" | "claim_withdrawn";
             /** @description The values the message carries, which its texts may use as {name}. */
             params: string[];
             /** @description Keyed by language code. */
@@ -7717,6 +8147,222 @@ export interface operations {
             };
         };
     };
+    "adminClaims.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                organizationId?: string;
+                sellerId?: string;
+                /** @description open: waiting for the store; resolved: answered, the buyer may still dispute; disputed: with staff; closed: decided for good (an answer whose dispute time passed counts as closed). */
+                status?: "open" | "resolved" | "disputed" | "closed" | "withdrawn";
+                /** @description true: open claims the store did not answer in its time. */
+                unanswered?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of claims. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimPage"];
+                };
+            };
+        };
+    };
+    "adminClaims.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimDetail"];
+                };
+            };
+        };
+    };
+    "adminClaims.decide": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimDecision"];
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimDetail"];
+                };
+            };
+        };
+    };
+    "adminClaims.photoUrl": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimPhotoUrl"];
+                };
+            };
+        };
+    };
     "adminFeatures.list": {
         parameters: {
             query?: {
@@ -7836,7 +8482,7 @@ export interface operations {
                 lang?: "ar" | "en";
                 limit?: number;
                 status?: "queued" | "sending" | "sent" | "failed" | "skipped";
-                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
+                templateKey?: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn" | "claim_opened" | "claim_resolved" | "claim_disputed" | "claim_decided" | "claim_withdrawn";
                 userId?: string;
             };
             header?: never;
@@ -8047,7 +8693,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn" | "claim_opened" | "claim_resolved" | "claim_disputed" | "claim_decided" | "claim_withdrawn";
             };
             cookie?: never;
         };
@@ -8098,7 +8744,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn" | "claim_opened" | "claim_resolved" | "claim_disputed" | "claim_decided" | "claim_withdrawn";
             };
             cookie?: never;
         };
@@ -8163,7 +8809,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn";
+                key: "seller_approved" | "seller_suspended" | "seller_reinstated" | "seller_closed" | "buyer_verified" | "buyer_verification_rejected" | "stock_low" | "test_message" | "order_placed" | "order_overdue" | "order_cancelled_by_buyer" | "order_changed_by_staff" | "payment_proof_submitted" | "payment_refund_due" | "order_accepted" | "order_rejected" | "order_shipped" | "order_delivered" | "order_delivery_failed" | "order_cancelled" | "payment_confirmed" | "payment_proof_rejected" | "payment_refunded" | "settlement_issued" | "quote_requested" | "quote_closed" | "quote_submitted" | "quote_declined" | "quote_withdrawn" | "claim_opened" | "claim_resolved" | "claim_disputed" | "claim_decided" | "claim_withdrawn";
             };
             cookie?: never;
         };
@@ -14590,6 +15236,289 @@ export interface operations {
             };
         };
     };
+    "buyerClaims.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description One order's claims. */
+                orderId?: string;
+                /** @description open: waiting for the store; resolved: answered, the buyer may still dispute; disputed: with staff; closed: decided for good (an answer whose dispute time passed counts as closed). */
+                status?: "open" | "resolved" | "disputed" | "closed" | "withdrawn";
+            };
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of claims. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimPage"];
+                };
+            };
+        };
+    };
+    "buyerClaims.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimDetail"];
+                };
+            };
+        };
+    };
+    "buyerClaims.dispute": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Why the buyer disagrees, for staff and the store to read. */
+                    reason: string;
+                    /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimDetail"];
+                };
+            };
+        };
+    };
+    "buyerClaims.photoUrl": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+                organizationId: string;
+                photoId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimPhotoUrl"];
+                };
+            };
+        };
+    };
+    "buyerClaims.withdraw": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The version the caller read; a stale one answers 409 common.version_conflict. */
+                    version: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimDetail"];
+                };
+            };
+        };
+    };
     "documents.list": {
         parameters: {
             query?: {
@@ -15296,6 +16225,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    "buyerClaims.open": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                orderId: string;
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description What is wrong, in the buyer's words; kept in the language it is written in. */
+                    description: string;
+                    /** @enum {string} */
+                    kind: "defective" | "expired";
+                    /**
+                     * Format: uuid
+                     * @description The line of the order the packs came on.
+                     */
+                    orderLineId: string;
+                    /** @description The keys POST /v1/uploads gave for claim_photo uploads, once they are done: at least one picture of the packs. */
+                    photos: string[];
+                    /** @description Faulty packs of the line. */
+                    quantity: number;
+                };
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The claim. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimDetail"];
                 };
             };
         };
@@ -16414,6 +17413,223 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Seller"];
+                };
+            };
+        };
+    };
+    "sellerClaims.list": {
+        parameters: {
+            query?: {
+                /** @description The nextCursor of the previous page. */
+                cursor?: string;
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+                limit?: number;
+                /** @description open: waiting for the store; resolved: answered, the buyer may still dispute; disputed: with staff; closed: decided for good (an answer whose dispute time passed counts as closed). */
+                status?: "open" | "resolved" | "disputed" | "closed" | "withdrawn";
+            };
+            header?: never;
+            path: {
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description A page of claims. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimPage"];
+                };
+            };
+        };
+    };
+    "sellerClaims.get": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimDetail"];
+                };
+            };
+        };
+    };
+    "sellerClaims.photoUrl": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+                photoId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimPhotoUrl"];
+                };
+            };
+        };
+    };
+    "sellerClaims.resolve": {
+        parameters: {
+            query?: {
+                /** @description The response language. Without it, Accept-Language decides, then Arabic. */
+                lang?: "ar" | "en";
+            };
+            header?: never;
+            path: {
+                claimId: string;
+                sellerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClaimAnswer"];
+            };
+        };
+        responses: {
+            /** @description The request was refused; code says why and errors lists invalid fields. */
+            "4XX": {
+                headers: {
+                    /** @description On 429: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description Something failed on our side. A 503 is temporary: retry after Retry-After. */
+            "5XX": {
+                headers: {
+                    /** @description On 503: seconds to wait before trying again. */
+                    "Retry-After"?: number;
+                    /** @description The support code; the same value as requestId in the body. */
+                    "X-Request-Id"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetails"];
+                };
+            };
+            /** @description The claim. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClaimDetail"];
                 };
             };
         };

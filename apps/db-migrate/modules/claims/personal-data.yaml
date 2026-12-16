@@ -1,0 +1,12 @@
+# Personal data in the claims schema and what erasure does to each column (architecture doc,
+# "Data protection"). A claim is between two businesses: the buyer's organization and the store
+# that sold the packs. People appear only as user ids (who opened the claim, who answered it, who
+# took each step), which erasure leaves as they are; the person's own row in Identity loses its
+# name and contacts. The photos show the faulty packs, never people.
+columns:
+  claims.organization_name:
+    erasure: keep
+    note: The buyer's business name as the order froze it, which the store and staff read.
+  claims.seller_name:
+    erasure: keep
+    note: The store name as the order froze it, a business's.

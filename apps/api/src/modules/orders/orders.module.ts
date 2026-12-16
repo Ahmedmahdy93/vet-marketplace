@@ -21,6 +21,7 @@ import { SellerOrdersController } from './api/seller-orders.controller.js';
 import { OrderCommands } from './application/order-commands.js';
 import { OrderDeadlines } from './application/order-deadlines.js';
 import { OrderDirectory } from './application/order-directory.js';
+import { OrderLineDirectory } from './application/order-lines.js';
 import { OrderPlacement } from './application/order-placement.js';
 import { OrderReads } from './application/order-reads.js';
 import {
@@ -63,7 +64,7 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
  * number and address and who may act for it (`OrganizationDirectory`, `OrganizationAccess`), and
  * Payments whether an InstaPay order's payment is in before it ships (`OrderPayments`). Checkout
  * places orders through `OrderPlacement`; Notifications asks `OrderDirectory` who an order
- * concerns.
+ * concerns; Claims reads an order's lines and its delivery through `OrderLineDirectory`.
  */
 @Module({
   imports: [
@@ -139,6 +140,11 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
       inject: [ORDERS_REPOSITORY],
     },
     {
+      provide: OrderLineDirectory,
+      useFactory: (orders: OrdersRepository) => new OrderLineDirectory(orders),
+      inject: [ORDERS_REPOSITORY],
+    },
+    {
       provide: OrderCommands,
       useFactory: (
         orders: OrdersRepository,
@@ -162,6 +168,6 @@ import { KyselyOrdersRepository } from './infrastructure/orders.repositories.js'
     OrderJobs,
     OrderScope,
   ],
-  exports: [OrderPlacement, OrderReads, OrderDirectory],
+  exports: [OrderPlacement, OrderReads, OrderDirectory, OrderLineDirectory],
 })
 export class OrdersModule {}
