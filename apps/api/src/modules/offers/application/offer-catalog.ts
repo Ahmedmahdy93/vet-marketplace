@@ -117,6 +117,18 @@ export class OfferCatalog {
     return rankOffers(candidates);
   }
 
+  /**
+   * Every offer that passes on any of the products, unranked: what Quotes checks a request's
+   * stores against and what a store may quote with. `regionCode` null: every active seller's.
+   */
+  async forProducts(
+    productIds: readonly string[],
+    regionCode: string | null,
+  ): Promise<readonly PublicOffer[]> {
+    await this.requireRegion(regionCode);
+    return this.candidates([...new Set(productIds)], regionCode);
+  }
+
   /** The best offer and the count of passing offers for each product, for lists and cards. */
   async bestFor(
     productIds: readonly string[],

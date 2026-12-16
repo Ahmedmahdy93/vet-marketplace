@@ -1,0 +1,15 @@
+# Personal data in the quotes schema and what erasure does to each column (architecture doc,
+# "Data protection"). A request for quote is between two businesses: the buyer's organization and
+# the stores it asked. People appear only as user ids (who asked, who answered, who closed a
+# quote), which erasure leaves as they are; the person's own row in Identity loses its name and
+# contacts. The address is referred to by id only and lives in Organizations.
+columns:
+  quote_requests.organization_name:
+    erasure: keep
+    note: The buyer's business name when it asked, which the stores read.
+  quote_requests.address_id:
+    erasure: none
+    note: The id of the organization's delivery address the quotes price delivery to; the address itself is in Organizations.
+  quotes.seller_name:
+    erasure: keep
+    note: The store name the buyer saw, a business's.

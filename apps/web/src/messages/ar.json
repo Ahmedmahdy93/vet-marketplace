@@ -1108,7 +1108,12 @@
           "paymentConfirmed": "تأكيد الدفع (للمشتري)",
           "paymentProofRejected": "رفض إثبات التحويل (للمشتري)",
           "paymentRefunded": "رد المبلغ (للمشتري)",
-          "settlementIssued": "صدور كشف الحساب (للمتجر)"
+          "settlementIssued": "صدور كشف الحساب (للمتجر)",
+          "quoteRequested": "طلب عرض سعر (للمتجر)",
+          "quoteClosed": "إغلاق المشتري لعرض السعر (للمتجر)",
+          "quoteSubmitted": "إرسال عرض سعر أو تعديله (للمشتري)",
+          "quoteDeclined": "اعتذار المتجر عن عرض السعر (للمشتري)",
+          "quoteWithdrawn": "سحب عرض السعر (للمشتري)"
         },
         "enabled": "مفعّل",
         "disabled": "متوقف",

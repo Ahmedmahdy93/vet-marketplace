@@ -216,6 +216,49 @@ export const MESSAGE_KINDS = {
       hasAmountDue: 'yes',
     },
   },
+
+  // Requests for quote: to the store's team when asked and when the buyer closes its quote; to
+  // the buyer (the member who asked and the owners) when a store answers, declines or withdraws.
+  quote_requested: {
+    params: ['requestNumber', 'organizationName', 'itemCount', 'answerBy'],
+    dates: ['answerBy'],
+    sample: { ...CLINIC, requestNumber: '1001', itemCount: 4, answerBy: '2027-01-21' },
+  },
+  quote_closed: {
+    params: ['requestNumber', 'organizationName', 'why', 'hasReason', 'reason'],
+    sample: {
+      ...CLINIC,
+      requestNumber: '1001',
+      why: 'rejected',
+      hasReason: 'yes',
+      reason: 'We found a closer store',
+    },
+  },
+  quote_submitted: {
+    params: ['requestNumber', 'storeName', 'total', 'validUntil', 'revised'],
+    amounts: ['total'],
+    dates: ['validUntil'],
+    sample: {
+      ...STORE,
+      requestNumber: '1001',
+      total: '18450.00',
+      validUntil: '2027-01-28',
+      revised: 'no',
+    },
+  },
+  quote_declined: {
+    params: ['requestNumber', 'storeName', 'hasReason', 'reason'],
+    sample: {
+      ...STORE,
+      requestNumber: '1001',
+      hasReason: 'yes',
+      reason: 'Out of stock until March',
+    },
+  },
+  quote_withdrawn: {
+    params: ['requestNumber', 'storeName'],
+    sample: { ...STORE, requestNumber: '1001' },
+  },
 } as const satisfies Record<string, MessageKind>;
 
 export type TemplateKey = keyof typeof MESSAGE_KINDS;

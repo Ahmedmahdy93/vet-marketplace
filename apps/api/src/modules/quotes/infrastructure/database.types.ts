@@ -5,6 +5,7 @@
  * Please do not edit it manually.
  */
 
+import type { DecimalString } from '@vet/money';
 import type { ColumnType } from 'kysely';
 
 export type Generated<T> =
@@ -28,6 +29,16 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface IdempotencyKeys {
+  caller: string;
+  createdAt: Generated<Timestamp>;
+  idempotencyKey: string;
+  operation: string;
+  requestHash: string;
+  responseBody: Json;
+  responseStatus: number;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -48,7 +59,75 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface QuoteLines {
+  createdAt: Generated<Timestamp>;
+  listUnitPrice: DecimalString;
+  offerId: string;
+  position: number;
+  productId: string;
+  quantity: number;
+  quoteId: string;
+  requestItemId: string;
+  revision: number;
+  unitPrice: DecimalString;
+}
+
+export interface QuoteRequests {
+  addressId: string;
+  answerBy: Timestamp;
+  closedAt: Timestamp | null;
+  createdAt: Generated<Timestamp>;
+  id: Generated<string>;
+  note: string | null;
+  noteLanguageCode: string | null;
+  number: Generated<Int8>;
+  organizationId: string;
+  organizationName: string;
+  regionCode: string;
+  requestedBy: string;
+  status: Generated<string>;
+  updatedAt: Generated<Timestamp>;
+  version: Generated<number>;
+}
+
+export interface Quotes {
+  cancelledBecause: string | null;
+  closedAt: Timestamp | null;
+  closedBy: string | null;
+  createdAt: Generated<Timestamp>;
+  deliveryFee: DecimalString | null;
+  id: Generated<string>;
+  orderId: string | null;
+  organizationId: string;
+  reason: string | null;
+  requestId: string;
+  revision: Generated<number>;
+  sellerId: string;
+  sellerName: string;
+  sellerNote: string | null;
+  sellerNoteLanguageCode: string | null;
+  status: Generated<string>;
+  submittedAt: Timestamp | null;
+  submittedBy: string | null;
+  updatedAt: Generated<Timestamp>;
+  validUntil: Timestamp | null;
+  version: Generated<number>;
+}
+
+export interface RequestItems {
+  id: Generated<string>;
+  position: number;
+  productId: string;
+  quantity: number;
+  requestId: string;
+}
+
 export interface DB {
+  idempotencyKeys: IdempotencyKeys;
   outboxEvents: OutboxEvents;
   processedEvents: ProcessedEvents;
+  quoteLines: QuoteLines;
+  quoteRequests: QuoteRequests;
+  quotes: Quotes;
+  requestItems: RequestItems;
 }

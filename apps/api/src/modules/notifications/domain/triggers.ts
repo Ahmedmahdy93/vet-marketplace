@@ -25,6 +25,12 @@ export const NOTIFIED_EVENTS = [
   'payments.PaymentRefundDue',
   'payments.PaymentRefunded',
   'commission.SettlementIssued',
+  'quotes.QuoteRequested',
+  'quotes.QuoteSubmitted',
+  'quotes.QuoteDeclined',
+  'quotes.QuoteWithdrawn',
+  'quotes.QuoteRejected',
+  'quotes.QuoteCancelled',
 ] as const;
 
 /**
@@ -45,6 +51,11 @@ export interface Trigger {
   readonly orderId?: string;
   /** Named per language from Catalog before rendering. */
   readonly productId?: string;
+  /**
+   * The member a `buyer` message goes to besides the owners when no order names one (the member
+   * who asked for a quote), while still a member.
+   */
+  readonly buyerUserId?: string;
   readonly values: MessageValues;
 }
 
@@ -108,6 +119,23 @@ const StatementPayload = z.object({
   status: z.enum(['open', 'settled']),
 });
 
+const QuoteFacts = z.object({
+  quoteId: z.uuid(),
+  requestNumber: z.string().min(1),
+  organizationId: z.uuid(),
+  requestedBy: z.uuid(),
+  sellerId: z.uuid(),
+  sellerName: z.string().min(1),
+  revision: z.int().min(0),
+});
+const moment = z.iso.datetime({ offset: true });
+const QuoteRequestedPayload = QuoteFacts.extend({ itemCount: z.int().min(1), answerBy: moment });
+const QuoteSubmittedPayload = QuoteFacts.extend({ total: decimal, validUntil: moment });
+const QuoteReasonPayload = QuoteFacts.extend({ reason: z.string().nullable() });
+const QuoteCancelledPayload = QuoteFacts.extend({
+  cancelledBecause: z.enum(['request_cancelled', 'another_quote_accepted']),
+});
+
 const SELLER_TEMPLATES: Readonly<Record<string, TemplateKey>> = {
   'sellers.SellerApproved': 'seller_approved',
   'sellers.SellerSuspended': 'seller_suspended',
@@ -134,6 +162,18 @@ function yesNo(value: string | null | undefined): 'yes' | 'no' {
   return value === null || value === undefined || value === '' ? 'no' : 'yes';
 }
 
+const cairoDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Africa/Cairo',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+/** The Cairo calendar day (`yyyy-mm-dd`) of an ISO time: how messages write deadlines. */
+function cairoDate(iso: string): string {
+  return cairoDay.format(new Date(iso));
+}
+
 interface Event {
   readonly type: string;
   readonly payload: Record<string, unknown>;
@@ -147,6 +187,7 @@ interface Event {
 export function triggersOf(event: Event): readonly Trigger[] | undefined {
   if (event.type.startsWith('orders.')) return orderTriggers(event);
   if (event.type.startsWith('payments.')) return paymentTriggers(event);
+  if (event.type.startsWith('quotes.')) return quoteTriggers(event);
   const trigger = triggerOf(event);
   return trigger === undefined ? undefined : [trigger];
 }
@@ -392,4 +433,121 @@ function paymentTriggers(event: Event): readonly Trigger[] | undefined {
     default:
       return undefined;
   }
+}
+
+/**
+ * A request for quote: the store's team hears that it was asked and that the buyer closed its
+ * quote (turned it down, closed the request or took another store's quote); the buyer (the member
+ * who asked and the owners) hears that a store answered, declined or withdrew. A buyer's own step
+ * sends the buyer nothing, and an accepted quote speaks through the order it became.
+ */
+function quoteTriggers(event: Event): readonly Trigger[] | undefined {
+  switch (event.type) {
+    case 'quotes.QuoteRequested': {
+      const parsed = QuoteRequestedPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const quote = parsed.data;
+      return [
+        {
+          templateKey: 'quote_requested',
+          audience: 'seller_team',
+          sellerId: quote.sellerId,
+          organizationId: quote.organizationId,
+          values: {
+            requestNumber: quote.requestNumber,
+            itemCount: quote.itemCount,
+            answerBy: cairoDate(quote.answerBy),
+          },
+        },
+      ];
+    }
+    case 'quotes.QuoteSubmitted': {
+      const parsed = QuoteSubmittedPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const quote = parsed.data;
+      return [
+        {
+          ...toBuyer(quote),
+          templateKey: 'quote_submitted',
+          values: {
+            requestNumber: quote.requestNumber,
+            storeName: quote.sellerName,
+            total: quote.total,
+            validUntil: cairoDate(quote.validUntil),
+            revised: quote.revision > 1 ? 'yes' : 'no',
+          },
+        },
+      ];
+    }
+    case 'quotes.QuoteDeclined': {
+      const parsed = QuoteReasonPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const quote = parsed.data;
+      return [
+        {
+          ...toBuyer(quote),
+          templateKey: 'quote_declined',
+          values: {
+            requestNumber: quote.requestNumber,
+            storeName: quote.sellerName,
+            hasReason: yesNo(quote.reason),
+            reason: quote.reason ?? '',
+          },
+        },
+      ];
+    }
+    case 'quotes.QuoteWithdrawn': {
+      const parsed = QuoteFacts.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const quote = parsed.data;
+      return [
+        {
+          ...toBuyer(quote),
+          templateKey: 'quote_withdrawn',
+          values: { requestNumber: quote.requestNumber, storeName: quote.sellerName },
+        },
+      ];
+    }
+    case 'quotes.QuoteRejected': {
+      const parsed = QuoteReasonPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      const quote = parsed.data;
+      return [quoteClosed(quote, 'rejected', quote.reason)];
+    }
+    case 'quotes.QuoteCancelled': {
+      const parsed = QuoteCancelledPayload.safeParse(event.payload);
+      if (!parsed.success) return undefined;
+      return [quoteClosed(parsed.data, parsed.data.cancelledBecause, null)];
+    }
+    default:
+      return undefined;
+  }
+}
+
+function toBuyer(quote: z.infer<typeof QuoteFacts>) {
+  return {
+    audience: 'buyer',
+    sellerId: quote.sellerId,
+    organizationId: quote.organizationId,
+    buyerUserId: quote.requestedBy,
+  } as const;
+}
+
+function quoteClosed(
+  quote: z.infer<typeof QuoteFacts>,
+  why: 'rejected' | 'request_cancelled' | 'another_quote_accepted',
+  reason: string | null,
+): Trigger {
+  return {
+    templateKey: 'quote_closed',
+    audience: 'seller_team',
+    sellerId: quote.sellerId,
+    organizationId: quote.organizationId,
+    values: {
+      requestNumber: quote.requestNumber,
+      why,
+      hasReason: yesNo(reason),
+      reason: reason ?? '',
+    },
+  };
 }
