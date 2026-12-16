@@ -16,7 +16,8 @@
  *   node bin/db.js release-locks           clear a lock left by a killed runner
  *
  * Connection comes from the environment (see ../README.md): DB_HOST, DB_PORT, DB_NAME,
- * DB_MASTER_USER, DB_MASTER_PASSWORD (bootstrap only), DB_MIGRATOR_PASSWORD, DB_APP_PASSWORD.
+ * DB_MASTER_USER, DB_MASTER_PASSWORD (bootstrap only), DB_MIGRATOR_PASSWORD, DB_APP_PASSWORD and,
+ * where Metabase runs, DB_METABASE_PASSWORD.
  * DB_SSL_MODE (such as verify-full) and DB_SSL_ROOT_CERT (a CA bundle) turn TLS on, as on AWS.
  * Liquibase is found through LIQUIBASE_HOME or on PATH; with DB_RUNNER=docker it runs in the
  * compose image instead (docker compose --profile tools run liquibase). DB_DRY_RUN=1 prints the
@@ -156,12 +157,22 @@ export function scramVerifier(password, salt = randomBytes(16), iterations = 409
   return `SCRAM-SHA-256$${String(iterations)}:${b64(salt)}$${b64(storedKey)}:${b64(serverKey)}`;
 }
 
-/** Sets role passwords from the environment, as the master. Never part of a changeset. */
+/**
+ * Sets role passwords from the environment, as the master. Never part of a changeset. Metabase's
+ * is optional: without DB_METABASE_PASSWORD the role keeps no password and cannot sign in, as in
+ * an environment without Metabase.
+ */
 function setPasswords() {
-  const statements = [
+  /** @type {[string, string][]} */
+  const passwords = [
     ['migrator', required('DB_MIGRATOR_PASSWORD')],
     ['app', required('DB_APP_PASSWORD')],
-  ].map(([role, password]) => `ALTER ROLE ${role} PASSWORD '${scramVerifier(password)}';`);
+  ];
+  const metabase = env.DB_METABASE_PASSWORD;
+  if (metabase !== undefined && metabase !== '') passwords.push(['metabase', metabase]);
+  const statements = passwords.map(
+    ([role, password]) => `ALTER ROLE ${role} PASSWORD '${scramVerifier(password)}';`,
+  );
   // Written inside this app so the compose runner sees it through its mount; removed right after.
   const dir = mkdtempSync(path.join(ROOT, 'bootstrap', '.passwords-'));
   const file = path.join(dir, 'passwords.sql');

@@ -4,10 +4,10 @@ import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
 import {
+  CHECK_RUNS_REPOSITORY,
+  type CheckRunsRepository,
   PROJECTION_QUEUE,
   type ProjectionQueue,
-  REPORTS_REPOSITORY,
-  type ReportsRepository,
 } from '../application/ports.js';
 import { Projector } from '../application/projector.js';
 import { SinkRelay } from '../application/sink-relay.js';
@@ -27,7 +27,7 @@ export class AdminAnalyticsController {
   constructor(
     private readonly projector: Projector,
     private readonly sink: SinkRelay,
-    @Inject(REPORTS_REPOSITORY) private readonly reports: ReportsRepository,
+    @Inject(CHECK_RUNS_REPOSITORY) private readonly runs: CheckRunsRepository,
     @Inject(PROJECTION_QUEUE) private readonly queue: ProjectionQueue,
   ) {}
 
@@ -42,7 +42,7 @@ export class AdminAnalyticsController {
   async status(): Promise<z.infer<typeof AnalyticsStatusResponse>> {
     const [status, runs, sink] = await Promise.all([
       this.projector.status(),
-      this.reports.latestRuns(),
+      this.runs.latestRuns(),
       this.sink.status(),
     ]);
     return statusBody(status, runs, { ...sink, enabled: this.sink.enabled });

@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../shared/database/database.module.js';
 import { ModuleDatabase } from '../../shared/database/module-database.js';
+import { ReportingDatabase } from '../../shared/database/reporting-database.js';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../shared/database/unit-of-work.js';
 import { JOBS_CONFIG, type JobsConfig } from '../../shared/jobs/config.js';
 import { ERROR_REPORTER } from '../../shared/sentry/error-reporter.js';
@@ -24,6 +25,8 @@ import {
   type ArchiveRepository,
   BROWSING_REPOSITORY,
   type BrowsingRepository,
+  CHECK_RUNS_REPOSITORY,
+  type CheckRunsRepository,
   CONSENT_CHECK,
   type ConsentCheck,
   FACTS_REPOSITORY,
@@ -54,6 +57,7 @@ import { StoreReports } from './application/store-reports.js';
 import { AnalyticsJobs } from './infrastructure/analytics-jobs.js';
 import {
   KyselyArchiveRepository,
+  KyselyCheckRunsRepository,
   KyselyFactsRepository,
   KyselyReportsRepository,
 } from './infrastructure/analytics.repositories.js';
@@ -71,19 +75,22 @@ import { RedisViewCounter } from './infrastructure/redis-view-counter.js';
  * Owns: the event inbox and archive (`domain_events`, every event but the transient ones, kept 25
  * months), the order, line, claim and statement facts projected from it, read copies of store,
  * product and category names, the product-view and search-term counters, first-touch attribution,
- * PostHog's server events (`sink_events`), the metric views Metabase and the store reports read,
- * and the nightly check's record. Publishes: none. Consumes: every event (`@Subscribes` to `*`;
- * searches are counted, not archived). Asks Orders (`OrderStatistics`) and Commission
- * (`IssuedStatements`) for the totals the nightly check compares, Sellers who may read a store's
- * reports (`SellerAccess`) and whether a store exists (`SellerDirectory`), Platform the order of
- * languages to name products in (`Languages`) and Identity whether a person accepted analytics
- * (`Consents`). Serves the anonymous `POST /v1/product-views`, counted in Redis. Runs the worker
+ * PostHog's server events (`sink_events`), the metric views Metabase and the store reports read
+ * (the `metabase` database role reads those views and nothing else; the store reports read them on
+ * the replica in production), and the nightly check's record. Publishes: none. Consumes: every
+ * event (`@Subscribes` to `*`; searches are counted, not archived). Asks Orders
+ * (`OrderStatistics`) and Commission (`IssuedStatements`) for the totals the nightly check
+ * compares, Sellers who may read a store's reports (`SellerAccess`) and whether a store exists
+ * (`SellerDirectory`), Platform the order of languages to name products in (`Languages`) and
+ * Identity whether a person accepted analytics (`Consents`). Serves the anonymous `POST /v1/product-views`, counted in Redis. Runs the worker
  * jobs `analytics.project` and `analytics.sink` (every minute), `analytics.views_flush` (every
  * five minutes), `analytics.reconcile` (04:25 Cairo) and `analytics.retention` (04:50 Cairo).
  */
 @Module({
   imports: [
     DatabaseModule.forModule('analytics'),
+    // The store reports read the views on the replica in production.
+    DatabaseModule.forReports('analytics'),
     OrdersModule,
     CommissionModule,
     SellersModule,
@@ -109,7 +116,12 @@ import { RedisViewCounter } from './infrastructure/redis-view-counter.js';
     },
     {
       provide: REPORTS_REPOSITORY,
-      useFactory: (db: ModuleDatabase<DB>) => new KyselyReportsRepository(db),
+      useFactory: (db: ReportingDatabase<DB>) => new KyselyReportsRepository(db),
+      inject: [ReportingDatabase],
+    },
+    {
+      provide: CHECK_RUNS_REPOSITORY,
+      useFactory: (db: ModuleDatabase<DB>) => new KyselyCheckRunsRepository(db),
       inject: [ModuleDatabase],
     },
     {
@@ -185,15 +197,15 @@ import { RedisViewCounter } from './infrastructure/redis-view-counter.js';
       provide: NightlyCheck,
       useFactory: (
         facts: FactsRepository,
-        reports: ReportsRepository,
+        runs: CheckRunsRepository,
         orders: OrderTotalsSource,
         statements: StatementTotalsSource,
         uow: UnitOfWork,
         reporter: FailureReporter,
-      ) => new NightlyCheck(facts, reports, orders, statements, uow, reporter),
+      ) => new NightlyCheck(facts, runs, orders, statements, uow, reporter),
       inject: [
         FACTS_REPOSITORY,
-        REPORTS_REPOSITORY,
+        CHECK_RUNS_REPOSITORY,
         ORDER_TOTALS_SOURCE,
         STATEMENT_TOTALS_SOURCE,
         UNIT_OF_WORK,

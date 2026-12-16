@@ -52,6 +52,15 @@ export interface Categories {
   sourceSequence: Int8;
 }
 
+export interface CategoryLabels {
+  categoryId: string | null;
+  deleted: boolean | null;
+  name: string | null;
+  nameAr: string | null;
+  nameEn: string | null;
+  parentId: string | null;
+}
+
 export interface CategoryNames {
   categoryId: string;
   languageCode: string;
@@ -228,6 +237,18 @@ export interface ProcessedEvents {
   processedAt: Generated<Timestamp>;
 }
 
+export interface ProductLabels {
+  brandId: string | null;
+  categoryId: string | null;
+  deleted: boolean | null;
+  name: string | null;
+  nameAr: string | null;
+  nameEn: string | null;
+  productId: string | null;
+  status: string | null;
+  survivorId: string | null;
+}
+
 export interface ProductNames {
   languageCode: string;
   name: string;
@@ -326,6 +347,14 @@ export interface SellerDaily {
   sellerId: string | null;
 }
 
+export interface SellerLabels {
+  isPlatform: boolean | null;
+  regionCode: string | null;
+  sellerId: string | null;
+  status: string | null;
+  storeName: string | null;
+}
+
 export interface Sellers {
   isPlatform: boolean;
   regionCode: string;
@@ -418,6 +447,7 @@ export interface DB {
   buyerMonths: BuyerMonths;
   buyerRetention: BuyerRetention;
   categories: Categories;
+  categoryLabels: CategoryLabels;
   categoryNames: CategoryNames;
   claimFacts: ClaimFacts;
   claimsDaily: ClaimsDaily;
@@ -430,6 +460,7 @@ export interface DB {
   outboxEvents: OutboxEvents;
   platformDaily: PlatformDaily;
   processedEvents: ProcessedEvents;
+  productLabels: ProductLabels;
   productNames: ProductNames;
   products: Products;
   productSalesDaily: ProductSalesDaily;
@@ -442,6 +473,7 @@ export interface DB {
   searchTermCounts: SearchTermCounts;
   searchTermsDaily: SearchTermsDaily;
   sellerDaily: SellerDaily;
+  sellerLabels: SellerLabels;
   sellers: Sellers;
   settlements: Settlements;
   sinkEvents: SinkEvents;

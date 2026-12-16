@@ -13,11 +13,17 @@ import {
   CfnOutput,
   Duration,
   RemovalPolicy,
+  SecretValue,
   Stack,
   type StackProps,
 } from 'aws-cdk-lib';
 import type { Construct } from 'constructs';
-import { type EnvironmentConfig, POSTHOG_EU, type ServiceSize } from './config.js';
+import {
+  type EnvironmentConfig,
+  type MetabaseConfig,
+  POSTHOG_EU,
+  type ServiceSize,
+} from './config.js';
 import type { DataStack } from './data-stack.js';
 import { runtimePlatform } from './db-migrate-stack.js';
 import type { NetworkStack } from './network-stack.js';
@@ -38,6 +44,20 @@ const CONTAINER_PORT = 3000;
  */
 const API_PROXY_HOPS = 2;
 
+/** Metabase's size (architecture doc, "Infrastructure"): its JVM wants the memory. */
+const METABASE_SIZE: ServiceSize = { cpu: 1024, memoryMiB: 2048, desiredCount: 1 };
+
+/** The CA bundle the upstream Metabase image keeps (apps/metabase/Dockerfile). */
+const METABASE_RDS_CA = '/app/certs/rds-combined-ca-bundle.pem';
+
+/** Google's OpenID Connect endpoints, from https://accounts.google.com/.well-known/openid-configuration. */
+const GOOGLE_OIDC = {
+  issuer: 'https://accounts.google.com',
+  authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
+  tokenEndpoint: 'https://oauth2.googleapis.com/token',
+  userInfoEndpoint: 'https://openidconnect.googleapis.com/v1/userinfo',
+} as const;
+
 /**
  * The running services: the API and the web app behind one load balancer, and the worker from the
  * API's image, every service with the ECS circuit breaker rolling a bad deploy back. The load
@@ -46,12 +66,15 @@ const API_PROXY_HOPS = 2;
  * and reaches the load balancer on its own origin name; the web app calls the API on that name
  * too, so its calls skip the edge, and `/v1/*` under it goes to the API. Everything a process
  * needs arrives as environment variables; secrets are injected by ECS from Secrets Manager, and
- * the web app has none.
+ * the web app has none. In production Metabase runs here too, on its own host name behind a
+ * staff sign-in at the load balancer.
  */
 export class AppStack extends Stack {
   readonly apiService: ecs.FargateService;
   readonly workerService: ecs.FargateService;
   readonly webService: ecs.FargateService;
+  /** Metabase, where the environment runs it (production). */
+  readonly metabaseService: ecs.FargateService | undefined;
   readonly apiUrl: string;
   readonly webUrl: string;
 
@@ -98,7 +121,11 @@ export class AppStack extends Stack {
       // the web app connect to, and the public names CloudFront forwards in the Host header.
       const certificate = new acm.Certificate(this, 'Certificate', {
         domainName: originHostName,
-        subjectAlternativeNames: [webHostName, apiHostName],
+        subjectAlternativeNames: [
+          webHostName,
+          apiHostName,
+          ...(config.metabase === undefined ? [] : [config.metabase.hostName]),
+        ],
         validation: acm.CertificateValidation.fromDns(zone),
       });
       // HTTPS only: CloudFront redirects viewers itself and connects over HTTPS, and the network
@@ -165,6 +192,11 @@ export class AppStack extends Stack {
       DB_PORT: data.database.dbInstanceEndpointPort,
       DB_NAME: 'vet',
       DB_SSL_CA_FILE: '/app/rds-global-bundle.pem',
+      // Store reports read the replica where there is one, else the primary.
+      ...(data.replica !== undefined && {
+        DB_REPORTING_HOST: data.replica.instanceEndpoint.hostname,
+        DB_REPORTING_PORT: data.replica.dbInstanceEndpointPort,
+      }),
       AWS_REGION: this.region,
       S3_BUCKET_UPLOADS: data.uploadsBucket.bucketName,
       JOBS_PREFIX: 'vet',
@@ -346,6 +378,20 @@ export class AppStack extends Stack {
       });
     }
 
+    let metabaseTargets: elbv2.ApplicationTargetGroup | undefined;
+    if (config.metabase !== undefined && config.domain !== undefined) {
+      const { service: metabaseService, targets: targetsOfMetabase } = this.metabase(
+        config,
+        config.metabase,
+        props,
+        listener,
+        logging('metabase'),
+        image('metabase'),
+      );
+      this.metabaseService = metabaseService;
+      metabaseTargets = targetsOfMetabase;
+    }
+
     const alarm = (
       alarmId: string,
       metric: cloudwatch.IMetric,
@@ -398,8 +444,151 @@ export class AppStack extends Stack {
       'A web task failed its health check for five minutes',
     );
 
+    if (metabaseTargets !== undefined) {
+      alarm(
+        'MetabaseUnhealthyAlarm',
+        metabaseTargets.metrics.unhealthyHostCount({ period: Duration.minutes(1) }),
+        {
+          alarmDescription: 'Metabase failed its health check for ten minutes',
+          threshold: 1,
+          evaluationPeriods: 10,
+          treatMissingData: cloudwatch.TreatMissingData.NOT_BREACHING,
+        },
+      );
+    }
+
     new CfnOutput(this, 'ApiUrl', { value: this.apiUrl });
     new CfnOutput(this, 'WebUrl', { value: this.webUrl });
     new CfnOutput(this, 'LoadBalancerDnsName', { value: loadBalancer.loadBalancerDnsName });
+    if (config.metabase !== undefined) {
+      new CfnOutput(this, 'MetabaseUrl', { value: `https://${config.metabase.hostName}` });
+    }
+  }
+
+  /**
+   * Metabase for the owner metrics (architecture doc, "Analytics" and "Infrastructure"): one task
+   * in the app subnets with a security group that admits only the load balancer, its settings in
+   * the `metabase` database on the primary (verify-full TLS), its own keys and the `metabase`
+   * role's password from Secrets Manager. The load balancer answers its host name only after a
+   * Google sign-in (authenticate-oidc; with a staff domain Google offers only that domain's
+   * accounts), and Metabase asks for its own sign-in after that. Its telemetry, update checks,
+   * public links, X-rays and AI features are off. The questions and the dashboard come from
+   * apps/metabase, provisioned through an ECS Exec port forward (apps/metabase/README.md).
+   */
+  private metabase(
+    config: EnvironmentConfig,
+    metabase: MetabaseConfig,
+    props: AppStackProps,
+    listener: elbv2.ApplicationListener,
+    logging: ecs.LogDriver,
+    image: ecs.ContainerImage,
+  ): { service: ecs.FargateService; targets: elbv2.ApplicationTargetGroup } {
+    const { network, data } = props;
+    const securityGroup = network.metabaseSecurityGroup;
+    const keys = data.metabaseKeys;
+    if (securityGroup === undefined || keys === undefined) {
+      throw new Error(
+        'Metabase needs its security group and keys from the network and data stacks',
+      );
+    }
+    const host = data.database.instanceEndpoint.hostname;
+    const port = data.database.dbInstanceEndpointPort;
+    const task = new ecs.FargateTaskDefinition(this, 'MetabaseTask', {
+      family: `vet-${config.name}-metabase`,
+      cpu: METABASE_SIZE.cpu,
+      memoryLimitMiB: METABASE_SIZE.memoryMiB,
+      runtimePlatform: runtimePlatform(config),
+    });
+    task.addContainer('metabase', {
+      image,
+      portMappings: [{ containerPort: CONTAINER_PORT }],
+      environment: {
+        MB_DB_TYPE: 'postgres',
+        MB_DB_CONNECTION_URI: `postgres://${host}:${port}/metabase?sslmode=verify-full&sslrootcert=${METABASE_RDS_CA}`,
+        MB_DB_USER: 'metabase',
+        MB_JETTY_PORT: String(CONTAINER_PORT),
+        MB_SITE_URL: `https://${metabase.hostName}`,
+        MB_REPORT_TIMEZONE: 'Africa/Cairo',
+        MB_ANON_TRACKING_ENABLED: 'false',
+        MB_CHECK_FOR_UPDATES: 'false',
+        MB_ENABLE_PUBLIC_SHARING: 'false',
+        MB_ENABLE_EMBEDDING: 'false',
+        MB_ENABLE_XRAYS: 'false',
+        MB_SHOW_HOMEPAGE_XRAYS: 'false',
+        MB_AI_FEATURES_ENABLED: 'false',
+        MB_METABOT_ENABLED: 'false',
+        MB_MCP_ENABLED: 'false',
+        MB_LOAD_SAMPLE_CONTENT: 'false',
+        MB_PASSWORD_COMPLEXITY: 'strong',
+        MB_PASSWORD_LENGTH: '12',
+        // A Metabase session ends with the browser and after 12 hours at most.
+        MB_SESSION_COOKIES: 'true',
+        MAX_SESSION_AGE: '720',
+        MB_GOOGLE_AUTH_ENABLED: 'true',
+        MB_GOOGLE_AUTH_CLIENT_ID: metabase.googleClientId,
+        ...(metabase.staffDomain !== undefined && {
+          MB_GOOGLE_AUTH_AUTO_CREATE_ACCOUNTS_DOMAIN: metabase.staffDomain,
+        }),
+        MB_COLORIZE_LOGS: 'false',
+        MB_EMOJI_IN_LOGS: 'false',
+        JAVA_OPTS: '-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError',
+      },
+      secrets: {
+        MB_DB_PASS: ecs.Secret.fromSecretsManager(data.metabaseSecret),
+        MB_ENCRYPTION_SECRET_KEY: ecs.Secret.fromSecretsManager(keys.encryption),
+        MB_SESSION_SECRET_KEY: ecs.Secret.fromSecretsManager(keys.session),
+      },
+      logging,
+    });
+    const service = new ecs.FargateService(this, 'MetabaseService', {
+      serviceName: `vet-${config.name}-metabase`,
+      cluster: network.cluster,
+      taskDefinition: task,
+      desiredCount: METABASE_SIZE.desiredCount,
+      securityGroups: [securityGroup],
+      vpcSubnets: { subnetGroupName: 'app' },
+      circuitBreaker: { enable: true, rollback: true },
+      // One version at a time: a new Metabase migrates its settings database before it serves,
+      // and the old one must not run against the migrated schema. Staff wait a few minutes.
+      minHealthyPercent: 0,
+      maxHealthyPercent: 100,
+      // Its first start migrates the settings database, which takes minutes.
+      healthCheckGracePeriod: Duration.minutes(10),
+      // The port forward that provisioning goes through (apps/metabase/README.md).
+      enableExecuteCommand: true,
+    });
+    const targets = new elbv2.ApplicationTargetGroup(this, 'MetabaseTargets', {
+      vpc: network.vpc,
+      port: CONTAINER_PORT,
+      protocol: elbv2.ApplicationProtocol.HTTP,
+      targets: [service],
+      deregistrationDelay: Duration.seconds(15),
+      healthCheck: {
+        path: '/api/health',
+        interval: Duration.seconds(30),
+        timeout: Duration.seconds(10),
+        healthyThresholdCount: 2,
+        unhealthyThresholdCount: 5,
+      },
+    });
+    listener.addAction('Metabase', {
+      priority: 12,
+      conditions: [elbv2.ListenerCondition.hostHeaders([metabase.hostName])],
+      action: elbv2.ListenerAction.authenticateOidc({
+        ...GOOGLE_OIDC,
+        clientId: metabase.googleClientId,
+        // A dynamic reference: CloudFormation reads the secret at deploy time, the template never holds it.
+        clientSecret: SecretValue.secretsManager(metabase.googleClientSecretName),
+        scope: 'openid email',
+        sessionCookieName: 'vet-staff-sign-in',
+        sessionTimeout: Duration.hours(12),
+        onUnauthenticatedRequest: elbv2.UnauthenticatedAction.AUTHENTICATE,
+        ...(metabase.staffDomain !== undefined && {
+          authenticationRequestExtraParams: { hd: metabase.staffDomain },
+        }),
+        next: elbv2.ListenerAction.forward([targets]),
+      }),
+    });
+    return { service, targets };
   }
 }

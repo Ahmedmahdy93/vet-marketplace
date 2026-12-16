@@ -17,6 +17,13 @@ const Env = z.object({
   DB_SSL_CA_FILE: z.string().min(1).optional(),
 });
 
+/** Where reports read: the read replica in production; unset, the same server as everything else. */
+const ReportingEnv = z.object({
+  DB_REPORTING_HOST: z.string().min(1).optional(),
+  DB_REPORTING_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
+  DB_REPORTING_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
+});
+
 export interface DatabaseConfig {
   readonly host: string;
   readonly port: number;
@@ -26,8 +33,11 @@ export interface DatabaseConfig {
   readonly poolMax: number;
   /** The certificate authority to verify the server with; undefined means no TLS (local). */
   readonly tls: { readonly ca: string } | undefined;
-  /** Shows in pg_stat_activity, so a slow query can be traced to the API or the worker. */
-  readonly applicationName: ConnectionRole;
+  /**
+   * Shows in pg_stat_activity, so a slow query can be traced to the API or the worker, and to its
+   * reports (`api-reports`).
+   */
+  readonly applicationName: string;
   /** A query that runs longer is cancelled (SQLSTATE 57014) and the request gets 503. */
   readonly statementTimeoutMs: number;
   /** Waiting longer for a row or table lock fails with 55P03, which the unit of work reruns. */
@@ -72,6 +82,28 @@ export function databaseConfig(
     applicationName: role,
     keepDriverErrors: env.NODE_ENV !== 'production',
     ...TIMEOUTS[role],
+  };
+}
+
+/**
+ * The connection store reports read through (architecture doc, "Analytics": the reports read the
+ * replica in production). DB_REPORTING_HOST and DB_REPORTING_PORT name the replica; unset, reports
+ * read DB_HOST like everything else (locally and in staging, which has no replica). Same role,
+ * database, TLS and timeouts as the process's own connection; a small pool of its own
+ * (DB_REPORTING_POOL_MAX, default 5), which opens nothing until a report is read.
+ */
+export function reportingDatabaseConfig(
+  role: ConnectionRole,
+  env: NodeJS.ProcessEnv = process.env,
+): DatabaseConfig {
+  const primary = databaseConfig(role, env);
+  const reporting = ReportingEnv.parse(env);
+  return {
+    ...primary,
+    host: reporting.DB_REPORTING_HOST ?? primary.host,
+    port: reporting.DB_REPORTING_PORT ?? primary.port,
+    poolMax: reporting.DB_REPORTING_POOL_MAX,
+    applicationName: `${role}-reports`,
   };
 }
 

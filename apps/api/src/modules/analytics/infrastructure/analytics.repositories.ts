@@ -1,10 +1,12 @@
 import { Money } from '@vet/money';
 import { type RawBuilder, sql, type UpdateObject } from 'kysely';
 import type { ModuleDatabase } from '../../../shared/database/module-database.js';
+import type { ReportingDatabase } from '../../../shared/database/reporting-database.js';
 import type { DomainEvent } from '../../../shared/events/index.js';
 import type {
   ArchiveRepository,
   ArchiveStatus,
+  CheckRunsRepository,
   FactsRepository,
   ReconciliationRun,
   ReportsRepository,
@@ -588,26 +590,31 @@ export class KyselyFactsRepository implements FactsRepository {
   }
 }
 
-/** The store reports over the views, and the nightly check's record. */
+/**
+ * The store reports over the views, on the reporting connection: the read replica in production.
+ * Each read is one statement; a read the replica cancels runs once more, then the request is 503.
+ */
 export class KyselyReportsRepository implements ReportsRepository {
-  constructor(private readonly db: ModuleDatabase<DB>) {}
+  constructor(private readonly db: ReportingDatabase<DB>) {}
 
   async salesByDay(sellerId: string, period: ReportPeriod): Promise<readonly DaySales[]> {
-    const rows = await this.db.query
-      .selectFrom('sellerDaily')
-      .select([
-        sql<string>`to_char(day, 'YYYY-MM-DD')`.as('day'),
-        'orders',
-        'gmv',
-        'closedOrders',
-        'netSales',
-        'closedCommission',
-      ])
-      .where('sellerId', '=', sellerId)
-      .where('day', '>=', dateOf(period.from))
-      .where('day', '<=', dateOf(period.to))
-      .orderBy('day')
-      .execute();
+    const rows = await this.db.read((query) =>
+      query
+        .selectFrom('sellerDaily')
+        .select([
+          sql<string>`to_char(day, 'YYYY-MM-DD')`.as('day'),
+          'orders',
+          'gmv',
+          'closedOrders',
+          'netSales',
+          'closedCommission',
+        ])
+        .where('sellerId', '=', sellerId)
+        .where('day', '>=', dateOf(period.from))
+        .where('day', '<=', dateOf(period.to))
+        .orderBy('day')
+        .execute(),
+    );
     return rows.map((row) => ({
       day: row.day,
       orders: row.orders ?? 0,
@@ -625,23 +632,25 @@ export class KyselyReportsRepository implements ReportsRepository {
   ): Promise<readonly ProductSales[]> {
     // A merged duplicate's sales count under the product it went into.
     const productId = sql<string>`coalesce(p.merged_into_id, s.product_id)`;
-    const rows = await this.db.query
-      .selectFrom('productSalesDaily as s')
-      .leftJoin('products as p', 'p.productId', 's.productId')
-      .select([
-        productId.as('productId'),
-        sql<number>`sum(s.orders)::integer`.as('orders'),
-        sql<number>`sum(s.quantity)::integer`.as('quantity'),
-        sql<string>`sum(s.gmv)`.as('gmv'),
-      ])
-      .where('s.sellerId', '=', sellerId)
-      .where('s.day', '>=', dateOf(period.from))
-      .where('s.day', '<=', dateOf(period.to))
-      .groupBy(productId)
-      .orderBy(sql`sum(s.gmv)`, 'desc')
-      .orderBy(productId)
-      .limit(limit)
-      .execute();
+    const rows = await this.db.read((query) =>
+      query
+        .selectFrom('productSalesDaily as s')
+        .leftJoin('products as p', 'p.productId', 's.productId')
+        .select([
+          productId.as('productId'),
+          sql<number>`sum(s.orders)::integer`.as('orders'),
+          sql<number>`sum(s.quantity)::integer`.as('quantity'),
+          sql<string>`sum(s.gmv)`.as('gmv'),
+        ])
+        .where('s.sellerId', '=', sellerId)
+        .where('s.day', '>=', dateOf(period.from))
+        .where('s.day', '<=', dateOf(period.to))
+        .groupBy(productId)
+        .orderBy(sql`sum(s.gmv)`, 'desc')
+        .orderBy(productId)
+        .limit(limit)
+        .execute(),
+    );
     return rows.map((row) => ({
       productId: row.productId,
       orders: row.orders,
@@ -658,15 +667,17 @@ export class KyselyReportsRepository implements ReportsRepository {
     if (productIds.length === 0) return views;
     // A merged duplicate's views count under the product it went into, as its sales do.
     const productId = sql<string>`coalesce(p.merged_into_id, v.product_id)`;
-    const rows = await this.db.query
-      .selectFrom('productViewsDaily as v')
-      .leftJoin('products as p', 'p.productId', 'v.productId')
-      .select([productId.as('productId'), sql<string>`sum(v.views)`.as('views')])
-      .where('v.day', '>=', dateOf(period.from))
-      .where('v.day', '<=', dateOf(period.to))
-      .where(productId, 'in', [...productIds])
-      .groupBy(productId)
-      .execute();
+    const rows = await this.db.read((query) =>
+      query
+        .selectFrom('productViewsDaily as v')
+        .leftJoin('products as p', 'p.productId', 'v.productId')
+        .select([productId.as('productId'), sql<string>`sum(v.views)`.as('views')])
+        .where('v.day', '>=', dateOf(period.from))
+        .where('v.day', '<=', dateOf(period.to))
+        .where(productId, 'in', [...productIds])
+        .groupBy(productId)
+        .execute(),
+    );
     for (const row of rows) views.set(row.productId, Number(row.views));
     return views;
   }
@@ -674,11 +685,13 @@ export class KyselyReportsRepository implements ReportsRepository {
   async productNames(productIds: readonly string[]): Promise<ReadonlyMap<string, readonly Name[]>> {
     const names = new Map<string, Name[]>();
     if (productIds.length === 0) return names;
-    const rows = await this.db.query
-      .selectFrom('productNames')
-      .select(['productId', 'languageCode', 'name'])
-      .where('productId', 'in', [...productIds])
-      .execute();
+    const rows = await this.db.read((query) =>
+      query
+        .selectFrom('productNames')
+        .select(['productId', 'languageCode', 'name'])
+        .where('productId', 'in', [...productIds])
+        .execute(),
+    );
     for (const row of rows) {
       const list = names.get(row.productId) ?? [];
       list.push({ languageCode: row.languageCode, name: row.name });
@@ -686,6 +699,11 @@ export class KyselyReportsRepository implements ReportsRepository {
     }
     return names;
   }
+}
+
+/** The nightly check's record, on the primary inside the check's unit of work. */
+export class KyselyCheckRunsRepository implements CheckRunsRepository {
+  constructor(private readonly db: ModuleDatabase<DB>) {}
 
   async recordRun(result: CheckResult): Promise<ReconciliationRun> {
     const row = await this.db.query

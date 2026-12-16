@@ -111,7 +111,13 @@ describe('the staging stacks', () => {
         ],
       },
     });
-    stacks.account.resourceCountIs('AWS::ECR::Repository', 3);
+    stacks.account.resourceCountIs('AWS::ECR::Repository', 4);
+    for (const name of ['api', 'db-migrate', 'metabase', 'web']) {
+      stacks.account.hasResourceProperties('AWS::ECR::Repository', {
+        RepositoryName: `vet/${name}`,
+        ImageTagMutability: 'IMMUTABLE',
+      });
+    }
     // The edge stacks deploy with the role's own credentials, in us-east-1 only.
     stacks.account.hasResourceProperties('AWS::IAM::Policy', {
       PolicyDocument: {
@@ -220,6 +226,7 @@ describe('the staging stacks', () => {
       'DB_APP_PASSWORD',
       'DB_MASTER_PASSWORD',
       'DB_MASTER_USER',
+      'DB_METABASE_PASSWORD',
       'DB_MIGRATOR_PASSWORD',
     ]);
     expect(migrate && secretNames(migrate)).toEqual(['DB_MIGRATOR_PASSWORD']);
@@ -794,6 +801,243 @@ describe('the staging stacks', () => {
         }),
       ).toThrow(/differ/u);
       expect(config('production', domain).postHog).toBeUndefined();
+    });
+  });
+
+  describe('Metabase and the read replica, in production only', () => {
+    const PRODUCTION_DOMAIN = {
+      hostedZoneId: 'Z0123456789',
+      hostedZoneName: 'example.com',
+      apiHostName: 'api.example.com',
+      webHostName: 'example.com',
+    };
+    const METABASE_CONTEXT = {
+      metabaseHostName: 'dashboards.example.com',
+      metabaseGoogleClientId: '123456789012-abcdefghijklmnop.apps.googleusercontent.com',
+      metabaseGoogleSecretName: 'vet/production/metabase-google-client-secret',
+      metabaseStaffDomain: 'staff.example.com',
+    };
+    const production = synth({ ...PRODUCTION_DOMAIN, ...METABASE_CONTEXT }, 'production');
+
+    it('reads reports from a single-AZ replica of the same class, which warns when it lags', () => {
+      production.data.resourceCountIs('AWS::RDS::DBInstance', 2);
+      production.data.hasResourceProperties('AWS::RDS::DBInstance', {
+        DBInstanceIdentifier: 'vet-production-replica',
+        SourceDBInstanceIdentifier: Match.anyValue(),
+        DBInstanceClass: 'db.t4g.micro',
+        MultiAZ: false,
+        PubliclyAccessible: false,
+      });
+      production.data.hasResourceProperties('AWS::RDS::DBParameterGroup', {
+        Family: 'postgres18',
+        Parameters: { hot_standby_feedback: '1' },
+      });
+      production.data.hasResourceProperties('AWS::CloudWatch::Alarm', {
+        MetricName: 'ReplicaLag',
+        Threshold: 300,
+        TreatMissingData: 'breaching',
+      });
+      for (const family of ['vet-production-api', 'vet-production-worker']) {
+        const host = environmentOf(production.app, family).DB_REPORTING_HOST as {
+          'Fn::ImportValue'?: string;
+        };
+        expect(host['Fn::ImportValue']).toMatch(/:ExportsOutputFnGetAttReplica\w+EndpointAddress/u);
+      }
+      // Staging has no replica: reports read its one database.
+      stacks.data.resourceCountIs('AWS::RDS::DBInstance', 1);
+      expect(environmentOf(stacks.app, 'vet-staging-api')).not.toHaveProperty('DB_REPORTING_HOST');
+    });
+
+    it('runs Metabase alone, on ARM with its own keys and the role password, telemetry and sharing off', () => {
+      production.app.hasResourceProperties('AWS::ECS::TaskDefinition', {
+        Family: 'vet-production-metabase',
+        Cpu: '1024',
+        Memory: '2048',
+        RuntimePlatform: { CpuArchitecture: 'ARM64', OperatingSystemFamily: 'LINUX' },
+      });
+      const [metabase] = containers(production.app, 'vet-production-metabase');
+      expect(metabase && secretNames(metabase)).toEqual([
+        'MB_DB_PASS',
+        'MB_ENCRYPTION_SECRET_KEY',
+        'MB_SESSION_SECRET_KEY',
+      ]);
+      const environment = environmentOf(production.app, 'vet-production-metabase');
+      expect(environment).toMatchObject({
+        MB_DB_USER: 'metabase',
+        MB_SITE_URL: 'https://dashboards.example.com',
+        MB_REPORT_TIMEZONE: 'Africa/Cairo',
+        MB_ANON_TRACKING_ENABLED: 'false',
+        MB_CHECK_FOR_UPDATES: 'false',
+        MB_ENABLE_PUBLIC_SHARING: 'false',
+        MB_ENABLE_EMBEDDING: 'false',
+        MB_ENABLE_XRAYS: 'false',
+        MB_AI_FEATURES_ENABLED: 'false',
+        MB_METABOT_ENABLED: 'false',
+        MB_MCP_ENABLED: 'false',
+        MB_GOOGLE_AUTH_ENABLED: 'true',
+        MB_GOOGLE_AUTH_CLIENT_ID: METABASE_CONTEXT.metabaseGoogleClientId,
+        MB_GOOGLE_AUTH_AUTO_CREATE_ACCOUNTS_DOMAIN: 'staff.example.com',
+      });
+      // Its settings live in the metabase database on the primary, over verified TLS.
+      expect(JSON.stringify(environment.MB_DB_CONNECTION_URI)).toMatch(
+        /\/metabase\?sslmode=verify-full&sslrootcert=\/app\/certs\/rds-combined-ca-bundle\.pem/u,
+      );
+      production.app.hasResourceProperties('AWS::ECS::Service', {
+        ServiceName: 'vet-production-metabase',
+        DesiredCount: 1,
+        EnableExecuteCommand: true,
+        HealthCheckGracePeriodSeconds: 600,
+        DeploymentConfiguration: Match.objectLike({
+          MinimumHealthyPercent: 0,
+          MaximumPercent: 100,
+          DeploymentCircuitBreaker: { Enable: true, Rollback: true },
+        }),
+      });
+      production.data.hasResourceProperties('AWS::SecretsManager::Secret', {
+        Name: 'vet/production/metabase-encryption-key',
+      });
+      production.data.hasResourceProperties('AWS::SecretsManager::Secret', {
+        Name: 'vet/production/metabase-session-key',
+      });
+      // The role exists everywhere, so every bootstrap sets its password; only production runs it.
+      stacks.data.hasResourceProperties('AWS::SecretsManager::Secret', {
+        Name: 'vet/staging/db-metabase',
+      });
+      stacks.app.resourceCountIs('AWS::ECS::Service', 3);
+      expect(
+        Object.keys(
+          stacks.data.findResources('AWS::SecretsManager::Secret', {
+            Properties: { Name: 'vet/staging/metabase-encryption-key' },
+          }),
+        ),
+      ).toEqual([]);
+    });
+
+    it('lets only signed-in Google accounts of the staff domain reach Metabase, and only through the load balancer', () => {
+      production.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
+        Priority: 12,
+        Conditions: [
+          { Field: 'host-header', HostHeaderConfig: { Values: ['dashboards.example.com'] } },
+        ],
+        Actions: [
+          Match.objectLike({
+            Type: 'authenticate-oidc',
+            Order: 1,
+            AuthenticateOidcConfig: Match.objectLike({
+              Issuer: 'https://accounts.google.com',
+              ClientId: METABASE_CONTEXT.metabaseGoogleClientId,
+              // A dynamic reference: the template never holds the client secret.
+              ClientSecret:
+                '{{resolve:secretsmanager:vet/production/metabase-google-client-secret:SecretString:::}}',
+              Scope: 'openid email',
+              OnUnauthenticatedRequest: 'authenticate',
+              AuthenticationRequestExtraParams: { hd: 'staff.example.com' },
+              SessionTimeout: 43200,
+            }),
+          }),
+          Match.objectLike({
+            Type: 'forward',
+            Order: 2,
+            TargetGroupArn: { Ref: Match.stringLikeRegexp('^MetabaseTargets') },
+          }),
+        ],
+      });
+      production.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
+        HealthCheckPath: '/api/health',
+      });
+      production.app.hasResourceProperties('AWS::CertificateManager::Certificate', {
+        DomainName: 'lb.example.com',
+        SubjectAlternativeNames: ['example.com', 'api.example.com', 'dashboards.example.com'],
+      });
+      production.network.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
+        IpProtocol: 'tcp',
+        FromPort: 3000,
+        ToPort: 3000,
+        Description: Match.stringLikeRegexp('^Metabase from the load balancer'),
+        SourceSecurityGroupId: {
+          'Fn::GetAtt': [Match.stringLikeRegexp('^LoadBalancerSecurityGroup'), 'GroupId'],
+        },
+      });
+      production.network.hasResourceProperties('AWS::EC2::SecurityGroupIngress', {
+        FromPort: 5432,
+        Description: 'PostgreSQL from Metabase',
+        SourceSecurityGroupId: {
+          'Fn::GetAtt': [Match.stringLikeRegexp('^MetabaseSecurityGroup'), 'GroupId'],
+        },
+      });
+    });
+
+    it('puts Metabase behind its own distribution, without the firewall and without caching', () => {
+      const edge = production.edge;
+      if (edge === undefined) throw new Error('The edge stack was not synthesised');
+      edge.resourceCountIs('AWS::CloudFront::Distribution', 2);
+      edge.hasResourceProperties('AWS::CloudFront::Distribution', {
+        DistributionConfig: Match.objectLike({
+          Aliases: ['dashboards.example.com'],
+          WebACLId: Match.absent(),
+          DefaultCacheBehavior: Match.objectLike({
+            AllowedMethods: Match.arrayWith(['POST', 'DELETE']),
+            CachePolicyId: CACHING_DISABLED,
+            OriginRequestPolicyId: ALL_VIEWER,
+            ViewerProtocolPolicy: 'redirect-to-https',
+          }),
+          Origins: [Match.objectLike({ DomainName: 'lb.example.com' })],
+        }),
+      });
+      edge.hasResourceProperties('AWS::CertificateManager::Certificate', {
+        DomainName: 'dashboards.example.com',
+      });
+      for (const type of ['A', 'AAAA']) {
+        edge.hasResourceProperties('AWS::Route53::RecordSet', {
+          Name: 'dashboards.example.com.',
+          Type: type,
+        });
+      }
+    });
+
+    it('wants its three values together, production, a domain and a secret name', () => {
+      const config = (name: EnvironmentName, context: Record<string, string>) =>
+        environmentConfig(name, new App({ context }).node);
+      expect(() =>
+        config('production', {
+          ...PRODUCTION_DOMAIN,
+          metabaseHostName: METABASE_CONTEXT.metabaseHostName,
+        }),
+      ).toThrow(/go together/u);
+      expect(() => config('staging', { ...DOMAIN_CONTEXT, ...METABASE_CONTEXT })).toThrow(
+        /Only production runs Metabase/u,
+      );
+      expect(() => config('production', METABASE_CONTEXT)).toThrow(/domain/u);
+      expect(() =>
+        config('production', {
+          ...PRODUCTION_DOMAIN,
+          ...METABASE_CONTEXT,
+          metabaseGoogleClientId: 'not-a-client-id',
+        }),
+      ).toThrow(/apps\.googleusercontent\.com/u);
+      expect(() =>
+        config('production', {
+          ...PRODUCTION_DOMAIN,
+          ...METABASE_CONTEXT,
+          metabaseGoogleSecretName: 'GOCSPX-not-a-real-secret',
+        }),
+      ).toThrow(/never the secret itself/u);
+      expect(() =>
+        config('production', {
+          ...PRODUCTION_DOMAIN,
+          ...METABASE_CONTEXT,
+          metabaseHostName: 'api.example.com',
+        }),
+      ).toThrow(/differ/u);
+      const withoutDomain = config('production', {
+        ...PRODUCTION_DOMAIN,
+        ...METABASE_CONTEXT,
+        metabaseStaffDomain: '',
+      }).metabase;
+      expect(withoutDomain?.staffDomain).toBeUndefined();
+      expect(config('production', PRODUCTION_DOMAIN).metabase).toBeUndefined();
+      expect(config('production', PRODUCTION_DOMAIN).database.readReplica).toBe(true);
+      expect(config('staging', DOMAIN_CONTEXT).database.readReplica).toBe(false);
     });
   });
 

@@ -53,5 +53,42 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+  # Metabase for the owner metrics, only with: pnpm metabase:up (http://localhost:3030). Its
+  # settings go to the `metabase` database the bootstrap changelog makes (pnpm db:migrate with
+  # DB_METABASE_PASSWORD set); then its first-run wizard and pnpm metabase:provision
+  # (apps/metabase/README.md). Telemetry, update checks, public links, X-rays and AI are off.
+  metabase:
+    profiles: [metabase]
+    build: apps/metabase
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_HOST: postgres
+      MB_DB_PORT: 5432
+      MB_DB_DBNAME: metabase
+      MB_DB_USER: metabase
+      MB_DB_PASS: ${DB_METABASE_PASSWORD:-metabase-local}
+      MB_SITE_URL: http://localhost:3030
+      MB_REPORT_TIMEZONE: Africa/Cairo
+      MB_ANON_TRACKING_ENABLED: 'false'
+      MB_CHECK_FOR_UPDATES: 'false'
+      MB_ENABLE_PUBLIC_SHARING: 'false'
+      MB_ENABLE_XRAYS: 'false'
+      MB_SHOW_HOMEPAGE_XRAYS: 'false'
+      MB_AI_FEATURES_ENABLED: 'false'
+      MB_METABOT_ENABLED: 'false'
+      MB_MCP_ENABLED: 'false'
+      MB_LOAD_SAMPLE_CONTENT: 'false'
+      JAVA_OPTS: -XX:MaxRAMPercentage=70
+    ports:
+      - '3030:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD-SHELL', 'curl -sf http://localhost:3000/api/health | grep -q ok']
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
 volumes:
   pgdata:

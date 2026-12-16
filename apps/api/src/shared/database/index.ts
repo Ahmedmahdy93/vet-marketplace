@@ -1,4 +1,9 @@
-export { type ConnectionRole, type DatabaseConfig, databaseConfig } from './config.js';
+export {
+  type ConnectionRole,
+  type DatabaseConfig,
+  databaseConfig,
+  reportingDatabaseConfig,
+} from './config.js';
 export { DATABASE, type Database } from './connection.js';
 export {
   classifyDatabaseError,
@@ -10,6 +15,7 @@ export { DatabaseModule, type DatabaseModuleOptions } from './database.module.js
 export { type DatabaseTransactionHost, ModuleDatabase } from './module-database.js';
 export { isModuleSchema, MODULE_SCHEMAS, type ModuleSchema } from './module-schemas.js';
 export { DatabaseQueryError } from './query-error.js';
+export { REPORTING_DATABASE, ReportingDatabase } from './reporting-database.js';
 export {
   DEFAULT_RETRY_POLICY,
   RETRY_POLICY,

@@ -14,3 +14,24 @@ columns:
   category_names.name:
     erasure: keep
     note: The category's name per language from catalog.CatalogTermUpdated, shown in reports.
+  seller_labels.store_name:
+    erasure: keep
+    note: A view over sellers.store_name for Metabase; it stores nothing itself.
+  product_labels.name:
+    erasure: keep
+    note: A view over product_names.name for Metabase (the Arabic name, else the English, else any); it stores nothing itself.
+  product_labels.name_ar:
+    erasure: keep
+    note: A view over product_names.name for Metabase; it stores nothing itself.
+  product_labels.name_en:
+    erasure: keep
+    note: A view over product_names.name for Metabase; it stores nothing itself.
+  category_labels.name:
+    erasure: keep
+    note: A view over category_names.name for Metabase (the Arabic name, else the English, else any); it stores nothing itself.
+  category_labels.name_ar:
+    erasure: keep
+    note: A view over category_names.name for Metabase; it stores nothing itself.
+  category_labels.name_en:
+    erasure: keep
+    note: A view over category_names.name for Metabase; it stores nothing itself.

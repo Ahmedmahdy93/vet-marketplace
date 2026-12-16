@@ -25,7 +25,9 @@
     "db:reset": "pnpm --filter @vet/db-migrate db reset",
     "db:new": "pnpm --filter @vet/db-migrate db new",
     "db:lint": "pnpm --filter @vet/db-migrate exec node bin/lint.js",
-    "staff:grant": "pnpm --filter @vet/api staff:grant"
+    "staff:grant": "pnpm --filter @vet/api staff:grant",
+    "metabase:up": "docker compose --profile metabase up -d --wait metabase",
+    "metabase:provision": "pnpm --filter @vet/metabase provision"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

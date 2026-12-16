@@ -68,6 +68,30 @@ export interface PostHogConfig {
   readonly relayHostName: string;
 }
 
+/**
+ * Metabase for the staff's owner metrics (architecture doc, "Analytics"), in production only:
+ * staging reads its reports from its own database and has no Metabase. It runs behind the load
+ * balancer on its own host name, and the load balancer lets nobody reach it who has not signed in
+ * with Google first.
+ */
+export interface MetabaseConfig {
+  /** Metabase's host name inside the zone, such as `dashboards.example.com`. */
+  readonly hostName: string;
+  /**
+   * The Google OAuth web client staff sign in with, twice: at the load balancer (redirect URI
+   * `https://<hostName>/oauth2/idpresponse`) and in Metabase's own Google sign-in (JavaScript
+   * origin `https://<hostName>`). A client id is public, like the other sign-in client ids.
+   */
+  readonly googleClientId: string;
+  /** The name of a Secrets Manager secret holding that client's secret; the load balancer reads it. */
+  readonly googleClientSecretName: string;
+  /**
+   * The staff's Google Workspace domain. Google then offers only its accounts, and Metabase makes an
+   * account at the first sign-in of anyone in it; unset, an admin invites each person in Metabase.
+   */
+  readonly staffDomain: string | undefined;
+}
+
 export interface ServiceSize {
   readonly cpu: number;
   readonly memoryMiB: number;
@@ -90,6 +114,8 @@ export interface EnvironmentConfig {
   readonly socialClientIds: SocialClientIds;
   /** PostHog, in production only; unset: no product analytics in the browser, no server events. */
   readonly postHog: PostHogConfig | undefined;
+  /** Metabase, in production only; unset: no Metabase service. */
+  readonly metabase: MetabaseConfig | undefined;
   readonly natGateways: number;
   readonly cpuArchitecture: 'arm64' | 'x86_64';
   readonly database: {
@@ -100,6 +126,11 @@ export interface EnvironmentConfig {
     readonly backupDays: number;
     readonly deletionProtection: boolean;
     readonly performanceInsights: boolean;
+    /**
+     * A read replica in the same class (single-AZ), which the store reports and Metabase read;
+     * without one they read the primary.
+     */
+    readonly readReplica: boolean;
   };
   readonly redis: { readonly nodeType: string; readonly snapshotDays: number };
   readonly api: ServiceSize;
@@ -120,6 +151,7 @@ type Fixed = Omit<
   | 'webOrigins'
   | 'socialClientIds'
   | 'postHog'
+  | 'metabase'
 > & { readonly webOrigins: readonly string[] };
 
 /**
@@ -142,6 +174,7 @@ const ENVIRONMENTS: Record<EnvironmentName, Fixed> = {
       backupDays: 7,
       deletionProtection: false,
       performanceInsights: false,
+      readReplica: false,
     },
     redis: { nodeType: 'cache.t4g.micro', snapshotDays: 0 },
     api: { cpu: 256, memoryMiB: 512, desiredCount: 1 },
@@ -163,6 +196,7 @@ const ENVIRONMENTS: Record<EnvironmentName, Fixed> = {
       backupDays: 14,
       deletionProtection: true,
       performanceInsights: false,
+      readReplica: true,
     },
     redis: { nodeType: 'cache.t4g.micro', snapshotDays: 1 },
     api: { cpu: 512, memoryMiB: 1024, desiredCount: 1 },
@@ -243,10 +277,65 @@ function postHogConfig(
   return { projectKey, projectId, personalApiKeySecretName, relayHostName };
 }
 
+const GOOGLE_CLIENT_ID = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/u;
+const DOMAIN_NAME = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/u;
+
+function metabaseConfig(
+  name: EnvironmentName,
+  node: Node,
+  domain: DomainConfig | undefined,
+  postHog: PostHogConfig | undefined,
+): MetabaseConfig | undefined {
+  const hostName = contextString(node, 'metabaseHostName');
+  const googleClientId = contextString(node, 'metabaseGoogleClientId');
+  const googleClientSecretName = contextString(node, 'metabaseGoogleSecretName');
+  const staffDomain = contextString(node, 'metabaseStaffDomain');
+  if (
+    [hostName, googleClientId, googleClientSecretName, staffDomain].every((v) => v === undefined)
+  ) {
+    return undefined;
+  }
+  if (
+    hostName === undefined ||
+    googleClientId === undefined ||
+    googleClientSecretName === undefined
+  ) {
+    throw new Error(
+      'metabaseHostName, metabaseGoogleClientId and metabaseGoogleSecretName go together',
+    );
+  }
+  if (name !== 'production') {
+    throw new Error('Only production runs Metabase: staging reads its reports from its database');
+  }
+  if (domain === undefined) {
+    throw new Error('Metabase needs the domain: it is a host name in the zone');
+  }
+  if (!GOOGLE_CLIENT_ID.test(googleClientId)) {
+    throw new Error(
+      'metabaseGoogleClientId is a Google OAuth client id (…apps.googleusercontent.com)',
+    );
+  }
+  // A client secret starts GOCSPX-: it belongs in Secrets Manager, and only its name here.
+  if (googleClientSecretName.startsWith('GOCSPX-')) {
+    throw new Error(
+      'metabaseGoogleSecretName is the name of a Secrets Manager secret, never the secret itself',
+    );
+  }
+  if (staffDomain !== undefined && !DOMAIN_NAME.test(staffDomain)) {
+    throw new Error('metabaseStaffDomain is a domain name, such as example.com');
+  }
+  const taken = [domain.webHostName, domain.apiHostName, domain.originHostName];
+  if (postHog !== undefined) taken.push(postHog.relayHostName);
+  if (taken.includes(hostName)) {
+    throw new Error('metabaseHostName must differ from the other host names');
+  }
+  return { hostName, googleClientId, googleClientSecretName, staffDomain };
+}
+
 /**
  * The fixed shape of the environment plus what only the deploy knows: account, region, image
  * tag, alert email, Sentry secret, domain (with the optional `originHostName`), sign-in client
- * ids and PostHog's project, all passed as `-c key=value` by the deploy script.
+ * ids, PostHog's project and Metabase, all passed as `-c key=value` by the deploy script.
  */
 export function environmentConfig(name: EnvironmentName, node: Node): EnvironmentConfig {
   const fixed = ENVIRONMENTS[name];
@@ -254,6 +343,7 @@ export function environmentConfig(name: EnvironmentName, node: Node): Environmen
   const webOrigins = contextString(node, 'webOrigins')?.split(',');
   const defaultWebOrigins =
     domain === undefined ? fixed.webOrigins : [`https://${domain.webHostName}`];
+  const postHog = postHogConfig(name, node, domain);
   return {
     ...fixed,
     account: contextString(node, 'account') ?? process.env.CDK_DEFAULT_ACCOUNT,
@@ -267,6 +357,7 @@ export function environmentConfig(name: EnvironmentName, node: Node): Environmen
       google: contextString(node, 'googleClientId'),
       apple: contextString(node, 'appleClientId'),
     },
-    postHog: postHogConfig(name, node, domain),
+    postHog,
+    metabase: metabaseConfig(name, node, domain, postHog),
   };
 }

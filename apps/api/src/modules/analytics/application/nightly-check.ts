@@ -2,10 +2,10 @@ import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import { type CheckResult, statementGaps, storeGaps } from '../domain/reconciliation.js';
 import { addDays, cairoDay, monthBefore } from '../domain/report-period.js';
 import type {
+  CheckRunsRepository,
   FactsRepository,
   FailureReporter,
   OrderTotalsSource,
-  ReportsRepository,
   StatementTotalsSource,
 } from './ports.js';
 
@@ -19,7 +19,7 @@ import type {
 export class NightlyCheck {
   constructor(
     private readonly facts: FactsRepository,
-    private readonly reports: ReportsRepository,
+    private readonly runs: CheckRunsRepository,
     private readonly orders: OrderTotalsSource,
     private readonly statements: StatementTotalsSource,
     private readonly uow: UnitOfWork,
@@ -35,7 +35,7 @@ export class NightlyCheck {
       await this.billed(monthBefore(today)),
     ];
     for (const result of results) {
-      await this.uow.run(() => this.reports.recordRun(result));
+      await this.uow.run(() => this.runs.recordRun(result));
       if (result.gaps.length > 0) {
         this.reporter.report(
           new Error(
