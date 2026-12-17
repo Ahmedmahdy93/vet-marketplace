@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { Percent } from '@vet/money';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
@@ -23,7 +23,6 @@ function body(settings: PlatformSettings): z.infer<typeof SettingsResponse> {
 }
 
 @Controller('admin/settings')
-@ApiBearerAuth()
 export class AdminSettingsController {
   constructor(private readonly settings: Settings) {}
 

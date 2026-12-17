@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { Percent } from '@vet/money';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
@@ -21,7 +21,6 @@ function body(rate: TaxRate): z.infer<typeof TaxRateResponse> {
 }
 
 @Controller('admin/tax-rates')
-@ApiBearerAuth()
 export class AdminTaxRatesController {
   constructor(private readonly taxRates: TaxRates) {}
 

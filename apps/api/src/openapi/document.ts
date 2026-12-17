@@ -4,6 +4,8 @@ import {
   DocumentBuilder,
   type HeadersObject,
   type OpenAPIObject,
+  type OperationObject,
+  type PathItemObject,
   type ReferenceObject,
   type SchemaObject,
   SwaggerModule,
@@ -13,6 +15,7 @@ import { DEFAULT_LANGUAGE, LANGUAGES } from '@vet/i18n';
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
 import { createSchema } from 'zod-openapi';
+import { type RouteAccess, routeHandlers } from '../shared/auth/index.js';
 
 /** The committed contract. `pnpm openapi` rewrites it; a test fails while it is stale. */
 export const OPENAPI_FILE = fileURLToPath(new URL('../../openapi.json', import.meta.url));
@@ -25,7 +28,8 @@ const DESCRIPTION = `The one API behind the web store, the seller dashboard, the
 - Every route lives under \`/v1\`. Responses are in Arabic unless \`lang\` or \`Accept-Language\` asks for English; \`Content-Language\` names the language used.
 - Every response carries \`X-Request-Id\`. Quote it when asking for support; it finds everything that happened.
 - Errors are RFC 9457 problem details (\`application/problem+json\`). Branch on \`code\`, show \`detail\`; both are stable, new codes may appear without an API version change.
-- Amounts are Egyptian pounds as decimal strings (the \`Money\` schema), never JSON numbers.`;
+- Amounts are Egyptian pounds as decimal strings (the \`Money\` schema), never JSON numbers.
+- Every operation says who may call it in \`x-access\`: \`public\` (no token), \`signed-in\` (any account's access token), \`ops\` (staff with the ops or admin role) or \`admin\`. Outside \`/v1/admin\`, a route under an organization or a store (\`{organizationId}\`, \`{sellerId}\`) also wants the caller on its team: anyone else gets 404, as if it did not exist, and a member without the role the step needs gets 403.`;
 
 const problemContent: ContentObject = {
   [PROBLEM_JSON]: { schema: { $ref: '#/components/schemas/ProblemDetails' } },
@@ -52,11 +56,55 @@ function operationId(controllerKey: string, methodKey: string): string {
   return `${controller.charAt(0).toLowerCase()}${controller.slice(1)}.${methodKey}`;
 }
 
+const METHODS = ['get', 'put', 'post', 'delete', 'patch', 'options', 'head', 'trace'] as const;
+
+/**
+ * States who may call each operation, read from the decorators the AuthGuard reads
+ * (`@Public()`, `@Roles()`), so the contract cannot drift from what the API enforces:
+ * `security` names the bearer token on every operation that needs one, `x-access` whose
+ * token it must be. An operation without a handler is a bug in this mapping, so it throws.
+ */
+function describeAccess(app: INestApplication, document: OpenAPIObject): void {
+  const accessById = new Map(
+    routeHandlers(app).map(({ controller, method, access }) => [
+      operationId(controller, method),
+      access,
+    ]),
+  );
+  for (const [path, item] of Object.entries(document.paths)) {
+    const described: PathItemObject = { ...item };
+    for (const method of METHODS) {
+      const operation = item[method];
+      if (operation === undefined) continue;
+      const access = accessById.get(operation.operationId ?? '');
+      if (access === undefined) {
+        throw new Error(`No route handler for ${method.toUpperCase()} ${path}`);
+      }
+      const withAccess: OperationObject & { 'x-access': RouteAccess } = {
+        ...operation,
+        'x-access': access,
+      };
+      if (access === 'public') delete withAccess.security;
+      else withAccess.security = [{ bearer: [] }];
+      described[method] = sortedKeys(withAccess);
+    }
+    document.paths[path] = described;
+  }
+}
+
+/** Swagger writes an operation's keys in alphabetical order; the added ones keep to it. */
+function sortedKeys<T extends object>(value: T): T {
+  return Object.fromEntries(
+    Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+  ) as T;
+}
+
 /**
  * Builds the OpenAPI 3.1 document from the running app: the request schemas on the route
  * decorators (`@Body({ schema })`, `@Query({ schema })`), the response schemas on
- * `@ApiOkResponse({ standardSchema })`, and what every route shares: the `lang` parameter,
- * problem details for every error, and the `Money` schema.
+ * `@ApiOkResponse({ standardSchema })`, who may call each route (`describeAccess`), and what
+ * every route shares: the `lang` parameter, problem details for every error, and the `Money`
+ * schema.
  */
 export function openApiDocument(app: INestApplication): OpenAPIObject {
   const config = new DocumentBuilder()
@@ -113,6 +161,7 @@ export function openApiDocument(app: INestApplication): OpenAPIObject {
       return { schema: converted.schema, components: converted.components };
     },
   });
+  describeAccess(app, document);
 
   // Schemas every client needs even before a route references them.
   const schemas: Record<string, SchemaObject | ReferenceObject> = {

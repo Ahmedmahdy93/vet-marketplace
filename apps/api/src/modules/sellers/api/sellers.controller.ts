@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -19,7 +19,6 @@ import { SellerScope } from './seller-scope.js';
 
 /** The seller side: applying, the profile and the delivery zones of sellers the caller is on the team of. */
 @Controller('sellers')
-@ApiBearerAuth()
 export class SellersController {
   constructor(
     private readonly sellers: Sellers,

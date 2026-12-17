@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, Inject, Param, Post, Res } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
@@ -17,7 +17,6 @@ import { CheckoutRequest, CheckoutResponse, OrganizationIdParam } from './schema
 
 /** Turning the caller's cart into orders, once per Idempotency-Key. */
 @Controller('organizations/:organizationId/checkout')
-@ApiBearerAuth()
 export class CheckoutController {
   constructor(
     private readonly checkouts: Checkouts,

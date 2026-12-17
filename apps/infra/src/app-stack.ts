@@ -303,6 +303,9 @@ export class AppStack extends Stack {
         WEB_URL: this.webUrl,
         TRUST_PROXY_HOPS: String(webProxyHops),
         ALLOW_INDEXING: String(config.web.allowIndexing),
+        // The Content-Security-Policy lets the browser post uploads to the bucket and show its
+        // signed links.
+        UPLOADS_ORIGIN: `https://${data.uploadsBucket.bucketRegionalDomainName}`,
         ...(google !== undefined && { GOOGLE_CLIENT_ID: google }),
         ...(apple !== undefined && { APPLE_CLIENT_ID: apple }),
         // The public project key and the relay the browser sends to, once the visitor accepted.

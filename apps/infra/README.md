@@ -21,7 +21,8 @@ variable injected by ECS: the RDS master goes to `db-bootstrap` alone, `db-migra
 bootstrap task also sets the `metabase` role's password from `db-metabase`, which only Metabase
 reads, with its own `metabase-encryption-key` and `metabase-session-key` (production). The web
 app has no secrets: it calls the API through the load balancer with each visitor's own tokens, and
-reads its settings (`API_URL`, `WEB_URL`, `ALLOW_INDEXING`, the sign-in client ids) from the task's
+reads its settings (`API_URL`, `WEB_URL`, `ALLOW_INDEXING`, `UPLOADS_ORIGIN` for its
+Content-Security-Policy, the sign-in client ids) from the task's
 environment, so one image serves both environments. No secret is ever written into a template or
 the repository.
 

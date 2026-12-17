@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { z } from 'zod';
 import { CurrentUser, Public } from '../../../shared/auth/decorators.js';
@@ -33,7 +33,6 @@ export class ConsentsController {
   }
 
   @Get('me/consents')
-  @ApiBearerAuth()
   @ApiOperation({
     summary: 'The signed-in user’s current consents',
     description:
@@ -54,7 +53,6 @@ export class ConsentsController {
 
   @Post('me/consents')
   @HttpCode(204)
-  @ApiBearerAuth()
   @ApiOperation({
     summary: 'Record a choice of the signed-in user',
     description: 'From the banner or the account settings. A changed mind is a new record.',

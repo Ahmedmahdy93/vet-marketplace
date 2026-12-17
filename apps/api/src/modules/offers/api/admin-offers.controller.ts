@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { Roles } from '../../../shared/auth/decorators.js';
 import { SellerOffers } from '../application/seller-offers.js';
@@ -14,7 +14,6 @@ import {
 /** Staff reading offers across sellers. Changes go through /v1/admin/sellers/{sellerId}/offers. */
 @Controller('admin/offers')
 @Roles('ops')
-@ApiBearerAuth()
 export class AdminOffersController {
   constructor(private readonly offers: SellerOffers) {}
 

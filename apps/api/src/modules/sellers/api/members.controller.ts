@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -16,7 +16,6 @@ import { SellerScope } from './seller-scope.js';
 
 /** The team of one of the caller's sellers; another seller's answers 404. */
 @Controller('sellers/:sellerId/members')
-@ApiBearerAuth()
 export class SellerMembersController {
   constructor(
     private readonly members: Members,

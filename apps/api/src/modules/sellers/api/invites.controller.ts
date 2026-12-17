@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -25,7 +24,6 @@ import { SellerScope } from './seller-scope.js';
 
 /** Invites to the team of one of the caller's sellers; owners only. */
 @Controller('sellers/:sellerId/invites')
-@ApiBearerAuth()
 export class SellerInvitesController {
   constructor(
     private readonly invites: Invites,
@@ -89,7 +87,6 @@ export class SellerInvitesController {
 
 /** Joining a seller's team with a code: any signed-in user. */
 @Controller('seller-invites')
-@ApiBearerAuth()
 export class SellerJoinController {
   constructor(private readonly invites: Invites) {}
 

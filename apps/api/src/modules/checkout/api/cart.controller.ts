@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { Money } from '@vet/money';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
@@ -24,7 +24,6 @@ import {
  * today's prices and its issues.
  */
 @Controller('organizations/:organizationId/cart')
-@ApiBearerAuth()
 export class CartController {
   constructor(
     private readonly carts: Carts,

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { DomainError } from '@vet/contracts';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
@@ -30,7 +30,6 @@ type ListBody = z.infer<typeof ProductRequestListResponse>;
  * team asks in its own words, follows the answer, and may take an open request back.
  */
 @Controller('sellers/:sellerId/product-requests')
-@ApiBearerAuth()
 export class SellerProductRequestsController {
   constructor(
     private readonly requests: ProductRequests,
@@ -106,7 +105,6 @@ export class SellerProductRequestsController {
 
 /** The staff queue of product requests: read them, approve them as a product or a new draft, or reject them. */
 @Controller('admin/catalog/product-requests')
-@ApiBearerAuth()
 export class AdminProductRequestsController {
   constructor(
     private readonly requests: ProductRequests,

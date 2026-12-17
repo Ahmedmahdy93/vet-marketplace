@@ -12,7 +12,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
-  ApiBearerAuth,
   ApiCreatedResponse,
   ApiOkResponse,
   ApiOperation,
@@ -51,7 +50,6 @@ import {
  * statements still missing, and record the payments stores make against them.
  */
 @Controller('admin/statements')
-@ApiBearerAuth()
 export class AdminStatementsController {
   private readonly logger = new Logger(AdminStatementsController.name);
 

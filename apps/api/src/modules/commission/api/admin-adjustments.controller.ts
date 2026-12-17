@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { Money } from '@vet/money';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
@@ -20,7 +20,6 @@ import {
  * correction, with the reason the store reads, for a store's next statement.
  */
 @Controller('admin/statement-adjustments')
-@ApiBearerAuth()
 export class AdminAdjustmentsController {
   constructor(
     private readonly adjustments: StatementAdjustments,

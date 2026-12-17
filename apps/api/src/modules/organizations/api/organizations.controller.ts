@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -29,7 +29,6 @@ export function organizationBody(view: OrganizationView): z.infer<typeof Organiz
 }
 
 @Controller('organizations')
-@ApiBearerAuth()
 export class OrganizationsController {
   constructor(
     private readonly organizations: Organizations,

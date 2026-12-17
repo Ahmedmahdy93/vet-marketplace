@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -21,7 +21,6 @@ import {
 
 /** The buyer side: every member of the organization reads its orders and may cancel one until it ships. */
 @Controller('organizations/:organizationId/orders')
-@ApiBearerAuth()
 export class BuyerOrdersController {
   constructor(
     private readonly reads: OrderReads,

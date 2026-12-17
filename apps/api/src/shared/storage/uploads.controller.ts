@@ -1,5 +1,5 @@
 import { Body, Controller, HttpCode, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOperation } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { z } from 'zod';
 import { UPLOAD_KIND_NAMES } from './upload-kinds.js';
@@ -34,7 +34,6 @@ export const UploadPolicyResponse = z
 
 /** Step one of a file upload: a signed policy the client uses to upload straight to storage. */
 @Controller('uploads')
-@ApiBearerAuth()
 export class UploadsController {
   constructor(private readonly uploads: Uploads) {}
 

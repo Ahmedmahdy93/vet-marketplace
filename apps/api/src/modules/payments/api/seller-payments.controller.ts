@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -32,7 +32,6 @@ const STALE =
  * records refunds; the owners set the InstaPay address buyers transfer to.
  */
 @Controller('sellers/:sellerId')
-@ApiBearerAuth()
 export class SellerPaymentsController {
   constructor(
     private readonly reads: PaymentReads,

@@ -10,7 +10,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -37,7 +37,6 @@ import {
  * product, its images, and the publish switch (architecture doc, "Admin editing").
  */
 @Controller('admin/catalog/products')
-@ApiBearerAuth()
 export class AdminProductsController {
   constructor(
     private readonly products: CatalogProducts,

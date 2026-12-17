@@ -1,5 +1,5 @@
 import { Controller, Get, Param } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -10,7 +10,6 @@ import { CommissionTermsResponse, SellerIdParam } from './schemas.js';
 
 /** The seller side: the whole team reads the commission the platform keeps of the store's sales. */
 @Controller('sellers/:sellerId/commission')
-@ApiBearerAuth()
 export class SellerCommissionController {
   constructor(
     private readonly terms: CommissionTerms,

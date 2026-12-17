@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { Money } from '@vet/money';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
@@ -21,7 +21,6 @@ import {
 
 /** The store's side: its team reads the requests that reach it and answers them. */
 @Controller('sellers/:sellerId/quotes')
-@ApiBearerAuth()
 export class SellerQuotesController {
   constructor(
     private readonly quotes: SellerQuotes,

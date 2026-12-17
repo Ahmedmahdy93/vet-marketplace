@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -25,7 +25,6 @@ function memberBody(member: MemberView): z.infer<typeof MemberResponse> {
 
 /** The people of one of the caller's organizations; another organization's answer 404. */
 @Controller('organizations/:organizationId/members')
-@ApiBearerAuth()
 export class MembersController {
   constructor(
     private readonly members: Members,

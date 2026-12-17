@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Patch, Post, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -17,7 +17,6 @@ function profileBody(profile: Profile): z.infer<typeof ProfileResponse> {
 }
 
 @Controller('me')
-@ApiBearerAuth()
 export class MeController {
   constructor(private readonly account: Account) {}
 

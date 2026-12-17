@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { Roles } from '../../../shared/auth/decorators.js';
 import { CurrentContext } from '../../../shared/context/work-context.js';
@@ -17,7 +17,6 @@ import { SALES_REPORT_DESCRIPTION, TOP_PRODUCTS_DESCRIPTION } from './seller-rep
 
 /** The same store reports for staff, for any store (404 for one that does not exist). */
 @Controller('admin/sellers/:sellerId/reports')
-@ApiBearerAuth()
 export class AdminReportsController {
   constructor(
     private readonly reports: StoreReports,

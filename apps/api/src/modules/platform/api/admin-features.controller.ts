@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, Put } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -23,7 +23,6 @@ function body(found: FeatureSwitch): z.infer<typeof FeatureSwitchResponse> {
 }
 
 @Controller('admin/features')
-@ApiBearerAuth()
 export class AdminFeaturesController {
   constructor(private readonly features: FeatureSwitches) {}
 

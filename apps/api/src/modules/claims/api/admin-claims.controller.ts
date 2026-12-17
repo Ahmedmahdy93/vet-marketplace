@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -19,7 +19,6 @@ import {
 
 /** The claims desk: operations staff read every claim and decide the ones they step in on. */
 @Controller('admin/claims')
-@ApiBearerAuth()
 export class AdminClaimsController {
   constructor(
     private readonly commands: ClaimCommands,

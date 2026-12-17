@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { Roles } from '../../../shared/auth/decorators.js';
 import { QuoteReads } from '../application/quote-reads.js';
@@ -14,7 +14,6 @@ import {
 
 /** Operations staff read every request for quote and its quotes, to help either side. */
 @Controller('admin/quote-requests')
-@ApiBearerAuth()
 export class AdminQuotesController {
   constructor(
     private readonly reads: QuoteReads,

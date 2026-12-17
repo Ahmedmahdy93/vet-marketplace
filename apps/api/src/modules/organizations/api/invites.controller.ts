@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -36,7 +35,6 @@ function inviteBody(invite: Invite): z.infer<typeof InviteResponse> {
 
 /** Invites of one of the caller's organizations; owners only. */
 @Controller('organizations/:organizationId/invites')
-@ApiBearerAuth()
 export class InvitesController {
   constructor(
     private readonly invites: Invites,
@@ -100,7 +98,6 @@ export class InvitesController {
 
 /** Joining with a code: any signed-in user. */
 @Controller('invites')
-@ApiBearerAuth()
 export class JoinController {
   constructor(private readonly invites: Invites) {}
 

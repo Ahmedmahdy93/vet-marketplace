@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -37,7 +37,6 @@ const STAFF: PaymentSide = { kind: 'staff', userId: '' };
  * record its refunds; admins set where a seller's InstaPay money goes, the platform store's included.
  */
 @Controller('admin')
-@ApiBearerAuth()
 export class AdminPaymentsController {
   constructor(
     private readonly reads: PaymentReads,

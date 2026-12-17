@@ -1,5 +1,4 @@
 import { Controller } from '@nestjs/common';
-import { ApiBearerAuth } from '@nestjs/swagger';
 import { Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
 import { CurrentContext } from '../../../shared/context/work-context.js';
@@ -11,7 +10,6 @@ import { SellerOfferRoutes } from './seller-offer-routes.js';
 
 /** The seller side: the team of a seller manages its offers and stock. */
 @Controller('sellers/:sellerId/offers')
-@ApiBearerAuth()
 export class SellerOffersController extends SellerOfferRoutes {
   constructor(
     offers: SellerOffers,
@@ -34,7 +32,6 @@ export class SellerOffersController extends SellerOfferRoutes {
  */
 @Controller('admin/sellers/:sellerId/offers')
 @Roles('admin')
-@ApiBearerAuth()
 export class AdminSellerOffersController extends SellerOfferRoutes {
   constructor(
     offers: SellerOffers,

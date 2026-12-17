@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -23,7 +23,6 @@ import {
  * and the adjustments waiting for the next one.
  */
 @Controller('sellers/:sellerId')
-@ApiBearerAuth()
 export class SellerStatementsController {
   constructor(
     private readonly reads: StatementReads,

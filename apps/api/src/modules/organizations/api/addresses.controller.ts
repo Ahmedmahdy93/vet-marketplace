@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -37,7 +36,6 @@ export function addressBody(address: Address): z.infer<typeof AddressResponse> {
 
 /** Delivery addresses of one of the caller's organizations; another organization's answer 404. */
 @Controller('organizations/:organizationId/addresses')
-@ApiBearerAuth()
 export class AddressesController {
   constructor(
     private readonly addresses: Addresses,

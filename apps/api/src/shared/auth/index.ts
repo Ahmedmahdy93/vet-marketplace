@@ -10,3 +10,4 @@ export {
   STAFF_ROLES,
   type StaffRole,
 } from './principal.js';
+export { accessOf, type RouteAccess, type RouteHandler, routeHandlers } from './route-access.js';

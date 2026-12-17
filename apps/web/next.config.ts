@@ -4,12 +4,17 @@ import { fileURLToPath } from 'node:url';
 
 const withNextIntl = createNextIntlPlugin('./src/i18n/request.ts');
 
-/** Sent with every response. A Content-Security-Policy follows once the script sources are known. */
+/**
+ * Sent with every response. The Content-Security-Policy differs per page (a nonce each time), so
+ * src/proxy.ts sets it. Opening a window keeps the opener (Google's and Apple's sign-in popups
+ * answer through it), but a page of another site that opens this one cannot reach into it.
+ */
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  { key: 'Cross-Origin-Opener-Policy', value: 'same-origin-allow-popups' },
 ];
 
 const config: NextConfig = {
