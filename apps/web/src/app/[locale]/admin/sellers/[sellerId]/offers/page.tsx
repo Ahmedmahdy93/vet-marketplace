@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { ExportFailed } from '@/components/catalog/export-failed';
+import { ExportLink } from '@/components/catalog/export-link';
 import { OfferFilterForm } from '@/components/sellers/offer-filter-form';
 import { OfferStatusBadge, SellerStatusBadge } from '@/components/sellers/status-badges';
 import { buttonVariants } from '@/components/ui/button';
@@ -10,7 +12,12 @@ import { requireStaff } from '@/lib/admin/server';
 import { languageOrder, pickText } from '@/lib/catalog/forms';
 import { loadLanguages } from '@/lib/catalog/server';
 import { price } from '@/lib/money';
-import { offerFilterFrom, sellerOffersHref, sellerPath } from '@/lib/sellers/forms';
+import {
+  offerFilterFrom,
+  sellerOffersExportHref,
+  sellerOffersHref,
+  sellerPath,
+} from '@/lib/sellers/forms';
 import { loadProductsByIds, loadSeller, loadSellerOffers } from '@/lib/sellers/server';
 
 interface PageProps {
@@ -31,7 +38,8 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
 export default async function SellerOffersPage({ params, searchParams }: PageProps) {
   const locale = await resolveLocale(params);
   const { sellerId } = await params;
-  const filter = offerFilterFrom(await searchParams);
+  const query = await searchParams;
+  const filter = offerFilterFrom(query);
   const path = sellerPath(sellerId, '/offers');
   const [claims, seller, { offers, nextCursor }, languages, t, format] = await Promise.all([
     requireStaff(locale, path),
@@ -66,15 +74,27 @@ export default async function SellerOffersPage({ params, searchParams }: PagePro
           </div>
           <p className="mt-1 text-body-sm text-muted-foreground">{t('intro')}</p>
         </div>
-        {isAdmin(claims.roles) &&
-          (seller.status === 'active' ? (
-            <Link href={sellerPath(seller.id, '/offers/new')} className={buttonVariants()}>
-              {t('new')}
+        {isAdmin(claims.roles) && (
+          <div className="flex flex-wrap gap-2">
+            <ExportLink href={sellerOffersExportHref(seller.id, { status: filter.status })} />
+            <Link
+              href={sellerPath(seller.id, '/offers/import')}
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              {t('importLink')}
             </Link>
-          ) : (
-            <p className="text-body-sm text-muted-foreground">{t('sellerNotActive')}</p>
-          ))}
+            {seller.status === 'active' && (
+              <Link href={sellerPath(seller.id, '/offers/new')} className={buttonVariants()}>
+                {t('new')}
+              </Link>
+            )}
+          </div>
+        )}
       </div>
+      {isAdmin(claims.roles) && seller.status !== 'active' && (
+        <p className="rounded-lg border bg-muted/40 p-4 text-body-sm">{t('sellerNotActive')}</p>
+      )}
+      <ExportFailed status={query.export} />
       <OfferFilterForm path={path} filter={filter} />
       {offers.length === 0 ? (
         <p className="rounded-lg border border-dashed p-6 text-center text-body-sm text-muted-foreground">
