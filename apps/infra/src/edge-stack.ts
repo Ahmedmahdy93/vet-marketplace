@@ -293,9 +293,9 @@ export class EdgeStack extends Stack {
    * Metabase's front door (architecture doc, "Infrastructure": Metabase behind the load balancer on
    * its own host name). The load balancer answers only CloudFront, so Metabase's name has a
    * distribution too: every viewer header goes to the load balancer's own name, which routes the
-   * host name to Metabase after the Google sign-in, and nothing is cached. It has no web ACL: the
-   * main one's managed rules would refuse the SQL staff write in Metabase, and nobody gets past the
-   * load balancer's sign-in without a Google account (with a staff domain, of that domain).
+   * host name to Metabase after the staff gate, and nothing is cached. It has no web ACL: the main
+   * one's managed rules would refuse the SQL staff write in Metabase, and nobody gets past the
+   * staff gate without a Google account it admits (the app stack's `staffGate`).
    */
   private dashboardsDistribution(
     config: EnvironmentConfig,

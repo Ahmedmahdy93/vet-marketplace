@@ -84,10 +84,29 @@ database.
 
 ## Production
 
-After the first deploy with Metabase (`apps/infra/README.md`, "Metabase"), open its address, sign
-in with Google, finish Metabase's setup (the admin account, a strong password, skip adding data)
-and create an API key in the Administrators group. Keep the key in your password manager: it is
-stored nowhere in AWS or GitHub.
+After the first deploy with Metabase (`apps/infra/README.md`, "Metabase"), open its address and
+sign in with Google as yourself: the staff gate lets your address (`METABASE_ADMIN_EMAIL`) through.
+Finish Metabase's setup with that same address (the admin account, a strong password, skip adding
+data) and create an API key in the Administrators group. Keep the key in your password manager:
+it is stored nowhere in AWS or GitHub.
+
+### Who signs in
+
+Two locks stand in front of the owner metrics: the staff gate at the load balancer, which knows
+your address, the addresses in `METABASE_STAFF_EMAILS` and, once set, the Workspace domain
+(`apps/infra/README.md`), and then Metabase's own sign-in, where each person needs an account.
+Everyone uses Metabase's "Sign in with Google" button; nobody needs a Metabase password but you.
+
+- Personal Google accounts (now): after the address is on the list and deployed, an administrator
+  adds the person in Metabase (Admin settings, People, Invite someone, with their Google address).
+  Metabase has no mail server here, so it sends nothing and shows a temporary password: ignore it
+  and tell the person to open Metabase's address and sign in with Google.
+- A Google Workspace domain (later, `METABASE_STAFF_DOMAIN`): the gate lets the domain through and
+  Metabase makes an account, without admin rights, at a person's first Google sign-in.
+- Someone leaves: deactivate them in Metabase (Admin settings, People) at once, then take them off
+  `METABASE_STAFF_EMAILS` and deploy.
+
+Only administrators manage people and connections; give others the "All Users" group only.
 
 The load balancer asks every request to sign in with Google, so the provisioning command reaches
 Metabase through a port forward to its task instead. That needs the AWS CLI with the
@@ -107,6 +126,7 @@ Then, in a second terminal from the repository root:
 
 ```bash
 export METABASE_URL=http://localhost:3030 METABASE_API_KEY='<the key>'
+export METABASE_ADMIN_EMAIL='<your Google address>'
 export REPORTS_DB_HOST=$(aws cloudformation describe-stacks --stack-name vet-production-data \
   --query "Stacks[0].Outputs[?OutputKey=='ReplicaEndpoint'].OutputValue" --output text)
 export REPORTS_DB_PASSWORD=$(aws secretsmanager get-secret-value --secret-id vet/production/db-metabase \
@@ -115,8 +135,13 @@ export REPORTS_DB_SSL_ROOT_CERT=/app/certs/rds-combined-ca-bundle.pem
 pnpm metabase:provision
 ```
 
-The connection reads the replica over TLS with the certificate checked (`verify-full`, against the
-RDS certificate bundle inside the image). Run the command again whenever a question file changes;
+Each run first keeps your account an active administrator (`lib/admin.js`): it creates the account
+when Metabase has none with your address, reactivates it when someone deactivated it (Metabase then
+drops its groups, so it is made an administrator again) and makes it an administrator when it is
+not one. It prints what it changed and the names of the other administrators, and it never takes
+anyone's rights away: demote someone in Admin settings, People. The connection reads the replica
+over TLS with the certificate checked (`verify-full`, against the RDS certificate bundle inside
+the image). Run the command again whenever a question file changes;
 the `REPORTS_DB_*` lines are needed only the first time or to change the connection.
 
 The files win: a question changed in Metabase goes back to its file on the next run, and a question

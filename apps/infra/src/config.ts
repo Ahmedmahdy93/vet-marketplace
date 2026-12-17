@@ -71,23 +71,33 @@ export interface PostHogConfig {
 /**
  * Metabase for the staff's owner metrics (architecture doc, "Analytics"), in production only:
  * staging reads its reports from its own database and has no Metabase. It runs behind the load
- * balancer on its own host name, and the load balancer lets nobody reach it who has not signed in
- * with Google first.
+ * balancer on its own host name, and the load balancer lets nobody reach it who has not passed
+ * the staff gate first: a Google sign-in through a Cognito user pool whose function admits the
+ * listed addresses and, once set, the staff's Google Workspace domain (`src/staff-gate.ts`).
  */
 export interface MetabaseConfig {
   /** Metabase's host name inside the zone, such as `dashboards.example.com`. */
   readonly hostName: string;
   /**
-   * The Google OAuth web client staff sign in with, twice: at the load balancer (redirect URI
-   * `https://<hostName>/oauth2/idpresponse`) and in Metabase's own Google sign-in (JavaScript
-   * origin `https://<hostName>`). A client id is public, like the other sign-in client ids.
+   * The Google OAuth web client staff sign in with, twice: at the gate (redirect URI
+   * `<the user pool's domain>/oauth2/idpresponse`, the deploy's `MetabaseGoogleRedirectUri`) and in
+   * Metabase's own Google sign-in (JavaScript origin `https://<hostName>`). A client id is public,
+   * like the other sign-in client ids.
    */
   readonly googleClientId: string;
-  /** The name of a Secrets Manager secret holding that client's secret; the load balancer reads it. */
+  /** The name of a Secrets Manager secret holding that client's secret; Cognito reads it. */
   readonly googleClientSecretName: string;
   /**
-   * The staff's Google Workspace domain. Google then offers only its accounts, and Metabase makes an
-   * account at the first sign-in of anyone in it; unset, an admin invites each person in Metabase.
+   * The owner's Google address: the gate always admits it, and provisioning keeps its Metabase
+   * account an active admin (apps/metabase, `METABASE_ADMIN_EMAIL`). Lowercased.
+   */
+  readonly adminEmail: string;
+  /** The other staff the gate admits by address, lowercased and once each; may be empty. */
+  readonly staffEmails: readonly string[];
+  /**
+   * The staff's Google Workspace domain. The gate then admits every checked address of it, and
+   * Metabase makes an account at the first sign-in of anyone in it; unset, only the listed
+   * addresses pass, and an admin invites each person in Metabase.
    */
   readonly staffDomain: string | undefined;
 }
@@ -279,6 +289,22 @@ function postHogConfig(
 
 const GOOGLE_CLIENT_ID = /^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/u;
 const DOMAIN_NAME = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/u;
+const EMAIL_ADDRESS = /^[^\s@,;]{1,64}@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/u;
+
+/**
+ * The most staff addresses the gate lists by name: their hashes travel in the function's settings,
+ * which Lambda caps at 4 KB. A bigger team signs in through its Workspace domain.
+ */
+export const MAX_STAFF_EMAILS = 50;
+
+/** A list of addresses, separated by commas or spaces, lowercased and once each. */
+function emailList(value: string | undefined): string[] {
+  const emails = (value ?? '')
+    .split(/[\s,;]+/u)
+    .map((email) => email.trim().toLowerCase())
+    .filter((email) => email !== '');
+  return [...new Set(emails)];
+}
 
 function metabaseConfig(
   name: EnvironmentName,
@@ -289,19 +315,33 @@ function metabaseConfig(
   const hostName = contextString(node, 'metabaseHostName');
   const googleClientId = contextString(node, 'metabaseGoogleClientId');
   const googleClientSecretName = contextString(node, 'metabaseGoogleSecretName');
-  const staffDomain = contextString(node, 'metabaseStaffDomain');
+  const lowercase = (key: string): string | undefined => {
+    const value = contextString(node, key)?.trim().toLowerCase();
+    return value === '' ? undefined : value;
+  };
+  const adminEmail = lowercase('metabaseAdminEmail');
+  const staffEmailsValue = contextString(node, 'metabaseStaffEmails');
+  const staffDomain = lowercase('metabaseStaffDomain');
   if (
-    [hostName, googleClientId, googleClientSecretName, staffDomain].every((v) => v === undefined)
+    [
+      hostName,
+      googleClientId,
+      googleClientSecretName,
+      adminEmail,
+      staffEmailsValue,
+      staffDomain,
+    ].every((v) => v === undefined)
   ) {
     return undefined;
   }
   if (
     hostName === undefined ||
     googleClientId === undefined ||
-    googleClientSecretName === undefined
+    googleClientSecretName === undefined ||
+    adminEmail === undefined
   ) {
     throw new Error(
-      'metabaseHostName, metabaseGoogleClientId and metabaseGoogleSecretName go together',
+      'metabaseHostName, metabaseGoogleClientId, metabaseGoogleSecretName and metabaseAdminEmail go together',
     );
   }
   if (name !== 'production') {
@@ -321,6 +361,19 @@ function metabaseConfig(
       'metabaseGoogleSecretName is the name of a Secrets Manager secret, never the secret itself',
     );
   }
+  // The messages never repeat an address: the deploy's log is no place for one.
+  if (!EMAIL_ADDRESS.test(adminEmail)) {
+    throw new Error('metabaseAdminEmail is one email address, such as owner@example.com');
+  }
+  const staffEmails = emailList(staffEmailsValue).filter((email) => email !== adminEmail);
+  if (!staffEmails.every((email) => EMAIL_ADDRESS.test(email))) {
+    throw new Error('metabaseStaffEmails lists email addresses, separated by commas or spaces');
+  }
+  if (staffEmails.length > MAX_STAFF_EMAILS) {
+    throw new Error(
+      `metabaseStaffEmails lists at most ${String(MAX_STAFF_EMAILS)} addresses; set metabaseStaffDomain for more`,
+    );
+  }
   if (staffDomain !== undefined && !DOMAIN_NAME.test(staffDomain)) {
     throw new Error('metabaseStaffDomain is a domain name, such as example.com');
   }
@@ -329,7 +382,7 @@ function metabaseConfig(
   if (taken.includes(hostName)) {
     throw new Error('metabaseHostName must differ from the other host names');
   }
-  return { hostName, googleClientId, googleClientSecretName, staffDomain };
+  return { hostName, googleClientId, googleClientSecretName, adminEmail, staffEmails, staffDomain };
 }
 
 /**
