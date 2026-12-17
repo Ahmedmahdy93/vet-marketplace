@@ -1039,6 +1039,11 @@
       "ofSeller": "Offers of {name}",
       "new": "New offer",
       "newIntro": "Choose a published product, then set the price, the quantities and the stock.",
+      "importLink": "Import a file",
+      "imports": {
+        "title": "Offers from a file",
+        "intro": "Add or change this seller's offers from a spreadsheet: prices, tiers, minimums and stock counts for many products at once. The file is checked as a whole; one wrong cell and nothing is saved."
+      },
       "all": "All offers",
       "allIntro": "Every seller's offers in one list.",
       "empty": "No offers match.",

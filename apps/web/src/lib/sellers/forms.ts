@@ -437,6 +437,19 @@ export const sellerOffersHref = (sellerId: string, filter: OfferFilter, cursor?:
 export const offersHref = (filter: OfferFilter, cursor?: string): string =>
   href(offersPath(), { ...filter, cursor });
 
+/**
+ * The web route that streams a seller's offers file for administrators: `status` keeps one status,
+ * `template` gives the header alone.
+ */
+export const sellerOffersExportHref = (
+  sellerId: string,
+  query: { readonly status?: string | undefined; readonly template?: boolean | undefined } = {},
+): string =>
+  href(sellerPath(sellerId, '/offers/export'), {
+    status: query.status,
+    template: query.template === true ? 'true' : undefined,
+  });
+
 // Search lexicon
 
 export const MAX_LEXICON_WORDS = 500;

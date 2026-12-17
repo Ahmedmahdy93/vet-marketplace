@@ -9,6 +9,7 @@ import {
   scoreBody,
   sellerCommandsFor,
   sellerFilterFrom,
+  sellerOffersExportHref,
   sellerOffersHref,
   sellersHref,
   stockBody,
@@ -244,6 +245,19 @@ describe('offers', () => {
     );
     expect(offersHref({ sellerId: SELLER }, PRODUCT)).toBe(
       `/admin/offers?sellerId=${SELLER}&cursor=${PRODUCT}`,
+    );
+  });
+
+  it('links a seller’s offers file for administrators', () => {
+    expect(sellerOffersExportHref(SELLER)).toBe(`/admin/sellers/${SELLER}/offers/export`);
+    expect(sellerOffersExportHref(SELLER, { status: 'paused' })).toBe(
+      `/admin/sellers/${SELLER}/offers/export?status=paused`,
+    );
+    expect(sellerOffersExportHref(SELLER, { template: true })).toBe(
+      `/admin/sellers/${SELLER}/offers/export?template=true`,
+    );
+    expect(sellerOffersExportHref(SELLER, { status: undefined, template: false })).toBe(
+      `/admin/sellers/${SELLER}/offers/export`,
     );
   });
 });

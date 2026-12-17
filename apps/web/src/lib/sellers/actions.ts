@@ -5,10 +5,14 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from '@/i18n/navigation';
 import { type Locale, routing } from '@/i18n/routing';
 import { adminPath } from '@/lib/admin/forms';
-import { unwrap } from '@/lib/api/problem';
+import { ApiError, unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
+import { CSV_TYPES, type ImportOutcome, isImportMode, MAX_IMPORT_BYTES } from '@/lib/csv-import';
 import { failed, type FormStatus, text, textValues } from '@/lib/forms';
 import { versionFrom } from '@/lib/organizations/forms';
+import type { OfferImportResult } from '@/lib/seller/forms';
+import type { UploadRequest } from '@/lib/uploads/request';
+import { requestUpload } from '@/lib/uploads/server';
 import {
   commandBody,
   type CommandValues,
@@ -350,6 +354,55 @@ export async function setOfferStock(
   }
   refresh(lang);
   return { status: 'success', values };
+}
+
+// Offers file
+
+/** Asks the API for a signed policy to put a seller's offers file in the bucket. */
+export async function requestSellerOfferImportUpload(
+  locale: string,
+  contentType: string,
+  sizeBytes: number,
+): Promise<UploadRequest> {
+  return requestUpload(
+    asLocale(locale),
+    'offer_import',
+    CSV_TYPES,
+    MAX_IMPORT_BYTES,
+    contentType,
+    sizeBytes,
+  );
+}
+
+/**
+ * Runs the import of an uploaded offers file for a seller, the platform's own store included:
+ * checked only (`validate`) or saved (`apply`). Administrators only; the API's row-and-column
+ * errors come back in the problem for the screen's table.
+ */
+export async function importSellerOffers(
+  locale: string,
+  sellerId: string,
+  uploadKey: string,
+  mode: string,
+): Promise<ImportOutcome<OfferImportResult>> {
+  const lang = asLocale(locale);
+  if (!isImportMode(mode)) {
+    return { ok: false, problem: { status: 422, code: 'common.validation_failed' } };
+  }
+  try {
+    const api = await serverApi({ lang });
+    const result = await unwrap(
+      api.POST('/v1/admin/sellers/{sellerId}/offers/import', {
+        ...sellerParams(sellerId),
+        body: { uploadKey, mode },
+      }),
+    );
+    if (mode === 'apply') refresh(lang);
+    return { ok: true, result };
+  } catch (error) {
+    if (!(error instanceof ApiError)) throw error;
+    return { ok: false, problem: error.problem };
+  }
 }
 
 // Search lexicon
