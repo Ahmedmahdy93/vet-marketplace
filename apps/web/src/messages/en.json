@@ -148,7 +148,8 @@
       "quotes": "Quotes",
       "claims": "Claims",
       "addresses": "Addresses",
-      "members": "Team"
+      "members": "Team",
+      "verification": "Verification"
     },
     "buyerTypes": {
       "clinic": "Veterinary clinic",
@@ -251,6 +252,58 @@
       "title": "This organization is blocked",
       "reason": "Reason:",
       "text": "Its members cannot place orders or ask for quotes until the platform team lifts the block. You can still read your orders, pay for them and open claims."
+    },
+    "verification": {
+      "title": "Verification",
+      "intro": "The platform team checks from its documents that your organization is a real business. While verification is required, only verified buyers can check out and ask for quotes.",
+      "explain": {
+        "unverified": "Your organization is not verified yet.",
+        "pending": "The platform team is checking your documents. You will hear from us when it decides.",
+        "verified": "The platform team checked your documents: your organization is verified.",
+        "rejected": "The platform team could not verify your organization. Add or replace documents, then ask again."
+      },
+      "rejectedReason": "The reason:",
+      "notOpen": "Verification is not open yet: you can order without it for now.",
+      "consumer": "Personal accounts are not verified: you can order as you are.",
+      "ownersOnly": "Only the organization's owners add documents and ask for verification.",
+      "documents": {
+        "title": "Documents",
+        "intro": "A commercial register, a tax card or a practice licence, as a PDF or a picture. Only your organization's members and the platform team can open them.",
+        "empty": "No documents yet.",
+        "meta": "{type} · {size} · {date}",
+        "sizeKb": "{value} KB",
+        "sizeMb": "{value} MB",
+        "open": "Open",
+        "openLabel": "Open: {kind}",
+        "remove": "Remove",
+        "removeLabel": "Remove: {kind}",
+        "removeConfirm": "Remove this document? You can add it again later."
+      },
+      "add": {
+        "title": "Add a document",
+        "kind": "Document",
+        "file": "File",
+        "submit": "Add the document"
+      },
+      "kinds": {
+        "commercial_register": "Commercial register",
+        "tax_card": "Tax card",
+        "practice_licence": "Practice licence",
+        "other": "Other document"
+      },
+      "ask": {
+        "title": "Ask for verification",
+        "ready": "The platform team checks the documents above and decides. Add every document you have before you ask.",
+        "needsDocuments": "Add at least one document first, then ask here.",
+        "submit": "Send for review"
+      },
+      "history": {
+        "title": "Steps so far",
+        "unverified": "Back to not verified",
+        "pending": "Asked for verification",
+        "verified": "Verified by the platform team",
+        "rejected": "Turned down by the platform team"
+      }
     }
   },
   "errors": {
@@ -2464,7 +2517,8 @@
         "title": "Need a better price?",
         "text": "Ask sellers to quote for everything in this cart. The cart stays as it is.",
         "link": "Ask for a quote"
-      }
+      },
+      "askVerification": "Ask for verification"
     },
     "checkout": {
       "instapayHint": "With InstaPay you transfer the amount to the InstaPay address of the seller after placing the order. It ships once the seller confirms the transfer.",
@@ -3264,5 +3318,14 @@
         "views": "Page views"
       }
     }
+  },
+  "filePicker": {
+    "pick": "Choose a file",
+    "uploading": "Uploading…",
+    "remove": "Remove {name}",
+    "hint": "A PDF or a picture (JPEG, PNG or WebP), up to {size} MB.",
+    "wrongType": "Choose a PDF or a JPEG, PNG or WebP picture.",
+    "tooLarge": "The file is larger than {size} MB.",
+    "uploadFailed": "The file could not be uploaded. Try again."
   }
 }

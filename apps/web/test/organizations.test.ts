@@ -2,9 +2,14 @@ import { describe, expect, it } from 'vitest';
 import {
   addressBody,
   createOrganizationBody,
+  documentBody,
+  documentTypeName,
   isBuyerType,
+  isDocumentKind,
   organizationPath,
   updateOrganizationBody,
+  type VerificationReader,
+  verificationOffer,
   versionFrom,
 } from '../src/lib/organizations/forms';
 
@@ -81,5 +86,64 @@ describe('organizationPath', () => {
   it('builds the pages of one organization', () => {
     expect(organizationPath('org-1')).toBe('/organizations/org-1');
     expect(organizationPath('org-1', '/addresses/new')).toBe('/organizations/org-1/addresses/new');
+  });
+});
+
+describe('verification documents', () => {
+  it('sends the kind the select offered, else other, and the key without spaces', () => {
+    expect(documentBody({ kind: 'tax_card', uploadKey: ' verification-documents/a.pdf ' })).toEqual(
+      {
+        kind: 'tax_card',
+        uploadKey: 'verification-documents/a.pdf',
+      },
+    );
+    expect(documentBody({ kind: 'passport' })).toEqual({ kind: 'other', uploadKey: '' });
+    expect(isDocumentKind('practice_licence')).toBe(true);
+    expect(isDocumentKind('selfie')).toBe(false);
+  });
+  it('names the usual file types and shows any other as it is', () => {
+    expect(documentTypeName('application/pdf')).toBe('PDF');
+    expect(documentTypeName('image/webp')).toBe('WebP');
+    expect(documentTypeName('image/heic')).toBe('image/heic');
+  });
+});
+
+describe('what the verification page offers', () => {
+  const owner: VerificationReader = {
+    role: 'owner',
+    buyerType: 'clinic',
+    status: 'unverified',
+    documentCount: 1,
+    enabled: true,
+  };
+  const nothing = { addDocuments: false, removeDocuments: false, ask: 'none' };
+
+  it('lets an owner add papers and ask once there is one, before and after a rejection', () => {
+    expect(verificationOffer(owner)).toEqual({
+      addDocuments: true,
+      removeDocuments: true,
+      ask: 'ready',
+    });
+    expect(verificationOffer({ ...owner, documentCount: 0 })).toEqual({
+      addDocuments: true,
+      removeDocuments: true,
+      ask: 'needs_documents',
+    });
+    expect(verificationOffer({ ...owner, status: 'rejected' }).ask).toBe('ready');
+  });
+  it('leaves the papers as they are while staff review them and once verified', () => {
+    expect(verificationOffer({ ...owner, status: 'pending' })).toEqual(nothing);
+    expect(verificationOffer({ ...owner, status: 'verified' })).toEqual(nothing);
+  });
+  it('offers members and consumers nothing', () => {
+    expect(verificationOffer({ ...owner, role: 'member' })).toEqual(nothing);
+    expect(verificationOffer({ ...owner, buyerType: 'consumer' })).toEqual(nothing);
+  });
+  it('waits for the switch to add papers or ask, but lets an owner take one back', () => {
+    expect(verificationOffer({ ...owner, enabled: false })).toEqual({
+      addDocuments: false,
+      removeDocuments: true,
+      ask: 'none',
+    });
   });
 });

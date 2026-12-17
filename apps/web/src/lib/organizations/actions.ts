@@ -7,10 +7,16 @@ import { type Locale, routing } from '@/i18n/routing';
 import { unwrap } from '@/lib/api/problem';
 import { serverApi } from '@/lib/api/server';
 import { failed, type FormStatus, text, textValues } from '@/lib/forms';
+import type { UploadRequest } from '@/lib/uploads/request';
+import { requestUpload } from '@/lib/uploads/server';
 import {
   addressBody,
   type AddressValues,
   createOrganizationBody,
+  DOCUMENT_TYPES,
+  documentBody,
+  type DocumentValues,
+  MAX_DOCUMENT_BYTES,
   organizationPath,
   type OrganizationValues,
   updateOrganizationBody,
@@ -295,4 +301,85 @@ export async function acceptInvite(
   }
   revalidatePath(`/${lang}/organizations`, 'layout');
   return redirect({ href: organizationPath(organizationId), locale: lang });
+}
+
+/** A signed policy for one verification paper, which the browser sends straight to the bucket. */
+export async function requestDocumentUpload(
+  locale: string,
+  contentType: string,
+  sizeBytes: number,
+): Promise<UploadRequest> {
+  return requestUpload(
+    asLocale(locale),
+    'verification_document',
+    DOCUMENT_TYPES,
+    MAX_DOCUMENT_BYTES,
+    contentType,
+    sizeBytes,
+  );
+}
+
+/** Attaches a paper already in the bucket; the page lists it once the action is done. */
+export async function attachDocument(
+  locale: string,
+  organizationId: string,
+  _previous: FormStatus<DocumentValues>,
+  formData: FormData,
+): Promise<FormStatus<DocumentValues>> {
+  const lang = asLocale(locale);
+  const values: DocumentValues = {
+    kind: text(formData, 'kind'),
+    uploadKey: text(formData, 'uploadKey'),
+  };
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.POST('/v1/organizations/{organizationId}/documents', {
+        ...pathParams(organizationId),
+        body: documentBody(values),
+      }),
+    );
+  } catch (error) {
+    return failed(error, values);
+  }
+  refresh(lang, organizationId);
+  return { status: 'success' };
+}
+
+export async function removeDocument(
+  locale: string,
+  organizationId: string,
+  documentId: string,
+): Promise<FormStatus> {
+  const lang = asLocale(locale);
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.DELETE('/v1/organizations/{organizationId}/documents/{documentId}', {
+        params: { path: { organizationId, documentId } },
+      }),
+    );
+  } catch (error) {
+    return failed(error, {});
+  }
+  refresh(lang, organizationId);
+  return { status: 'success' };
+}
+
+/** Sends the attached papers to staff; the page then reads the request as pending. */
+export async function askForVerification(
+  locale: string,
+  organizationId: string,
+): Promise<FormStatus> {
+  const lang = asLocale(locale);
+  try {
+    const api = await serverApi({ lang });
+    await unwrap(
+      api.POST('/v1/organizations/{organizationId}/verification', pathParams(organizationId)),
+    );
+  } catch (error) {
+    return failed(error, {});
+  }
+  refresh(lang, organizationId);
+  return { status: 'success' };
 }

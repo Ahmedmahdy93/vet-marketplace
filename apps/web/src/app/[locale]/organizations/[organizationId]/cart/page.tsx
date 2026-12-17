@@ -149,6 +149,16 @@ export default async function CartPage({ params, searchParams }: PageProps) {
           </section>
 
           <Issues issues={cartIssues(cart.issues)} />
+          {cart.issues.some((issue) => issue.code === 'checkout.buyer_not_verified') && (
+            <p className="text-body-sm">
+              <Link
+                href={organizationPath(organization.id, '/verification')}
+                className="text-primary underline-offset-4 hover:underline"
+              >
+                {t('askVerification')}
+              </Link>
+            </p>
+          )}
           {changes.length > 0 && (
             <Alert variant="warning" icon={<CircleAlert />}>
               <AlertDescription>
