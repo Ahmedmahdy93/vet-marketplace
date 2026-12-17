@@ -1,5 +1,5 @@
 import { Controller, Delete, Get, HttpCode, Inject, Param, Put, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiNoContentResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { pickTranslation } from '@vet/i18n';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
@@ -28,7 +28,6 @@ type DuplicateProductBody = z.infer<typeof DuplicateProductResponse>;
  * to dismiss as two products.
  */
 @Controller('admin/catalog/duplicates')
-@ApiBearerAuth()
 export class AdminDuplicatesController {
   constructor(
     private readonly duplicates: ProductDuplicates,

@@ -85,7 +85,8 @@
             }
           }
         },
-        "tags": ["Health"]
+        "tags": ["Health"],
+        "x-access": "public"
       }
     },
     "/v1/uploads": {
@@ -209,7 +210,8 @@
           }
         ],
         "summary": "Start a file upload",
-        "tags": ["Uploads"]
+        "tags": ["Uploads"],
+        "x-access": "signed-in"
       }
     },
     "/v1/auth/sign-up": {
@@ -326,7 +328,8 @@
           }
         },
         "summary": "Create an account",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/sign-in": {
@@ -432,7 +435,8 @@
           }
         },
         "summary": "Sign in with an email or phone and a password",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/sign-in/google": {
@@ -554,7 +558,8 @@
           }
         },
         "summary": "Sign in with Google",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/sign-in/apple": {
@@ -676,7 +681,8 @@
           }
         },
         "summary": "Sign in with Apple",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/otp/request": {
@@ -777,7 +783,8 @@
           }
         },
         "summary": "Send a sign-in code by SMS",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/otp/verify": {
@@ -892,7 +899,8 @@
           }
         },
         "summary": "Sign in with the SMS code",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/password-reset/request": {
@@ -993,7 +1001,8 @@
           }
         },
         "summary": "Send a password reset code",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/password-reset/confirm": {
@@ -1097,7 +1106,8 @@
           }
         },
         "summary": "Set a new password with the reset code",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/refresh": {
@@ -1197,7 +1207,8 @@
           }
         },
         "summary": "Trade a refresh token for new tokens",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "public"
       }
     },
     "/v1/auth/sign-out": {
@@ -1275,7 +1286,8 @@
           }
         ],
         "summary": "Sign out of this session",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "signed-in"
       }
     },
     "/v1/auth/sign-out-all": {
@@ -1353,7 +1365,8 @@
           }
         ],
         "summary": "Sign out of every device",
-        "tags": ["Auth"]
+        "tags": ["Auth"],
+        "x-access": "signed-in"
       }
     },
     "/v1/me": {
@@ -1438,7 +1451,8 @@
           }
         ],
         "summary": "The signed-in user",
-        "tags": ["Me"]
+        "tags": ["Me"],
+        "x-access": "signed-in"
       },
       "patch": {
         "description": "The preferred language sets the language of messages and of the apps after sign-in.",
@@ -1551,7 +1565,8 @@
           }
         ],
         "summary": "Change the name or the preferred language",
-        "tags": ["Me"]
+        "tags": ["Me"],
+        "x-access": "signed-in"
       }
     },
     "/v1/me/password": {
@@ -1654,7 +1669,8 @@
           }
         ],
         "summary": "Change the password",
-        "tags": ["Me"]
+        "tags": ["Me"],
+        "x-access": "signed-in"
       }
     },
     "/v1/me/erasure": {
@@ -1752,7 +1768,8 @@
           }
         ],
         "summary": "Erase the account",
-        "tags": ["Me"]
+        "tags": ["Me"],
+        "x-access": "signed-in"
       }
     },
     "/v1/consents": {
@@ -1858,7 +1875,8 @@
           }
         },
         "summary": "Record the banner choice of a visitor",
-        "tags": ["Consents"]
+        "tags": ["Consents"],
+        "x-access": "public"
       }
     },
     "/v1/me/consents": {
@@ -1944,7 +1962,8 @@
           }
         ],
         "summary": "The signed-in user’s current consents",
-        "tags": ["Consents"]
+        "tags": ["Consents"],
+        "x-access": "signed-in"
       },
       "post": {
         "description": "From the banner or the account settings. A changed mind is a new record.",
@@ -2048,7 +2067,8 @@
           }
         ],
         "summary": "Record a choice of the signed-in user",
-        "tags": ["Consents"]
+        "tags": ["Consents"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/users": {
@@ -2154,7 +2174,8 @@
           }
         ],
         "summary": "Display names of users by id",
-        "tags": ["AdminUsers"]
+        "tags": ["AdminUsers"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/users/{userId}": {
@@ -2250,7 +2271,8 @@
           }
         ],
         "summary": "An account, for staff",
-        "tags": ["AdminUsers"]
+        "tags": ["AdminUsers"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/users/{userId}/suspend": {
@@ -2372,7 +2394,8 @@
           }
         ],
         "summary": "Suspend an account",
-        "tags": ["AdminUsers"]
+        "tags": ["AdminUsers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/users/{userId}/reinstate": {
@@ -2493,7 +2516,8 @@
           }
         ],
         "summary": "Reinstate a suspended account",
-        "tags": ["AdminUsers"]
+        "tags": ["AdminUsers"],
+        "x-access": "admin"
       }
     },
     "/v1/features": {
@@ -2574,7 +2598,8 @@
           }
         },
         "summary": "Which optional features are on",
-        "tags": ["Features"]
+        "tags": ["Features"],
+        "x-access": "public"
       }
     },
     "/v1/admin/features": {
@@ -2669,7 +2694,8 @@
           }
         ],
         "summary": "List the feature switches",
-        "tags": ["AdminFeatures"]
+        "tags": ["AdminFeatures"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/features/{key}": {
@@ -2781,7 +2807,8 @@
           }
         ],
         "summary": "Turn a feature on or off",
-        "tags": ["AdminFeatures"]
+        "tags": ["AdminFeatures"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/settings": {
@@ -2866,7 +2893,8 @@
           }
         ],
         "summary": "The platform settings",
-        "tags": ["AdminSettings"]
+        "tags": ["AdminSettings"],
+        "x-access": "ops"
       },
       "put": {
         "description": "Send the version read with GET; a stale one answers 409 common.version_conflict. A missing setting keeps its value. Every change is recorded in the audit log with the admin as its actor.",
@@ -2998,7 +3026,8 @@
           }
         ],
         "summary": "Change platform settings",
-        "tags": ["AdminSettings"]
+        "tags": ["AdminSettings"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/audit-log": {
@@ -3159,7 +3188,8 @@
           }
         ],
         "summary": "Who changed what",
-        "tags": ["AdminAuditLog"]
+        "tags": ["AdminAuditLog"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/tax-rates": {
@@ -3263,7 +3293,8 @@
           }
         ],
         "summary": "VAT rates per tax category",
-        "tags": ["AdminTaxRates"]
+        "tags": ["AdminTaxRates"],
+        "x-access": "ops"
       },
       "post": {
         "description": "Starts a new period for the category; its current period ends the day before. The start must come after the current period began (422 platform.tax_rate_not_later). Recorded in the audit log with the admin as its actor. Orders keep the percent they were placed with.",
@@ -3376,7 +3407,8 @@
           }
         ],
         "summary": "Add a VAT rate from a date",
-        "tags": ["AdminTaxRates"]
+        "tags": ["AdminTaxRates"],
+        "x-access": "admin"
       }
     },
     "/v1/regions": {
@@ -3467,7 +3499,8 @@
           }
         },
         "summary": "Egypt's governorates",
-        "tags": ["Regions"]
+        "tags": ["Regions"],
+        "x-access": "public"
       }
     },
     "/v1/languages": {
@@ -3559,7 +3592,8 @@
           }
         },
         "summary": "The platform's languages",
-        "tags": ["Languages"]
+        "tags": ["Languages"],
+        "x-access": "public"
       }
     },
     "/v1/organizations": {
@@ -3674,7 +3708,8 @@
           }
         ],
         "summary": "Create an organization",
-        "tags": ["Organizations"]
+        "tags": ["Organizations"],
+        "x-access": "signed-in"
       },
       "get": {
         "operationId": "organizations.list",
@@ -3767,7 +3802,8 @@
           }
         ],
         "summary": "The organizations you belong to",
-        "tags": ["Organizations"]
+        "tags": ["Organizations"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}": {
@@ -3863,7 +3899,8 @@
           }
         ],
         "summary": "One of your organizations",
-        "tags": ["Organizations"]
+        "tags": ["Organizations"],
+        "x-access": "signed-in"
       },
       "patch": {
         "description": "Owners only. Send the version you read; 409 common.version_conflict when it changed since.",
@@ -3996,7 +4033,8 @@
           }
         ],
         "summary": "Change the name or tax number",
-        "tags": ["Organizations"]
+        "tags": ["Organizations"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/members": {
@@ -4102,7 +4140,8 @@
           }
         ],
         "summary": "The members",
-        "tags": ["Members"]
+        "tags": ["Members"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/members/{userId}": {
@@ -4226,7 +4265,8 @@
           }
         ],
         "summary": "Change a member's role",
-        "tags": ["Members"]
+        "tags": ["Members"],
+        "x-access": "signed-in"
       },
       "delete": {
         "description": "Owners remove anyone; a member may remove only themselves. The only owner cannot go: 422 organizations.last_owner.",
@@ -4323,7 +4363,8 @@
           }
         ],
         "summary": "Remove a member, or leave",
-        "tags": ["Members"]
+        "tags": ["Members"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/invites": {
@@ -4429,7 +4470,8 @@
           }
         ],
         "summary": "The open invites",
-        "tags": ["Invites"]
+        "tags": ["Invites"],
+        "x-access": "signed-in"
       },
       "post": {
         "description": "Owners only. Pass the code on (WhatsApp, in person); whoever signs in and sends it to POST /v1/invites/accept joins with this role. The code works once and for seven days. 422 organizations.too_many_invites past 20 open invites.",
@@ -4542,7 +4584,8 @@
           }
         ],
         "summary": "Invite someone",
-        "tags": ["Invites"]
+        "tags": ["Invites"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/invites/{inviteId}": {
@@ -4641,7 +4684,8 @@
           }
         ],
         "summary": "Withdraw an invite",
-        "tags": ["Invites"]
+        "tags": ["Invites"],
+        "x-access": "signed-in"
       }
     },
     "/v1/invites/accept": {
@@ -4746,7 +4790,8 @@
           }
         ],
         "summary": "Join an organization with an invite code",
-        "tags": ["Join"]
+        "tags": ["Join"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/addresses": {
@@ -4852,7 +4897,8 @@
           }
         ],
         "summary": "The delivery addresses",
-        "tags": ["Addresses"]
+        "tags": ["Addresses"],
+        "x-access": "signed-in"
       },
       "post": {
         "description": "The governorate must be one of GET /v1/regions. The first address becomes the default; isDefault moves the default here.",
@@ -5003,7 +5049,8 @@
           }
         ],
         "summary": "Add a delivery address",
-        "tags": ["Addresses"]
+        "tags": ["Addresses"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/addresses/{addressId}": {
@@ -5164,7 +5211,8 @@
           }
         ],
         "summary": "Change a delivery address",
-        "tags": ["Addresses"]
+        "tags": ["Addresses"],
+        "x-access": "signed-in"
       },
       "delete": {
         "operationId": "addresses.remove",
@@ -5260,7 +5308,8 @@
           }
         ],
         "summary": "Remove a delivery address",
-        "tags": ["Addresses"]
+        "tags": ["Addresses"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/documents": {
@@ -5365,7 +5414,8 @@
           }
         ],
         "summary": "The verification documents",
-        "tags": ["Documents"]
+        "tags": ["Documents"],
+        "x-access": "signed-in"
       },
       "post": {
         "description": "Owners only. First POST /v1/uploads with kind verification_document and upload the file; then send its key here. 422 organizations.document_upload_missing when the upload did not finish.",
@@ -5482,7 +5532,8 @@
           }
         ],
         "summary": "Attach an uploaded document",
-        "tags": ["Documents"]
+        "tags": ["Documents"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/documents/{documentId}/download-url": {
@@ -5588,7 +5639,8 @@
           }
         ],
         "summary": "A short-lived link to the file",
-        "tags": ["Documents"]
+        "tags": ["Documents"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/documents/{documentId}": {
@@ -5687,7 +5739,8 @@
           }
         ],
         "summary": "Remove a document",
-        "tags": ["Documents"]
+        "tags": ["Documents"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/verification": {
@@ -5783,7 +5836,8 @@
           }
         ],
         "summary": "Where verification stands",
-        "tags": ["Verification"]
+        "tags": ["Verification"],
+        "x-access": "signed-in"
       },
       "post": {
         "description": "Owners only, while the buyer_verification switch is on (403 platform.feature_disabled otherwise). Attach at least one document first (422 organizations.verification_needs_documents). Consumers are not verified (422 organizations.consumer_not_verifiable). 409 organizations.verification_not_submittable while a request is pending or once verified; a rejected buyer may ask again.",
@@ -5877,7 +5931,8 @@
           }
         ],
         "summary": "Ask for verification",
-        "tags": ["Verification"]
+        "tags": ["Verification"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/verifications": {
@@ -5973,7 +6028,8 @@
           }
         ],
         "summary": "Buyers awaiting a verification decision",
-        "tags": ["AdminVerifications"]
+        "tags": ["AdminVerifications"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/organizations/{organizationId}/documents": {
@@ -6079,7 +6135,8 @@
           }
         ],
         "summary": "A buyer's verification documents",
-        "tags": ["AdminVerifications"]
+        "tags": ["AdminVerifications"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/organizations/{organizationId}/documents/{documentId}/download-url": {
@@ -6184,7 +6241,8 @@
           }
         ],
         "summary": "A short-lived link to a verification document",
-        "tags": ["AdminVerifications"]
+        "tags": ["AdminVerifications"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/organizations/{organizationId}/verification": {
@@ -6304,7 +6362,8 @@
           }
         ],
         "summary": "Approve or reject a buyer",
-        "tags": ["AdminVerifications"]
+        "tags": ["AdminVerifications"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/organizations": {
@@ -6450,7 +6509,8 @@
           }
         ],
         "summary": "Buyer organizations",
-        "tags": ["AdminOrganizations"]
+        "tags": ["AdminOrganizations"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/organizations/{organizationId}": {
@@ -6546,7 +6606,8 @@
           }
         ],
         "summary": "A buyer organization, for staff",
-        "tags": ["AdminOrganizations"]
+        "tags": ["AdminOrganizations"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/organizations/{organizationId}/block": {
@@ -6668,7 +6729,8 @@
           }
         ],
         "summary": "Block an organization",
-        "tags": ["AdminOrganizations"]
+        "tags": ["AdminOrganizations"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/organizations/{organizationId}/unblock": {
@@ -6790,7 +6852,8 @@
           }
         ],
         "summary": "Unblock an organization",
-        "tags": ["AdminOrganizations"]
+        "tags": ["AdminOrganizations"],
+        "x-access": "admin"
       }
     },
     "/v1/sellers": {
@@ -6965,7 +7028,8 @@
           }
         ],
         "summary": "Apply to sell",
-        "tags": ["Sellers"]
+        "tags": ["Sellers"],
+        "x-access": "signed-in"
       },
       "get": {
         "operationId": "sellers.list",
@@ -7058,7 +7122,8 @@
           }
         ],
         "summary": "The sellers you are on the team of",
-        "tags": ["Sellers"]
+        "tags": ["Sellers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}": {
@@ -7154,7 +7219,8 @@
           }
         ],
         "summary": "One of your sellers",
-        "tags": ["Sellers"]
+        "tags": ["Sellers"],
+        "x-access": "signed-in"
       },
       "patch": {
         "description": "Owners only. Send the version you read; 409 common.version_conflict when it changed since. A closed seller cannot be changed (409 sellers.seller_closed).",
@@ -7335,7 +7401,8 @@
           }
         ],
         "summary": "Change the profile",
-        "tags": ["Sellers"]
+        "tags": ["Sellers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/delivery-zones": {
@@ -7477,7 +7544,8 @@
           }
         ],
         "summary": "Set the governorates you deliver to",
-        "tags": ["Sellers"]
+        "tags": ["Sellers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/status-changes": {
@@ -7584,7 +7652,8 @@
           }
         ],
         "summary": "The history of your status",
-        "tags": ["Sellers"]
+        "tags": ["Sellers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/members": {
@@ -7690,7 +7759,8 @@
           }
         ],
         "summary": "The team",
-        "tags": ["SellerMembers"]
+        "tags": ["SellerMembers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/members/{userId}": {
@@ -7814,7 +7884,8 @@
           }
         ],
         "summary": "Change a team member's role",
-        "tags": ["SellerMembers"]
+        "tags": ["SellerMembers"],
+        "x-access": "signed-in"
       },
       "delete": {
         "description": "Owners remove anyone; a member may remove only themselves (leave). The only owner cannot leave: 422 sellers.last_owner.",
@@ -7911,7 +7982,8 @@
           }
         ],
         "summary": "Remove a team member",
-        "tags": ["SellerMembers"]
+        "tags": ["SellerMembers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/invites": {
@@ -8017,7 +8089,8 @@
           }
         ],
         "summary": "The open invites",
-        "tags": ["SellerInvites"]
+        "tags": ["SellerInvites"],
+        "x-access": "signed-in"
       },
       "post": {
         "description": "Owners only. Pass the code on (WhatsApp, in person); whoever signs in and sends it to POST /v1/seller-invites/accept joins with this role. The code works once and for seven days. 422 sellers.too_many_invites past 20 open invites.",
@@ -8130,7 +8203,8 @@
           }
         ],
         "summary": "Invite someone to the team",
-        "tags": ["SellerInvites"]
+        "tags": ["SellerInvites"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/invites/{inviteId}": {
@@ -8229,7 +8303,8 @@
           }
         ],
         "summary": "Withdraw an invite",
-        "tags": ["SellerInvites"]
+        "tags": ["SellerInvites"],
+        "x-access": "signed-in"
       }
     },
     "/v1/seller-invites/accept": {
@@ -8334,7 +8409,8 @@
           }
         ],
         "summary": "Join a seller's team with an invite code",
-        "tags": ["SellerJoin"]
+        "tags": ["SellerJoin"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/sellers": {
@@ -8476,7 +8552,8 @@
           }
         ],
         "summary": "The sellers",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "ops"
       },
       "post": {
         "description": "For a business that signed the seller agreement, or the platform's own store (isPlatform; 409 sellers.platform_seller_exists for a second one). The seller starts pending with no team: invite its owner with POST /v1/admin/sellers/{sellerId}/invites, then approve it.",
@@ -8653,7 +8730,8 @@
           }
         ],
         "summary": "Create a seller",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}": {
@@ -8749,7 +8827,8 @@
           }
         ],
         "summary": "One seller",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "ops"
       },
       "patch": {
         "description": "Send the version you read; 409 common.version_conflict when it changed since. A closed seller cannot be changed.",
@@ -8930,7 +9009,8 @@
           }
         ],
         "summary": "Change a seller's profile",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/delivery-zones": {
@@ -9072,7 +9152,8 @@
           }
         ],
         "summary": "Set the governorates a seller delivers to",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/score": {
@@ -9193,7 +9274,8 @@
           }
         ],
         "summary": "Set a seller's score",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/approve": {
@@ -9315,7 +9397,8 @@
           }
         ],
         "summary": "Approve a pending seller",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/suspend": {
@@ -9437,7 +9520,8 @@
           }
         ],
         "summary": "Suspend an active seller",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/reinstate": {
@@ -9559,7 +9643,8 @@
           }
         ],
         "summary": "Reinstate a suspended seller",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/close": {
@@ -9681,7 +9766,8 @@
           }
         ],
         "summary": "Close a seller for good",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/status-changes": {
@@ -9787,7 +9873,8 @@
           }
         ],
         "summary": "A seller's status history",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/sellers/{sellerId}/members": {
@@ -9893,7 +9980,8 @@
           }
         ],
         "summary": "A seller's team",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/sellers/{sellerId}/invites": {
@@ -10008,7 +10096,8 @@
           }
         ],
         "summary": "Invite someone to a seller's team",
-        "tags": ["AdminSellers"]
+        "tags": ["AdminSellers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/terms/{kind}": {
@@ -10177,7 +10266,8 @@
           }
         ],
         "summary": "List the terms of a kind",
-        "tags": ["AdminTerms"]
+        "tags": ["AdminTerms"],
+        "x-access": "ops"
       },
       "post": {
         "description": "With its text in one or more languages (422 catalog.translation_required without any). A category or brand gets an address per language from its name unless one is given; an address another term has or once had answers 409 catalog.slug_taken. Species and pack units need a code (409 catalog.code_taken when used). Publishes catalog.CatalogTermUpdated and an audit entry.",
@@ -10330,7 +10420,8 @@
           }
         ],
         "summary": "Create a term",
-        "tags": ["AdminTerms"]
+        "tags": ["AdminTerms"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/terms/{kind}/{id}": {
@@ -10444,7 +10535,8 @@
           }
         ],
         "summary": "One term",
-        "tags": ["AdminTerms"]
+        "tags": ["AdminTerms"],
+        "x-access": "ops"
       },
       "put": {
         "description": "Send the version you read; 409 common.version_conflict when it changed since. Languages in translations are written, the rest keep their text; a translation keeps its address unless a new one is sent, so links stay valid, and every address ever used keeps redirecting. A change that alters nothing is a no-op.",
@@ -10607,7 +10699,8 @@
           }
         ],
         "summary": "Change a term",
-        "tags": ["AdminTerms"]
+        "tags": ["AdminTerms"],
+        "x-access": "admin"
       },
       "delete": {
         "description": "Categories and brands are marked deleted and keep their addresses; the other kinds are removed. 409 catalog.term_in_use while products or sub-categories point at it.",
@@ -10719,7 +10812,8 @@
           }
         ],
         "summary": "Delete a term",
-        "tags": ["AdminTerms"]
+        "tags": ["AdminTerms"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/launch-terms": {
@@ -10805,7 +10899,8 @@
           }
         ],
         "summary": "Load the launch terms",
-        "tags": ["AdminTerms"]
+        "tags": ["AdminTerms"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/products": {
@@ -11016,7 +11111,8 @@
           }
         ],
         "summary": "List products",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "ops"
       },
       "post": {
         "description": "As a draft, with its text in one or more languages (422 catalog.translation_required without any). Each translation gets an address from its name unless one is given; an address another product has or once had answers 409 catalog.slug_taken. The category, brand, manufacturer, pack unit, species, ingredients and tax category must exist (422 catalog.unknown_reference, naming the field). A barcode another live product has answers 409 catalog.barcode_taken. Publishes catalog.ProductUpdated and an audit entry.",
@@ -11224,7 +11320,8 @@
           }
         ],
         "summary": "Create a product",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/products/{id}": {
@@ -11320,7 +11417,8 @@
           }
         ],
         "summary": "One product",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "ops"
       },
       "put": {
         "description": "Send the version you read; 409 common.version_conflict when it changed since. Languages in translations are written, the rest keep their text; a translation keeps its address unless a new one is sent, so links stay valid, and every address ever used keeps redirecting. speciesCodes and ingredients replace their lists when given. A published product must keep what publishing needs (422 catalog.publish_incomplete lists the gaps). A change that alters nothing is a no-op.",
@@ -11544,7 +11642,8 @@
           }
         ],
         "summary": "Change a product",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       },
       "delete": {
         "description": "Marks it deleted and hides it from buyers; its rows, addresses and images stay, since offers and order lines may point at it.",
@@ -11638,7 +11737,8 @@
           }
         ],
         "summary": "Delete a product",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/products/{id}/publish": {
@@ -11754,7 +11854,8 @@
           }
         ],
         "summary": "Publish a product",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/products/{id}/unpublish": {
@@ -11870,7 +11971,8 @@
           }
         ],
         "summary": "Unpublish a product",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/products/{id}/merge": {
@@ -11999,7 +12101,8 @@
           }
         ],
         "summary": "Merge a duplicate into this product",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/products/{id}/images": {
@@ -12114,7 +12217,8 @@
           }
         ],
         "summary": "Attach an image",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       },
       "put": {
         "description": "Every image id of the product, once each, in the new order; the first is the main image.",
@@ -12232,7 +12336,8 @@
           }
         ],
         "summary": "Reorder the images",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/products/{id}/images/{imageId}": {
@@ -12338,7 +12443,8 @@
           }
         ],
         "summary": "Remove an image",
-        "tags": ["AdminProducts"]
+        "tags": ["AdminProducts"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/duplicates": {
@@ -12498,7 +12604,8 @@
           }
         ],
         "summary": "List pairs of products that may be one",
-        "tags": ["AdminDuplicates"]
+        "tags": ["AdminDuplicates"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/catalog/duplicates/dismissals/{productId}/{otherId}": {
@@ -12597,7 +12704,8 @@
           }
         ],
         "summary": "Dismiss a pair as two different products",
-        "tags": ["AdminDuplicates"]
+        "tags": ["AdminDuplicates"],
+        "x-access": "admin"
       },
       "delete": {
         "description": "404 when the pair was not dismissed. Audited.",
@@ -12694,7 +12802,8 @@
           }
         ],
         "summary": "List a dismissed pair again",
-        "tags": ["AdminDuplicates"]
+        "tags": ["AdminDuplicates"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/product-requests": {
@@ -12835,7 +12944,8 @@
           }
         ],
         "summary": "List product requests",
-        "tags": ["AdminProductRequests"]
+        "tags": ["AdminProductRequests"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/catalog/product-requests/{id}": {
@@ -12930,7 +13040,8 @@
           }
         ],
         "summary": "One product request",
-        "tags": ["AdminProductRequests"]
+        "tags": ["AdminProductRequests"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/catalog/product-requests/{id}/approve": {
@@ -13170,7 +13281,8 @@
           }
         ],
         "summary": "Approve a product request",
-        "tags": ["AdminProductRequests"]
+        "tags": ["AdminProductRequests"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/product-requests/{id}/reject": {
@@ -13292,7 +13404,8 @@
           }
         ],
         "summary": "Reject a product request",
-        "tags": ["AdminProductRequests"]
+        "tags": ["AdminProductRequests"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/imports/products": {
@@ -13403,7 +13516,8 @@
           }
         ],
         "summary": "Import products from a CSV file",
-        "tags": ["AdminCsv"]
+        "tags": ["AdminCsv"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/image-fetches": {
@@ -13543,7 +13657,8 @@
           }
         ],
         "summary": "List the pictures an import left for the worker to fetch",
-        "tags": ["AdminCsv"]
+        "tags": ["AdminCsv"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/catalog/imports/terms/{kind}": {
@@ -13672,7 +13787,8 @@
           }
         ],
         "summary": "Import terms of a kind from a CSV file",
-        "tags": ["AdminCsv"]
+        "tags": ["AdminCsv"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/catalog/exports/products": {
@@ -13848,7 +13964,8 @@
           }
         ],
         "summary": "Export products as a CSV file",
-        "tags": ["AdminCsv"]
+        "tags": ["AdminCsv"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/catalog/exports/terms/{kind}": {
@@ -13973,7 +14090,8 @@
           }
         ],
         "summary": "Export the terms of a kind as a CSV file",
-        "tags": ["AdminCsv"]
+        "tags": ["AdminCsv"],
+        "x-access": "ops"
       }
     },
     "/v1/sellers/{sellerId}/product-requests": {
@@ -14079,7 +14197,8 @@
           }
         ],
         "summary": "Ask for a product the catalog does not have",
-        "tags": ["SellerProductRequests"]
+        "tags": ["SellerProductRequests"],
+        "x-access": "signed-in"
       },
       "get": {
         "description": "Newest first; filter by status. Page with nextCursor.",
@@ -14218,7 +14337,8 @@
           }
         ],
         "summary": "List the seller's product requests",
-        "tags": ["SellerProductRequests"]
+        "tags": ["SellerProductRequests"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/product-requests/{id}": {
@@ -14323,7 +14443,8 @@
           }
         ],
         "summary": "One product request of the seller",
-        "tags": ["SellerProductRequests"]
+        "tags": ["SellerProductRequests"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/product-requests/{id}/withdraw": {
@@ -14449,7 +14570,8 @@
           }
         ],
         "summary": "Take an open request back",
-        "tags": ["SellerProductRequests"]
+        "tags": ["SellerProductRequests"],
+        "x-access": "signed-in"
       }
     },
     "/v1/catalog/categories": {
@@ -14541,7 +14663,8 @@
           }
         },
         "summary": "The category tree",
-        "tags": ["Catalog"]
+        "tags": ["Catalog"],
+        "x-access": "public"
       }
     },
     "/v1/catalog/categories/{slug}": {
@@ -14632,7 +14755,8 @@
           }
         },
         "summary": "One category by its address",
-        "tags": ["Catalog"]
+        "tags": ["Catalog"],
+        "x-access": "public"
       }
     },
     "/v1/catalog/brands": {
@@ -14724,7 +14848,8 @@
           }
         },
         "summary": "The brands",
-        "tags": ["Catalog"]
+        "tags": ["Catalog"],
+        "x-access": "public"
       }
     },
     "/v1/catalog/brands/{slug}": {
@@ -14815,7 +14940,8 @@
           }
         },
         "summary": "One brand by its address",
-        "tags": ["Catalog"]
+        "tags": ["Catalog"],
+        "x-access": "public"
       }
     },
     "/v1/catalog/species": {
@@ -14906,7 +15032,8 @@
           }
         },
         "summary": "The species",
-        "tags": ["Catalog"]
+        "tags": ["Catalog"],
+        "x-access": "public"
       }
     },
     "/v1/catalog/products": {
@@ -15063,7 +15190,8 @@
           }
         },
         "summary": "Published products",
-        "tags": ["Catalog"]
+        "tags": ["Catalog"],
+        "x-access": "public"
       }
     },
     "/v1/catalog/products/{slug}": {
@@ -15154,7 +15282,8 @@
           }
         },
         "summary": "One published product by its address",
-        "tags": ["Catalog"]
+        "tags": ["Catalog"],
+        "x-access": "public"
       }
     },
     "/v1/sellers/{sellerId}/offers/export": {
@@ -15271,7 +15400,8 @@
           }
         ],
         "summary": "Export the seller's offers as a CSV file",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/offers/import": {
@@ -15392,7 +15522,8 @@
           }
         ],
         "summary": "Import offers from a CSV file",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/offers": {
@@ -15542,7 +15673,8 @@
           }
         ],
         "summary": "The seller's offers",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       },
       "post": {
         "description": "A new offer on a published product, active at once; one live offer per product and seller (409 offers.offer_already_exists). Only an active seller may list (409 offers.seller_not_active). Tiers must each cost less per unit than the offer price and than every smaller tier.",
@@ -15739,7 +15871,8 @@
           }
         ],
         "summary": "List a product",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/offers/{offerId}": {
@@ -15845,7 +15978,8 @@
           }
         ],
         "summary": "One offer",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       },
       "patch": {
         "description": "Price, tiers, minimum quantity, lead time, expiry window, note or the low-stock threshold. Send the version you read; 409 common.version_conflict when it changed since. A withdrawn offer cannot be changed (409 offers.offer_withdrawn). The stock count has its own call.",
@@ -16032,7 +16166,8 @@
           }
         ],
         "summary": "Change an offer",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/offers/{offerId}/pause": {
@@ -16158,7 +16293,8 @@
           }
         ],
         "summary": "Pause an offer",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/offers/{offerId}/resume": {
@@ -16283,7 +16419,8 @@
           }
         ],
         "summary": "Resume a paused offer",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/offers/{offerId}/withdraw": {
@@ -16409,7 +16546,8 @@
           }
         ],
         "summary": "Withdraw an offer",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/offers/{offerId}/stock": {
@@ -16541,7 +16679,8 @@
           }
         ],
         "summary": "Count the stock",
-        "tags": ["SellerOffers"]
+        "tags": ["SellerOffers"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/sellers/{sellerId}/offers/export": {
@@ -16658,7 +16797,8 @@
           }
         ],
         "summary": "Export the seller's offers as a CSV file",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/offers/import": {
@@ -16779,7 +16919,8 @@
           }
         ],
         "summary": "Import offers from a CSV file",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/offers": {
@@ -16929,7 +17070,8 @@
           }
         ],
         "summary": "The seller's offers",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       },
       "post": {
         "description": "A new offer on a published product, active at once; one live offer per product and seller (409 offers.offer_already_exists). Only an active seller may list (409 offers.seller_not_active). Tiers must each cost less per unit than the offer price and than every smaller tier.",
@@ -17126,7 +17268,8 @@
           }
         ],
         "summary": "List a product",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/offers/{offerId}": {
@@ -17232,7 +17375,8 @@
           }
         ],
         "summary": "One offer",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       },
       "patch": {
         "description": "Price, tiers, minimum quantity, lead time, expiry window, note or the low-stock threshold. Send the version you read; 409 common.version_conflict when it changed since. A withdrawn offer cannot be changed (409 offers.offer_withdrawn). The stock count has its own call.",
@@ -17419,7 +17563,8 @@
           }
         ],
         "summary": "Change an offer",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/offers/{offerId}/pause": {
@@ -17545,7 +17690,8 @@
           }
         ],
         "summary": "Pause an offer",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/offers/{offerId}/resume": {
@@ -17670,7 +17816,8 @@
           }
         ],
         "summary": "Resume a paused offer",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/offers/{offerId}/withdraw": {
@@ -17796,7 +17943,8 @@
           }
         ],
         "summary": "Withdraw an offer",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/offers/{offerId}/stock": {
@@ -17928,7 +18076,8 @@
           }
         ],
         "summary": "Count the stock",
-        "tags": ["AdminSellerOffers"]
+        "tags": ["AdminSellerOffers"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/offers": {
@@ -18078,7 +18227,8 @@
           }
         ],
         "summary": "The offers",
-        "tags": ["AdminOffers"]
+        "tags": ["AdminOffers"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/offers/{offerId}": {
@@ -18173,7 +18323,8 @@
           }
         ],
         "summary": "One offer, whoever sells it",
-        "tags": ["AdminOffers"]
+        "tags": ["AdminOffers"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/stock-receipts": {
@@ -18328,7 +18479,8 @@
           }
         ],
         "summary": "Record a delivery of own stock",
-        "tags": ["AdminStock"]
+        "tags": ["AdminStock"],
+        "x-access": "admin"
       },
       "get": {
         "description": "Newest first; filter by offer, seller, product or the days received. Page with cursor.",
@@ -18501,7 +18653,8 @@
           }
         ],
         "summary": "The receipts of own stock",
-        "tags": ["AdminStock"]
+        "tags": ["AdminStock"],
+        "x-access": "ops"
       }
     },
     "/v1/offers": {
@@ -18613,7 +18766,8 @@
           }
         },
         "summary": "The offers on a product",
-        "tags": ["Offers"]
+        "tags": ["Offers"],
+        "x-access": "public"
       }
     },
     "/v1/offers/best": {
@@ -18726,7 +18880,8 @@
           }
         },
         "summary": "The best offer per product",
-        "tags": ["Offers"]
+        "tags": ["Offers"],
+        "x-access": "public"
       }
     },
     "/v1/search": {
@@ -18935,7 +19090,8 @@
           }
         },
         "summary": "Search and browse products",
-        "tags": ["Search"]
+        "tags": ["Search"],
+        "x-access": "public"
       }
     },
     "/v1/admin/search/stop-words/{language}": {
@@ -19032,7 +19188,8 @@
           }
         ],
         "summary": "The stop words of a language",
-        "tags": ["AdminSearch"]
+        "tags": ["AdminSearch"],
+        "x-access": "ops"
       },
       "put": {
         "description": "The whole list at once; queries use the new list within a minute. An unknown language answers 422 search.unknown_language. Audited.",
@@ -19151,7 +19308,8 @@
           }
         ],
         "summary": "Replace the stop words of a language",
-        "tags": ["AdminSearch"]
+        "tags": ["AdminSearch"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/search/synonyms": {
@@ -19258,7 +19416,8 @@
           }
         ],
         "summary": "The synonym groups of a language",
-        "tags": ["AdminSearch"]
+        "tags": ["AdminSearch"],
+        "x-access": "ops"
       },
       "post": {
         "description": "Two or more words of one language. A word already in another group answers 409 search.synonym_conflict; a word with nothing to index (punctuation only, or a stop-word-like particle) answers 422 search.invalid_word. Audited.",
@@ -19372,7 +19531,8 @@
           }
         ],
         "summary": "Add a synonym group",
-        "tags": ["AdminSearch"]
+        "tags": ["AdminSearch"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/search/synonyms/{groupId}": {
@@ -19461,7 +19621,8 @@
           }
         ],
         "summary": "Remove a synonym group",
-        "tags": ["AdminSearch"]
+        "tags": ["AdminSearch"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/search/rebuild": {
@@ -19555,7 +19716,8 @@
           }
         ],
         "summary": "Rebuild the search index",
-        "tags": ["AdminSearch"]
+        "tags": ["AdminSearch"],
+        "x-access": "admin"
       }
     },
     "/v1/organizations/{organizationId}/cart": {
@@ -19651,7 +19813,8 @@
           }
         ],
         "summary": "The cart",
-        "tags": ["Cart"]
+        "tags": ["Cart"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/cart/address": {
@@ -19767,7 +19930,8 @@
           }
         ],
         "summary": "Pick the delivery address",
-        "tags": ["Cart"]
+        "tags": ["Cart"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/cart/items": {
@@ -19888,7 +20052,8 @@
           }
         ],
         "summary": "Add an offer to the cart",
-        "tags": ["Cart"]
+        "tags": ["Cart"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/cart/items/{lineId}": {
@@ -20013,7 +20178,8 @@
           }
         ],
         "summary": "Change the quantity of a line",
-        "tags": ["Cart"]
+        "tags": ["Cart"],
+        "x-access": "signed-in"
       },
       "delete": {
         "description": "404 for a line that is not in the caller's open cart.",
@@ -20117,7 +20283,8 @@
           }
         ],
         "summary": "Remove a line",
-        "tags": ["Cart"]
+        "tags": ["Cart"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/cart/confirm-prices": {
@@ -20248,7 +20415,8 @@
           }
         ],
         "summary": "Agree to changed prices",
-        "tags": ["Cart"]
+        "tags": ["Cart"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/cart/reorder": {
@@ -20364,7 +20532,8 @@
           }
         ],
         "summary": "Put a past order back in the cart",
-        "tags": ["Cart"]
+        "tags": ["Cart"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/checkout": {
@@ -20513,7 +20682,8 @@
           }
         ],
         "summary": "Check out the cart",
-        "tags": ["Checkout"]
+        "tags": ["Checkout"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/orders": {
@@ -20650,7 +20820,8 @@
           }
         ],
         "summary": "The organization's orders",
-        "tags": ["BuyerOrders"]
+        "tags": ["BuyerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/orders/{orderId}": {
@@ -20756,7 +20927,8 @@
           }
         ],
         "summary": "One order",
-        "tags": ["BuyerOrders"]
+        "tags": ["BuyerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/orders/{orderId}/invoice": {
@@ -20862,7 +21034,8 @@
           }
         ],
         "summary": "An order's invoice",
-        "tags": ["BuyerOrders"]
+        "tags": ["BuyerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/orders/{orderId}/cancel": {
@@ -20994,7 +21167,8 @@
           }
         ],
         "summary": "Cancel an order",
-        "tags": ["BuyerOrders"]
+        "tags": ["BuyerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders": {
@@ -21142,7 +21316,8 @@
           }
         ],
         "summary": "The store's orders",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}": {
@@ -21248,7 +21423,8 @@
           }
         ],
         "summary": "One order",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/invoice": {
@@ -21354,7 +21530,8 @@
           }
         ],
         "summary": "An order's invoice",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/accept": {
@@ -21480,7 +21657,8 @@
           }
         ],
         "summary": "Accept a new order",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/reject": {
@@ -21612,7 +21790,8 @@
           }
         ],
         "summary": "Reject a new order",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/ship": {
@@ -21749,7 +21928,8 @@
           }
         ],
         "summary": "Mark an accepted order shipped",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/deliver": {
@@ -21875,7 +22055,8 @@
           }
         ],
         "summary": "Mark a shipped order delivered",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/fail-delivery": {
@@ -22007,7 +22188,8 @@
           }
         ],
         "summary": "Mark a shipped order not delivered",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/cancel": {
@@ -22139,7 +22321,8 @@
           }
         ],
         "summary": "Cancel an accepted order",
-        "tags": ["SellerOrders"]
+        "tags": ["SellerOrders"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/orders": {
@@ -22332,7 +22515,8 @@
           }
         ],
         "summary": "Every order",
-        "tags": ["AdminOrders"]
+        "tags": ["AdminOrders"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/orders/{orderId}": {
@@ -22428,7 +22612,8 @@
           }
         ],
         "summary": "One order",
-        "tags": ["AdminOrders"]
+        "tags": ["AdminOrders"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/orders/{orderId}/invoice": {
@@ -22524,7 +22709,8 @@
           }
         ],
         "summary": "An order's invoice",
-        "tags": ["AdminOrders"]
+        "tags": ["AdminOrders"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/orders/{orderId}/status": {
@@ -22669,7 +22855,8 @@
           }
         ],
         "summary": "Change an order's status",
-        "tags": ["AdminOrders"]
+        "tags": ["AdminOrders"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/sellers/{sellerId}/commission": {
@@ -22765,7 +22952,8 @@
           }
         ],
         "summary": "A seller's commission terms",
-        "tags": ["AdminCommission"]
+        "tags": ["AdminCommission"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/sellers/{sellerId}/commission/agreements": {
@@ -22911,7 +23099,8 @@
           }
         ],
         "summary": "Set a commission percent",
-        "tags": ["AdminCommission"]
+        "tags": ["AdminCommission"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/commission/agreements/{periodId}/end": {
@@ -23017,7 +23206,8 @@
           }
         ],
         "summary": "End an agreement",
-        "tags": ["AdminCommission"]
+        "tags": ["AdminCommission"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/commission/promo-periods": {
@@ -23156,7 +23346,8 @@
           }
         ],
         "summary": "Add a promo period",
-        "tags": ["AdminCommission"]
+        "tags": ["AdminCommission"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/sellers/{sellerId}/commission/promo-periods/{periodId}/end": {
@@ -23262,7 +23453,8 @@
           }
         ],
         "summary": "End a promo period",
-        "tags": ["AdminCommission"]
+        "tags": ["AdminCommission"],
+        "x-access": "admin"
       }
     },
     "/v1/sellers/{sellerId}/commission": {
@@ -23358,7 +23550,8 @@
           }
         ],
         "summary": "Your store's commission terms",
-        "tags": ["SellerCommission"]
+        "tags": ["SellerCommission"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/statements": {
@@ -23508,7 +23701,8 @@
           }
         ],
         "summary": "Sellers' monthly statements",
-        "tags": ["AdminStatements"]
+        "tags": ["AdminStatements"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/statements/{statementId}": {
@@ -23604,7 +23798,8 @@
           }
         ],
         "summary": "A statement with its lines, adjustments and payments",
-        "tags": ["AdminStatements"]
+        "tags": ["AdminStatements"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/statements/{statementId}/payments": {
@@ -23760,7 +23955,8 @@
           }
         ],
         "summary": "Record a payment against a statement",
-        "tags": ["AdminStatements"]
+        "tags": ["AdminStatements"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/statements/{statementId}/payments/{paymentId}/reverse": {
@@ -23891,7 +24087,8 @@
           }
         ],
         "summary": "Reverse a payment typed wrong",
-        "tags": ["AdminStatements"]
+        "tags": ["AdminStatements"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/statements/runs": {
@@ -23997,7 +24194,8 @@
           }
         ],
         "summary": "Run a month's statements",
-        "tags": ["AdminStatements"]
+        "tags": ["AdminStatements"],
+        "x-access": "admin"
       }
     },
     "/v1/sellers/{sellerId}/statements": {
@@ -24147,7 +24345,8 @@
           }
         ],
         "summary": "Your store's monthly statements",
-        "tags": ["SellerStatements"]
+        "tags": ["SellerStatements"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/statements/{statementId}": {
@@ -24253,7 +24452,8 @@
           }
         ],
         "summary": "One of your statements with its lines",
-        "tags": ["SellerStatements"]
+        "tags": ["SellerStatements"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/statement-adjustments": {
@@ -24391,7 +24591,8 @@
           }
         ],
         "summary": "Your store's statement adjustments",
-        "tags": ["SellerStatements"]
+        "tags": ["SellerStatements"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/statement-adjustments": {
@@ -24529,7 +24730,8 @@
           }
         ],
         "summary": "Statement adjustments",
-        "tags": ["AdminAdjustments"]
+        "tags": ["AdminAdjustments"],
+        "x-access": "ops"
       },
       "post": {
         "description": "A signed amount in whole piastres (negative credits the store, positive charges it) with the reason the store reads; the store's next statement takes it, and VAT applies to it as to the commission. Audited. 404 for an unknown store, 409 commission.own_store_not_billed for the platform's own store, 422 commission.invalid_amount for zero or part of a piastre.",
@@ -24642,7 +24844,8 @@
           }
         ],
         "summary": "Set a correction for a store's next statement",
-        "tags": ["AdminAdjustments"]
+        "tags": ["AdminAdjustments"],
+        "x-access": "admin"
       }
     },
     "/v1/organizations/{organizationId}/payments": {
@@ -24779,7 +24982,8 @@
           }
         ],
         "summary": "The organization's payments",
-        "tags": ["BuyerPayments"]
+        "tags": ["BuyerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/orders/{orderId}/payment": {
@@ -24885,7 +25089,8 @@
           }
         ],
         "summary": "An order's payment",
-        "tags": ["BuyerPayments"]
+        "tags": ["BuyerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/orders/{orderId}/payment/proofs": {
@@ -25040,7 +25245,8 @@
           }
         ],
         "summary": "Send the proof of an InstaPay transfer",
-        "tags": ["BuyerPayments"]
+        "tags": ["BuyerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/orders/{orderId}/payment/proofs/{proofId}/file-url": {
@@ -25156,7 +25362,8 @@
           }
         ],
         "summary": "A short-lived link to a proof's file",
-        "tags": ["BuyerPayments"]
+        "tags": ["BuyerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/payments": {
@@ -25303,7 +25510,8 @@
           }
         ],
         "summary": "The store's payments",
-        "tags": ["SellerPayments"]
+        "tags": ["SellerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/payment": {
@@ -25409,7 +25617,8 @@
           }
         ],
         "summary": "An order's payment",
-        "tags": ["SellerPayments"]
+        "tags": ["SellerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/payment/confirm": {
@@ -25535,7 +25744,8 @@
           }
         ],
         "summary": "Confirm that the money is in",
-        "tags": ["SellerPayments"]
+        "tags": ["SellerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/payment/proofs/{proofId}/reject": {
@@ -25671,7 +25881,8 @@
           }
         ],
         "summary": "Reject a proof",
-        "tags": ["SellerPayments"]
+        "tags": ["SellerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/payment/refund": {
@@ -25809,7 +26020,8 @@
           }
         ],
         "summary": "Record a refund",
-        "tags": ["SellerPayments"]
+        "tags": ["SellerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/orders/{orderId}/payment/proofs/{proofId}/file-url": {
@@ -25925,7 +26137,8 @@
           }
         ],
         "summary": "A short-lived link to a proof's file",
-        "tags": ["SellerPayments"]
+        "tags": ["SellerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/payment-methods": {
@@ -26021,7 +26234,8 @@
           }
         ],
         "summary": "How buyers pay the store",
-        "tags": ["SellerPayments"]
+        "tags": ["SellerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/payment-methods/instapay": {
@@ -26150,7 +26364,8 @@
           }
         ],
         "summary": "Set the store's InstaPay address",
-        "tags": ["SellerPayments"]
+        "tags": ["SellerPayments"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/payments": {
@@ -26317,7 +26532,8 @@
           }
         ],
         "summary": "Every payment",
-        "tags": ["AdminPayments"]
+        "tags": ["AdminPayments"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/orders/{orderId}/payment": {
@@ -26413,7 +26629,8 @@
           }
         ],
         "summary": "An order's payment",
-        "tags": ["AdminPayments"]
+        "tags": ["AdminPayments"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/orders/{orderId}/payment/confirm": {
@@ -26529,7 +26746,8 @@
           }
         ],
         "summary": "Confirm that the money is in",
-        "tags": ["AdminPayments"]
+        "tags": ["AdminPayments"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/orders/{orderId}/payment/proofs/{proofId}/reject": {
@@ -26655,7 +26873,8 @@
           }
         ],
         "summary": "Reject a proof",
-        "tags": ["AdminPayments"]
+        "tags": ["AdminPayments"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/orders/{orderId}/payment/refund": {
@@ -26783,7 +27002,8 @@
           }
         ],
         "summary": "Record a refund",
-        "tags": ["AdminPayments"]
+        "tags": ["AdminPayments"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/orders/{orderId}/payment/proofs/{proofId}/file-url": {
@@ -26889,7 +27109,8 @@
           }
         ],
         "summary": "A short-lived link to a proof's file",
-        "tags": ["AdminPayments"]
+        "tags": ["AdminPayments"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/sellers/{sellerId}/payment-methods": {
@@ -26985,7 +27206,8 @@
           }
         ],
         "summary": "How buyers pay a seller",
-        "tags": ["AdminPayments"]
+        "tags": ["AdminPayments"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/sellers/{sellerId}/payment-methods/instapay": {
@@ -27114,7 +27336,8 @@
           }
         ],
         "summary": "Set a seller's InstaPay address",
-        "tags": ["AdminPayments"]
+        "tags": ["AdminPayments"],
+        "x-access": "admin"
       }
     },
     "/v1/organizations/{organizationId}/quote-requests": {
@@ -27277,7 +27500,8 @@
           }
         ],
         "summary": "Ask stores for a price",
-        "tags": ["BuyerQuotes"]
+        "tags": ["BuyerQuotes"],
+        "x-access": "signed-in"
       },
       "get": {
         "description": "Newest first, each with its items and every store's quote. Filter by status; page with nextCursor.",
@@ -27403,7 +27627,8 @@
           }
         ],
         "summary": "The organization's requests for quote",
-        "tags": ["BuyerQuotes"]
+        "tags": ["BuyerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/quote-requests/{requestId}": {
@@ -27509,7 +27734,8 @@
           }
         ],
         "summary": "One request for quote",
-        "tags": ["BuyerQuotes"]
+        "tags": ["BuyerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/quote-requests/{requestId}/cancel": {
@@ -27635,7 +27861,8 @@
           }
         ],
         "summary": "Close a request",
-        "tags": ["BuyerQuotes"]
+        "tags": ["BuyerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/quotes/{quoteId}/accept": {
@@ -27783,7 +28010,8 @@
           }
         ],
         "summary": "Accept a quote",
-        "tags": ["BuyerQuotes"]
+        "tags": ["BuyerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/quotes/{quoteId}/reject": {
@@ -27922,7 +28150,8 @@
           }
         ],
         "summary": "Turn a quote down",
-        "tags": ["BuyerQuotes"]
+        "tags": ["BuyerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/quotes": {
@@ -28061,7 +28290,8 @@
           }
         ],
         "summary": "The store's quotes",
-        "tags": ["SellerQuotes"]
+        "tags": ["SellerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/quotes/{quoteId}": {
@@ -28167,7 +28397,8 @@
           }
         ],
         "summary": "One quote",
-        "tags": ["SellerQuotes"]
+        "tags": ["SellerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/quotes/{quoteId}/submit": {
@@ -28358,7 +28589,8 @@
           }
         ],
         "summary": "Answer with prices",
-        "tags": ["SellerQuotes"]
+        "tags": ["SellerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/quotes/{quoteId}/decline": {
@@ -28497,7 +28729,8 @@
           }
         ],
         "summary": "Decline to quote",
-        "tags": ["SellerQuotes"]
+        "tags": ["SellerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/quotes/{quoteId}/withdraw": {
@@ -28623,7 +28856,8 @@
           }
         ],
         "summary": "Withdraw a quote",
-        "tags": ["SellerQuotes"]
+        "tags": ["SellerQuotes"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/quote-requests": {
@@ -28763,7 +28997,8 @@
           }
         ],
         "summary": "Every request for quote",
-        "tags": ["AdminQuotes"]
+        "tags": ["AdminQuotes"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/quote-requests/{requestId}": {
@@ -28858,7 +29093,8 @@
           }
         ],
         "summary": "One request for quote",
-        "tags": ["AdminQuotes"]
+        "tags": ["AdminQuotes"],
+        "x-access": "ops"
       }
     },
     "/v1/organizations/{organizationId}/orders/{orderId}/claims": {
@@ -29010,7 +29246,8 @@
           }
         ],
         "summary": "Claim defective or expired packs",
-        "tags": ["BuyerClaims"]
+        "tags": ["BuyerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/claims": {
@@ -29152,7 +29389,8 @@
           }
         ],
         "summary": "The organization's claims",
-        "tags": ["BuyerClaims"]
+        "tags": ["BuyerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/claims/{claimId}": {
@@ -29258,7 +29496,8 @@
           }
         ],
         "summary": "One claim",
-        "tags": ["BuyerClaims"]
+        "tags": ["BuyerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/claims/{claimId}/withdraw": {
@@ -29384,7 +29623,8 @@
           }
         ],
         "summary": "Withdraw the claim",
-        "tags": ["BuyerClaims"]
+        "tags": ["BuyerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/claims/{claimId}/dispute": {
@@ -29516,7 +29756,8 @@
           }
         ],
         "summary": "Ask staff to step in",
-        "tags": ["BuyerClaims"]
+        "tags": ["BuyerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/organizations/{organizationId}/claims/{claimId}/photos/{photoId}/file-url": {
@@ -29632,7 +29873,8 @@
           }
         ],
         "summary": "A link to one of the claim's photos",
-        "tags": ["BuyerClaims"]
+        "tags": ["BuyerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/claims": {
@@ -29762,7 +30004,8 @@
           }
         ],
         "summary": "The store's claims",
-        "tags": ["SellerClaims"]
+        "tags": ["SellerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/claims/{claimId}": {
@@ -29868,7 +30111,8 @@
           }
         ],
         "summary": "One claim",
-        "tags": ["SellerClaims"]
+        "tags": ["SellerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/claims/{claimId}/resolve": {
@@ -29984,7 +30228,8 @@
           }
         ],
         "summary": "Answer the claim",
-        "tags": ["SellerClaims"]
+        "tags": ["SellerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/claims/{claimId}/photos/{photoId}/file-url": {
@@ -30100,7 +30345,8 @@
           }
         ],
         "summary": "A link to one of the claim's photos",
-        "tags": ["SellerClaims"]
+        "tags": ["SellerClaims"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/claims": {
@@ -30250,7 +30496,8 @@
           }
         ],
         "summary": "Every claim",
-        "tags": ["AdminClaims"]
+        "tags": ["AdminClaims"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/claims/{claimId}": {
@@ -30345,7 +30592,8 @@
           }
         ],
         "summary": "One claim",
-        "tags": ["AdminClaims"]
+        "tags": ["AdminClaims"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/claims/{claimId}/decide": {
@@ -30451,7 +30699,8 @@
           }
         ],
         "summary": "Decide the claim for good",
-        "tags": ["AdminClaims"]
+        "tags": ["AdminClaims"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/claims/{claimId}/photos/{photoId}/file-url": {
@@ -30557,7 +30806,8 @@
           }
         ],
         "summary": "A link to one of the claim's photos",
-        "tags": ["AdminClaims"]
+        "tags": ["AdminClaims"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/notifications/templates": {
@@ -30653,7 +30903,8 @@
           }
         ],
         "summary": "The message templates",
-        "tags": ["AdminNotifications"]
+        "tags": ["AdminNotifications"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/notifications/templates/{key}": {
@@ -30785,7 +31036,8 @@
           }
         ],
         "summary": "One template",
-        "tags": ["AdminNotifications"]
+        "tags": ["AdminNotifications"],
+        "x-access": "ops"
       },
       "put": {
         "description": "Replaces the channels and every translation. A text must format as an ICU message and use only the values the message carries; an enabled template needs a body in every required language, a subject when email is a channel, and an approved WhatsApp template when WhatsApp is (422 notifications.template_incomplete lists each gap). Carries the version read; 409 when stale. Every change is an audit entry.",
@@ -30964,7 +31216,8 @@
           }
         ],
         "summary": "Change a template",
-        "tags": ["AdminNotifications"]
+        "tags": ["AdminNotifications"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/notifications/templates/{key}/preview": {
@@ -31125,7 +31378,8 @@
           }
         ],
         "summary": "Preview a template",
-        "tags": ["AdminNotifications"]
+        "tags": ["AdminNotifications"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/notifications/test-messages": {
@@ -31241,7 +31495,8 @@
           }
         ],
         "summary": "Send a test message to a person",
-        "tags": ["AdminNotifications"]
+        "tags": ["AdminNotifications"],
+        "x-access": "admin"
       }
     },
     "/v1/admin/notifications/deliveries": {
@@ -31450,7 +31705,8 @@
           }
         ],
         "summary": "What was sent",
-        "tags": ["AdminNotifications"]
+        "tags": ["AdminNotifications"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/notifications/deliveries/{deliveryId}": {
@@ -31545,7 +31801,8 @@
           }
         ],
         "summary": "One delivery",
-        "tags": ["AdminNotifications"]
+        "tags": ["AdminNotifications"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/notifications/deliveries/{deliveryId}/retry": {
@@ -31641,7 +31898,8 @@
           }
         ],
         "summary": "Send a failed delivery again",
-        "tags": ["AdminNotifications"]
+        "tags": ["AdminNotifications"],
+        "x-access": "admin"
       }
     },
     "/v1/sellers/{sellerId}/reports/sales": {
@@ -31761,7 +32019,8 @@
           }
         ],
         "summary": "Your store's sales by day",
-        "tags": ["SellerReports"]
+        "tags": ["SellerReports"],
+        "x-access": "signed-in"
       }
     },
     "/v1/sellers/{sellerId}/reports/products": {
@@ -31894,7 +32153,8 @@
           }
         ],
         "summary": "Your store's best-selling products",
-        "tags": ["SellerReports"]
+        "tags": ["SellerReports"],
+        "x-access": "signed-in"
       }
     },
     "/v1/admin/sellers/{sellerId}/reports/sales": {
@@ -32014,7 +32274,8 @@
           }
         ],
         "summary": "A store's sales by day",
-        "tags": ["AdminReports"]
+        "tags": ["AdminReports"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/sellers/{sellerId}/reports/products": {
@@ -32147,7 +32408,8 @@
           }
         ],
         "summary": "A store's best-selling products",
-        "tags": ["AdminReports"]
+        "tags": ["AdminReports"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/analytics/status": {
@@ -32233,7 +32495,8 @@
           }
         ],
         "summary": "Analytics' projection and nightly checks",
-        "tags": ["AdminAnalytics"]
+        "tags": ["AdminAnalytics"],
+        "x-access": "ops"
       }
     },
     "/v1/admin/analytics/replays": {
@@ -32319,7 +32582,8 @@
           }
         ],
         "summary": "Project the failed events again",
-        "tags": ["AdminAnalytics"]
+        "tags": ["AdminAnalytics"],
+        "x-access": "admin"
       }
     },
     "/v1/product-views": {
@@ -32403,13 +32667,14 @@
           }
         },
         "summary": "Count a view of a product page",
-        "tags": ["ProductViews"]
+        "tags": ["ProductViews"],
+        "x-access": "public"
       }
     }
   },
   "info": {
     "title": "Vet supplies marketplace API",
-    "description": "The one API behind the web store, the seller dashboard, the admin panel and the mobile apps.\n\n- Every route lives under `/v1`. Responses are in Arabic unless `lang` or `Accept-Language` asks for English; `Content-Language` names the language used.\n- Every response carries `X-Request-Id`. Quote it when asking for support; it finds everything that happened.\n- Errors are RFC 9457 problem details (`application/problem+json`). Branch on `code`, show `detail`; both are stable, new codes may appear without an API version change.\n- Amounts are Egyptian pounds as decimal strings (the `Money` schema), never JSON numbers.",
+    "description": "The one API behind the web store, the seller dashboard, the admin panel and the mobile apps.\n\n- Every route lives under `/v1`. Responses are in Arabic unless `lang` or `Accept-Language` asks for English; `Content-Language` names the language used.\n- Every response carries `X-Request-Id`. Quote it when asking for support; it finds everything that happened.\n- Errors are RFC 9457 problem details (`application/problem+json`). Branch on `code`, show `detail`; both are stable, new codes may appear without an API version change.\n- Amounts are Egyptian pounds as decimal strings (the `Money` schema), never JSON numbers.\n- Every operation says who may call it in `x-access`: `public` (no token), `signed-in` (any account's access token), `ops` (staff with the ops or admin role) or `admin`. Outside `/v1/admin`, a route under an organization or a store (`{organizationId}`, `{sellerId}`) also wants the caller on its team: anyone else gets 404, as if it did not exist, and a member without the role the step needs gets 403.",
     "version": "1"
   },
   "components": {

@@ -1,5 +1,5 @@
 import { Controller, Get, Param, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -26,7 +26,6 @@ export const TOP_PRODUCTS_DESCRIPTION =
  * sales and top products from the same views as the owner, filtered to their store).
  */
 @Controller('sellers/:sellerId/reports')
-@ApiBearerAuth()
 export class SellerReportsController {
   constructor(
     private readonly reports: StoreReports,

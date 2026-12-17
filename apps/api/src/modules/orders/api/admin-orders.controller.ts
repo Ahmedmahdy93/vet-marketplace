@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -24,7 +24,6 @@ import {
  * history and the audit log keep.
  */
 @Controller('admin/orders')
-@ApiBearerAuth()
 export class AdminOrdersController {
   constructor(
     private readonly reads: OrderReads,

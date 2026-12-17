@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -23,7 +23,6 @@ import {
 
 /** The buyer's side: any member of the organization opens, follows and disputes its claims. */
 @Controller('organizations/:organizationId')
-@ApiBearerAuth()
 export class BuyerClaimsController {
   constructor(
     private readonly commands: ClaimCommands,

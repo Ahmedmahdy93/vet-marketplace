@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -33,7 +33,6 @@ function pendingBody(item: PendingVerification): z.infer<typeof PendingVerificat
 
 /** Staff side of buyer verification: the queue, a buyer's documents, the decision. */
 @Controller('admin')
-@ApiBearerAuth()
 export class AdminVerificationsController {
   constructor(
     private readonly verification: BuyerVerification,

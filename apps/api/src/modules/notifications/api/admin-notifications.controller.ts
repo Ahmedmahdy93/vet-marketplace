@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
-import { ApiAcceptedResponse, ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiAcceptedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { Roles } from '../../../shared/auth/decorators.js';
 import { Deliveries } from '../application/deliveries.js';
@@ -26,7 +26,6 @@ import {
  * admins change the words, retry and send tests.
  */
 @Controller('admin/notifications')
-@ApiBearerAuth()
 export class AdminNotificationsController {
   constructor(
     private readonly templates: NotificationTemplates,

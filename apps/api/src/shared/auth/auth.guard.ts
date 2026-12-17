@@ -4,13 +4,15 @@ import { DomainError } from '@vet/contracts';
 import { PinoLogger } from 'nestjs-pino';
 import { CurrentContext } from '../context/work-context.js';
 import { AccessTokens } from './access-tokens.js';
-import { IS_PUBLIC, REQUIRED_ROLE, type RequestWithPrincipal } from './decorators.js';
-import { roleAllows, type StaffRole } from './principal.js';
+import type { RequestWithPrincipal } from './decorators.js';
+import { roleAllows } from './principal.js';
+import { accessOf } from './route-access.js';
 
 /**
  * Checks the bearer token on every route that is not `@Public()`, puts the principal on the
  * request and in the work context (so events name their actor), and adds `userId` to every
- * log line of the request. Then checks `@Roles()`.
+ * log line of the request. Then checks `@Roles()`. Who may call what is `accessOf`, which the
+ * OpenAPI document states per operation as `x-access`.
  */
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -22,21 +24,15 @@ export class AuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const targets = [context.getHandler(), context.getClass()];
-    if (this.reflector.getAllAndOverride<boolean | undefined>(IS_PUBLIC, targets) === true) {
-      return true;
-    }
+    const access = accessOf(this.reflector, [context.getHandler(), context.getClass()]);
+    if (access === 'public') return true;
     const request = context.switchToHttp().getRequest<RequestWithPrincipal>();
     const principal = await this.tokens.verify(bearerToken(request));
     request.principal = principal;
     this.context.setActor({ userId: principal.userId });
     this.logger.assign({ userId: principal.userId });
 
-    const required = this.reflector.getAllAndOverride<StaffRole | undefined>(
-      REQUIRED_ROLE,
-      targets,
-    );
-    if (required !== undefined && !roleAllows(principal.roles, required)) {
+    if (access !== 'signed-in' && !roleAllows(principal.roles, access)) {
       throw new DomainError('common.forbidden');
     }
     return true;

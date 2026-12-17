@@ -1,6 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post } from '@nestjs/common';
 import {
-  ApiBearerAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -33,7 +32,6 @@ export function documentBody(document: VerificationDocument): z.infer<typeof Doc
 
 /** Verification documents of one of the caller's organizations; another organization's answer 404. */
 @Controller('organizations/:organizationId/documents')
-@ApiBearerAuth()
 export class DocumentsController {
   constructor(
     private readonly documents: Documents,

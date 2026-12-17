@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
@@ -30,7 +30,6 @@ import {
  * transfer an InstaPay order and sends the transfer's proof.
  */
 @Controller('organizations/:organizationId')
-@ApiBearerAuth()
 export class BuyerPaymentsController {
   constructor(
     private readonly reads: PaymentReads,

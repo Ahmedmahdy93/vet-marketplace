@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
@@ -34,7 +34,6 @@ import {
  * reads their answers, and accepts one (it becomes an order) or turns it down.
  */
 @Controller('organizations/:organizationId')
-@ApiBearerAuth()
 export class BuyerQuotesController {
   constructor(
     private readonly requests: QuoteRequests,

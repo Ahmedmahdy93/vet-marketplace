@@ -42,7 +42,17 @@ lives in a provider that starts it only in the worker, by checking `EVENTS_CONFI
 Every route needs a bearer access token unless it is marked `@Public()` (`apps/api/src/shared/auth`).
 `@CurrentUser()` gives the `Principal`: user id, session id, staff roles and preferred language.
 Staff routes carry `@Roles('ops')` or `@Roles('admin')`; `admin` satisfies `ops`. The signed-in user
-is also the default `actor` of every event published in the request. Ownership checks (a buyer sees
+is also the default `actor` of every event published in the request. Who may call a route is
+`accessOf` (`shared/auth/route-access.ts`), which the `AuthGuard` enforces and the OpenAPI document
+states per operation as `x-access` (`public`, `signed-in`, `ops`, `admin`), adding the bearer
+`security` itself, so controllers carry no `@ApiBearerAuth()`. Staff roles belong under `/v1/admin`
+and nowhere else. `test/security/route-access.e2e.test.ts` keeps the public routes to an agreed list
+(a new one is added there on purpose) and sends every other route no token, broken, foreign, unsigned
+and expired tokens (401), and every staff route a token without the role (403);
+`test/security/membership.db.test.ts` calls every route under `{organizationId}` or `{sellerId}`
+outside `/v1/admin` as a signed-in outsider with a body the schema accepts and expects 404 after
+`OrganizationAccess` or `SellerAccess` was asked (a route it cannot reach for a rule the schema does
+not show gets a body in `BODY_OVERRIDES`). Ownership checks (a buyer sees
 only its organization, a seller only its own orders) belong to the module that owns the rows, and
 answer 404, not 403. The Organizations module shows the shape: a route under
 `/v1/organizations/{organizationId}` first calls `OrganizationScope.enter(principal, organizationId,

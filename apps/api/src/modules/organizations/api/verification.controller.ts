@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -22,7 +22,6 @@ export function verificationBody(view: VerificationView): z.infer<typeof Verific
 
 /** Verification of one of the caller's organizations; another organization's answers 404. */
 @Controller('organizations/:organizationId/verification')
-@ApiBearerAuth()
 export class VerificationController {
   constructor(
     private readonly verification: BuyerVerification,

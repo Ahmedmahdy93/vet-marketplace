@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -30,7 +30,6 @@ const STALE =
  * delivered, or cancel one it accepted. Every step answers the order as it is now.
  */
 @Controller('sellers/:sellerId/orders')
-@ApiBearerAuth()
 export class SellerOrdersController {
   constructor(
     private readonly reads: OrderReads,

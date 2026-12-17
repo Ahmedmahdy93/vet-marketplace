@@ -17,20 +17,23 @@ import {
   sessionCookies,
 } from './lib/auth/session';
 import { newVisitorId, VISITOR_ID_COOKIE, visitorIdCookieOptions } from './lib/consent/visitor-id';
+import { contentSecurityPolicy, newCspNonce, policySources } from './lib/security/csp';
 import { secureCookies } from './lib/web-url';
 
 const withLocale = createMiddleware(routing);
 const refreshSession = createSessionRefresher({ baseUrl: apiBaseUrl() });
 const SECURE = secureCookies();
 const PROXY_HOPS = trustProxyHops();
+const POLICY_SOURCES = policySources(SECURE);
 /** The pages that hand a nonce to Google and Apple. */
 const SOCIAL_SIGN_IN_PAGES = /^\/(?:[a-z]{2}\/)?(?:sign-in|sign-up)(?:\/|$)/;
 
 /**
  * Runs before every page and action. It adds the locale prefix (`/` becomes `/ar`), renews the
  * session's access token when it is about to expire and hands the new one to this very render,
- * gives a new visitor the pseudonymous id that consent records are kept under, and gives the
- * sign-in pages a nonce for the social buttons.
+ * gives a new visitor the pseudonymous id that consent records are kept under, gives the
+ * sign-in pages a nonce for the social buttons, and sets the page's Content-Security-Policy with
+ * a nonce of its own (Next.js reads it from the request and puts it on the scripts it renders).
  */
 export async function proxy(request: NextRequest) {
   const changed: CookieSpec[] = [];
@@ -71,7 +74,10 @@ export async function proxy(request: NextRequest) {
     keep(nonceCookie(newNonce(), SECURE));
   }
 
+  const policy = contentSecurityPolicy(newCspNonce(), POLICY_SOURCES);
+  request.headers.set('Content-Security-Policy', policy);
   const response = withLocale(request);
+  response.headers.set('Content-Security-Policy', policy);
   for (const cookie of changed) {
     response.cookies.set({ name: cookie.name, value: cookie.value, ...cookie.options });
   }

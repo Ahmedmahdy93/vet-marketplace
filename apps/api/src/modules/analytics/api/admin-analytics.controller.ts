@@ -1,5 +1,5 @@
 import { Controller, Get, HttpCode, Inject, Logger, Post } from '@nestjs/common';
-import { ApiAcceptedResponse, ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiAcceptedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -20,7 +20,6 @@ import { AnalyticsStatusResponse, ReplayResponse } from './schemas.js';
  * gives failed events another set of tries once their cause is fixed.
  */
 @Controller('admin/analytics')
-@ApiBearerAuth()
 export class AdminAnalyticsController {
   private readonly logger = new Logger(AdminAnalyticsController.name);
 

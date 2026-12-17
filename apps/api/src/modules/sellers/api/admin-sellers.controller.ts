@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -31,7 +31,6 @@ import {
  * and the first invite for a seller staff created. Ops read; admins decide.
  */
 @Controller('admin/sellers')
-@ApiBearerAuth()
 export class AdminSellersController {
   constructor(
     private readonly administration: SellerAdministration,

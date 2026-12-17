@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -20,7 +20,6 @@ import {
 
 /** The store's side: its team reads the claims on its orders and answers them. */
 @Controller('sellers/:sellerId/claims')
-@ApiBearerAuth()
 export class SellerClaimsController {
   constructor(
     private readonly commands: ClaimCommands,

@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -14,7 +14,6 @@ import {
 
 /** The platform's own stock: deliveries from suppliers, recorded by staff (architecture doc, "Stock"). */
 @Controller('admin/stock-receipts')
-@ApiBearerAuth()
 export class AdminStockController {
   constructor(private readonly receipts: StockReceipts) {}
 

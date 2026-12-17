@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import { Percent } from '@vet/money';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
@@ -19,7 +19,6 @@ import {
 
 /** The staff side of a seller's commission: ops read the terms, admins set and end them. */
 @Controller('admin/sellers/:sellerId/commission')
-@ApiBearerAuth()
 export class AdminCommissionController {
   constructor(
     private readonly terms: CommissionTerms,

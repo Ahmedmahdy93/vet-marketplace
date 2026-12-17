@@ -1,5 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { Roles } from '../../../shared/auth/decorators.js';
 import { AuditLog } from '../application/audit-log.js';
@@ -22,7 +22,6 @@ function entryBody(entry: AuditEntry): z.infer<typeof AuditEntryResponse> {
 }
 
 @Controller('admin/audit-log')
-@ApiBearerAuth()
 export class AdminAuditLogController {
   constructor(private readonly auditLog: AuditLog) {}
 

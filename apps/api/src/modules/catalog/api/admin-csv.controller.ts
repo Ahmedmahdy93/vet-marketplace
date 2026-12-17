@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, Res } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProduces } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation, ApiProduces } from '@nestjs/swagger';
 import type { Language } from '@vet/i18n';
 import type { Response } from 'express';
 import type { z } from 'zod';
@@ -40,7 +40,6 @@ function languagesOf(value: string | undefined): string[] | undefined {
 
 /** The catalog's CSV files: the first catalog load, and the translator's round trip (architecture doc, "Admin editing"). */
 @Controller('admin/catalog')
-@ApiBearerAuth()
 export class AdminCsvController {
   constructor(
     private readonly imports: CatalogImport,

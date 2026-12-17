@@ -12,7 +12,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
-  ApiBearerAuth,
   ApiCreatedResponse,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -39,7 +38,6 @@ import {
 /** Staff tuning of the search: the stop words and synonyms per language, and a rebuild of the index. */
 @Controller('admin/search')
 @Roles('ops')
-@ApiBearerAuth()
 export class AdminSearchController {
   constructor(
     private readonly lexicon: SearchLexicon,

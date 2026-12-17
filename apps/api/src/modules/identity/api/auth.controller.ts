@@ -2,7 +2,6 @@ import { Body, Controller, Headers, HttpCode, Logger, Post } from '@nestjs/commo
 import { FIRST_TOUCH_HEADER, parseFirstTouch } from '@vet/analytics-events';
 import {
   ApiAcceptedResponse,
-  ApiBearerAuth,
   ApiHeader,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -286,7 +285,6 @@ export class AuthController {
 
   @Post('sign-out')
   @HttpCode(204)
-  @ApiBearerAuth()
   @ApiOperation({ summary: 'Sign out of this session' })
   @ApiNoContentResponse({ description: 'The session and its refresh tokens no longer work.' })
   async signOut(@CurrentUser() principal: Principal): Promise<void> {
@@ -295,7 +293,6 @@ export class AuthController {
 
   @Post('sign-out-all')
   @HttpCode(204)
-  @ApiBearerAuth()
   @ApiOperation({ summary: 'Sign out of every device' })
   @ApiNoContentResponse({ description: 'Every session of the user no longer works.' })
   async signOutEverywhere(@CurrentUser() principal: Principal): Promise<void> {

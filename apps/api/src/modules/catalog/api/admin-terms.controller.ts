@@ -10,7 +10,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -72,7 +72,6 @@ function kindOf(path: z.infer<typeof TermKindParam>): TermKind {
  * side by side, so one admin screen edits them all (architecture doc, "Admin editing").
  */
 @Controller('admin/catalog')
-@ApiBearerAuth()
 export class AdminTermsController {
   constructor(
     private readonly terms: CatalogTerms,

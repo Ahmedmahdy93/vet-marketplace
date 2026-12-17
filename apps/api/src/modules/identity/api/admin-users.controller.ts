@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { ApiBearerAuth, ApiOkResponse, ApiOperation } from '@nestjs/swagger';
+import { ApiOkResponse, ApiOperation } from '@nestjs/swagger';
 import type { z } from 'zod';
 import { CurrentUser, Roles } from '../../../shared/auth/decorators.js';
 import type { Principal } from '../../../shared/auth/principal.js';
@@ -37,7 +37,6 @@ function adminUserBody(view: StaffUserView): z.infer<typeof AdminUserResponse> {
  * data), and the admin's block on an account: suspend and reinstate.
  */
 @Controller('admin/users')
-@ApiBearerAuth()
 export class AdminUsersController {
   constructor(
     private readonly directory: UserDirectory,

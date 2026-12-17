@@ -329,6 +329,13 @@ describe('the staging stacks', () => {
     // balancer and the web app, which forwards the visitor's address.
     expect(environment.TRUST_PROXY_HOPS).toBe('1');
     expect(environment).not.toHaveProperty('GOOGLE_CLIENT_ID');
+    // The Content-Security-Policy lets the browser post to the uploads bucket and show its links.
+    const uploadsOrigin = environment.UPLOADS_ORIGIN as {
+      'Fn::Join': [string, [string, { 'Fn::ImportValue': string }]];
+    };
+    const [scheme, bucketHost] = uploadsOrigin['Fn::Join'][1];
+    expect(scheme).toBe('https://');
+    expect(bucketHost['Fn::ImportValue']).toMatch(/UploadsBucket\w*RegionalDomainName/u);
     const apiEnvironment = environmentOf(stacks.app, 'vet-staging-api');
     expect(apiEnvironment.TRUST_PROXY_HOPS).toBe('2');
     expect(apiEnvironment).not.toHaveProperty('GOOGLE_CLIENT_IDS');
