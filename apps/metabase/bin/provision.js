@@ -7,6 +7,9 @@
  *   METABASE_API_KEY          an API key of the Administrators group, or
  *   METABASE_USER and METABASE_PASSWORD, an administrator's sign-in (local runs)
  *   METABASE_DATABASE_NAME    the reports database's name in Metabase (default Marketplace)
+ *   METABASE_ADMIN_EMAIL      the owner's Google address: provisioning first keeps that account an
+ *                             active administrator (lib/admin.js); the deploy's staff gate admits
+ *                             the same address
  *
  * With REPORTS_DB_HOST set, provisioning also adds or updates that database connection, as
  * Metabase reaches it: REPORTS_DB_PORT (5432), REPORTS_DB_NAME (vet), REPORTS_DB_USER (metabase),
@@ -17,6 +20,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { ensureAdmin, isEmailAddress } from '../lib/admin.js';
 import { MetabaseApi } from '../lib/metabase-api.js';
 import { provision } from '../lib/provision.js';
 import { parseQuestions } from '../lib/questions.js';
@@ -70,13 +74,36 @@ async function api() {
   return MetabaseApi.signIn(url, user, password);
 }
 
+/** @returns {string | undefined} */
+function adminEmail() {
+  const email = value('METABASE_ADMIN_EMAIL');
+  // The message never repeats the value: it may be someone's address.
+  if (email !== undefined && !isEmailAddress(email)) {
+    throw new Error('METABASE_ADMIN_EMAIL is not one email address.');
+  }
+  return email;
+}
+
 try {
+  const owner = adminEmail();
+  const metabase = await api();
+  if (owner === undefined) {
+    console.log(
+      'Admin account: not checked (set METABASE_ADMIN_EMAIL to keep yours an administrator)',
+    );
+  } else {
+    const admin = await ensureAdmin(metabase, owner);
+    console.log(`Admin account ${String(admin.id)}: ${admin.change}`);
+    console.log(
+      `Other administrators: ${admin.otherAdmins.length === 0 ? 'none' : admin.otherAdmins.join(', ')}`,
+    );
+  }
   const questions = parseQuestions(
     readdirSync(QUESTIONS)
       .filter((file) => file.endsWith('.sql'))
       .map((file) => ({ file, text: readFileSync(path.join(QUESTIONS, file), 'utf8') })),
   );
-  const outcome = await provision(await api(), {
+  const outcome = await provision(metabase, {
     databaseName: value('METABASE_DATABASE_NAME') ?? 'Marketplace',
     connection: connection(),
     collectionName: 'Owner metrics',

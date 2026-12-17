@@ -9,8 +9,9 @@
 # SENTRY_DSN_SECRET, HOSTED_ZONE_ID, HOSTED_ZONE_NAME, API_HOST_NAME, WEB_HOST_NAME, ORIGIN_HOST_NAME,
 # WEB_ORIGINS, GOOGLE_CLIENT_ID, APPLE_CLIENT_ID and, in production only, POSTHOG_PROJECT_KEY,
 # POSTHOG_PROJECT_ID, POSTHOG_API_KEY_SECRET and POSTHOG_RELAY_HOST_NAME (all four or none), and
-# METABASE_HOST_NAME, METABASE_GOOGLE_CLIENT_ID and METABASE_GOOGLE_SECRET_NAME (all three or none)
-# with the optional METABASE_STAFF_DOMAIN.
+# METABASE_HOST_NAME, METABASE_GOOGLE_CLIENT_ID, METABASE_GOOGLE_SECRET_NAME and METABASE_ADMIN_EMAIL
+# (all four or none) with the optional METABASE_STAFF_EMAILS and METABASE_STAFF_DOMAIN. Nothing here
+# prints a value: the addresses reach the template only as hashes.
 set -euo pipefail
 
 ENVIRONMENT="${1:?usage: deploy.sh <staging|production> <image tag>}"
@@ -31,6 +32,7 @@ for pair in "alertEmail=${ALERT_EMAIL:-}" "sentryDsnSecret=${SENTRY_DSN_SECRET:-
   "postHogRelayHostName=${POSTHOG_RELAY_HOST_NAME:-}" \
   "metabaseHostName=${METABASE_HOST_NAME:-}" "metabaseGoogleClientId=${METABASE_GOOGLE_CLIENT_ID:-}" \
   "metabaseGoogleSecretName=${METABASE_GOOGLE_SECRET_NAME:-}" \
+  "metabaseAdminEmail=${METABASE_ADMIN_EMAIL:-}" "metabaseStaffEmails=${METABASE_STAFF_EMAILS:-}" \
   "metabaseStaffDomain=${METABASE_STAFF_DOMAIN:-}"; do
   [ -n "${pair#*=}" ] && CONTEXT+=(-c "$pair")
 done
@@ -91,6 +93,9 @@ API_URL="$(output "$APP_STACK" ApiUrl)"
 WEB_URL="$(output "$APP_STACK" WebUrl)"
 echo "== deployed $TAG to $ENVIRONMENT: web $WEB_URL, API $API_URL"
 METABASE_URL="$(output "$APP_STACK" MetabaseUrl)"
-if [ "$METABASE_URL" != "null" ]; then echo "== Metabase: $METABASE_URL"; fi
+if [ "$METABASE_URL" != "null" ]; then
+  echo "== Metabase: $METABASE_URL"
+  echo "== the Google client's redirect URI for the staff gate: $(output "$APP_STACK" MetabaseGoogleRedirectUri)"
+fi
 # The GitHub environment links to the web app; the API URL is a second output for the summary.
 if [ -n "${GITHUB_OUTPUT:-}" ]; then printf 'url=%s\napi_url=%s\n' "$WEB_URL" "$API_URL" >> "$GITHUB_OUTPUT"; fi

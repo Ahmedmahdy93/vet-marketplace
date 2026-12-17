@@ -8,6 +8,7 @@ import { DataStack } from '../src/data-stack.js';
 import { DbMigrateStack } from '../src/db-migrate-stack.js';
 import { EdgeStack } from '../src/edge-stack.js';
 import { NetworkStack } from '../src/network-stack.js';
+import { STAFF_GATE_SOURCE, staffEmailHash } from '../src/staff-gate.js';
 
 const env = { account: '123456789012', region: 'eu-north-1' };
 
@@ -822,6 +823,8 @@ describe('the staging stacks', () => {
       metabaseHostName: 'dashboards.example.com',
       metabaseGoogleClientId: '123456789012-abcdefghijklmnop.apps.googleusercontent.com',
       metabaseGoogleSecretName: 'vet/production/metabase-google-client-secret',
+      metabaseAdminEmail: 'Owner@Example.com',
+      metabaseStaffEmails: 'analyst@example.org, desk@example.org analyst@example.org',
       metabaseStaffDomain: 'staff.example.com',
     };
     const production = synth({ ...PRODUCTION_DOMAIN, ...METABASE_CONTEXT }, 'production');
@@ -920,28 +923,28 @@ describe('the staging stacks', () => {
       ).toEqual([]);
     });
 
-    it('lets only signed-in Google accounts of the staff domain reach Metabase, and only through the load balancer', () => {
+    it("lets only the staff gate's Google accounts reach Metabase, and only through the load balancer", () => {
       production.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::ListenerRule', {
         Priority: 12,
         Conditions: [
           { Field: 'host-header', HostHeaderConfig: { Values: ['dashboards.example.com'] } },
         ],
         Actions: [
-          Match.objectLike({
-            Type: 'authenticate-oidc',
+          {
+            Type: 'authenticate-cognito',
             Order: 1,
-            AuthenticateOidcConfig: Match.objectLike({
-              Issuer: 'https://accounts.google.com',
-              ClientId: METABASE_CONTEXT.metabaseGoogleClientId,
-              // A dynamic reference: the template never holds the client secret.
-              ClientSecret:
-                '{{resolve:secretsmanager:vet/production/metabase-google-client-secret:SecretString:::}}',
+            AuthenticateCognitoConfig: {
+              UserPoolArn: { 'Fn::GetAtt': [Match.stringLikeRegexp('^StaffUserPool'), 'Arn'] },
+              UserPoolClientId: { Ref: Match.stringLikeRegexp('^StaffUserPoolMetabaseGate') },
+              UserPoolDomain: { Ref: Match.stringLikeRegexp('^StaffUserPoolStaffSignIn') },
               Scope: 'openid email',
               OnUnauthenticatedRequest: 'authenticate',
-              AuthenticationRequestExtraParams: { hd: 'staff.example.com' },
+              // Straight on to Google, past Cognito's own page.
+              AuthenticationRequestExtraParams: { identity_provider: 'Google' },
+              SessionCookieName: 'vet-staff-sign-in',
               SessionTimeout: 43200,
-            }),
-          }),
+            },
+          },
           Match.objectLike({
             Type: 'forward',
             Order: 2,
@@ -949,6 +952,81 @@ describe('the staging stacks', () => {
           }),
         ],
       });
+      // Google is the only way in; nobody signs up or keeps a password.
+      production.app.hasResourceProperties('AWS::Cognito::UserPool', {
+        UserPoolName: 'vet-production-staff',
+        UserPoolTier: 'LITE',
+        AdminCreateUserConfig: { AllowAdminCreateUserOnly: true },
+        LambdaConfig: {
+          PreSignUp: { 'Fn::GetAtt': [Match.stringLikeRegexp('^StaffGate'), 'Arn'] },
+          PreTokenGeneration: { 'Fn::GetAtt': [Match.stringLikeRegexp('^StaffGate'), 'Arn'] },
+        },
+      });
+      production.app.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', {
+        ProviderName: 'Google',
+        ProviderType: 'Google',
+        ProviderDetails: {
+          client_id: METABASE_CONTEXT.metabaseGoogleClientId,
+          // A dynamic reference: the template never holds the client secret.
+          client_secret:
+            '{{resolve:secretsmanager:vet/production/metabase-google-client-secret:SecretString:::}}',
+          authorize_scopes: 'openid email',
+        },
+        AttributeMapping: { email: 'email', email_verified: 'email_verified' },
+      });
+      production.app.hasResourceProperties('AWS::Cognito::UserPoolClient', {
+        GenerateSecret: true,
+        AllowedOAuthFlows: ['code'],
+        AllowedOAuthScopes: ['openid', 'email'],
+        CallbackURLs: ['https://dashboards.example.com/oauth2/idpresponse'],
+        SupportedIdentityProviders: ['Google'],
+      });
+      production.app.hasResourceProperties('AWS::Cognito::UserPoolDomain', {
+        Domain: Match.stringLikeRegexp('^vet-production-staff-[0-9a-f]{8}$'),
+      });
+      expect(JSON.stringify(production.app.findOutputs('MetabaseGoogleRedirectUri'))).toMatch(
+        /\.auth\.eu-north-1\.amazoncognito\.com\/oauth2\/idpresponse/u,
+      );
+      // The gate is the source in src/staff-gate.ts, with the owner and the staff as hashes, once each.
+      production.app.hasResourceProperties('AWS::Lambda::Function', {
+        FunctionName: 'vet-production-staff-gate',
+        Runtime: 'nodejs26.x',
+        Architectures: ['arm64'],
+        Handler: 'index.handler',
+        Code: { ZipFile: STAFF_GATE_SOURCE },
+        Environment: {
+          Variables: {
+            STAFF_EMAIL_SHA256: ['owner@example.com', 'analyst@example.org', 'desk@example.org']
+              .map(staffEmailHash)
+              .join(','),
+            STAFF_DOMAIN: 'staff.example.com',
+          },
+        },
+      });
+      production.app.hasResourceProperties('AWS::Logs::LogGroup', {
+        LogGroupName: '/vet/production/staff-gate',
+      });
+      // No address reaches the template.
+      expect(JSON.stringify(production.app.toJSON())).not.toMatch(
+        /owner@example\.com|analyst@example\.org|desk@example\.org/iu,
+      );
+      // Until the staff have a Workspace domain, the owner and the listed staff are all who pass.
+      const ownerOnly = synth(
+        {
+          ...PRODUCTION_DOMAIN,
+          ...METABASE_CONTEXT,
+          metabaseStaffEmails: '',
+          metabaseStaffDomain: '',
+        },
+        'production',
+      );
+      ownerOnly.app.hasResourceProperties('AWS::Lambda::Function', {
+        FunctionName: 'vet-production-staff-gate',
+        Environment: { Variables: { STAFF_EMAIL_SHA256: staffEmailHash('owner@example.com') } },
+      });
+      expect(environmentOf(ownerOnly.app, 'vet-production-metabase')).not.toHaveProperty(
+        'MB_GOOGLE_AUTH_AUTO_CREATE_ACCOUNTS_DOMAIN',
+      );
       production.app.hasResourceProperties('AWS::ElasticLoadBalancingV2::TargetGroup', {
         HealthCheckPath: '/api/health',
       });
@@ -1002,7 +1080,7 @@ describe('the staging stacks', () => {
       }
     });
 
-    it('wants its three values together, production, a domain and a secret name', () => {
+    it('wants its four values together in production, with a domain, a secret name and addresses', () => {
       const config = (name: EnvironmentName, context: Record<string, string>) =>
         environmentConfig(name, new App({ context }).node);
       expect(() =>
@@ -1011,6 +1089,9 @@ describe('the staging stacks', () => {
           metabaseHostName: METABASE_CONTEXT.metabaseHostName,
         }),
       ).toThrow(/go together/u);
+      expect(() =>
+        config('production', { ...PRODUCTION_DOMAIN, ...METABASE_CONTEXT, metabaseAdminEmail: '' }),
+      ).toThrow(/metabaseAdminEmail go together/u);
       expect(() => config('staging', { ...DOMAIN_CONTEXT, ...METABASE_CONTEXT })).toThrow(
         /Only production runs Metabase/u,
       );
@@ -1036,12 +1117,54 @@ describe('the staging stacks', () => {
           metabaseHostName: 'api.example.com',
         }),
       ).toThrow(/differ/u);
+      // A wrong address is refused without repeating it, since the deploy's log shows the message.
+      for (const [key, value, message, given] of [
+        ['metabaseAdminEmail', 'boss at example.com', /is one email address/u, 'boss'],
+        ['metabaseAdminEmail', 'boss@example.com,b@example.com', /is one email/u, 'boss'],
+        ['metabaseStaffEmails', 'analyst@example.org, someone', /lists email/u, 'someone'],
+      ] as const) {
+        let error: unknown;
+        try {
+          config('production', { ...PRODUCTION_DOMAIN, ...METABASE_CONTEXT, [key]: value });
+        } catch (thrown) {
+          error = thrown;
+        }
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toMatch(message);
+        expect((error as Error).message).not.toContain(given);
+      }
+      const tooMany = Array.from({ length: 51 }, (_, index) => `staff${String(index)}@example.org`);
+      expect(() =>
+        config('production', {
+          ...PRODUCTION_DOMAIN,
+          ...METABASE_CONTEXT,
+          metabaseStaffEmails: tooMany.join(','),
+        }),
+      ).toThrow(/at most 50 addresses; set metabaseStaffDomain/u);
+      // Lowercased, once each, and the owner is not listed twice.
+      expect(
+        config('production', {
+          ...PRODUCTION_DOMAIN,
+          ...METABASE_CONTEXT,
+          metabaseStaffEmails: ' Desk@Example.org;owner@example.com\nanalyst@example.org ',
+        }).metabase,
+      ).toMatchObject({
+        adminEmail: 'owner@example.com',
+        staffEmails: ['desk@example.org', 'analyst@example.org'],
+      });
       const withoutDomain = config('production', {
         ...PRODUCTION_DOMAIN,
         ...METABASE_CONTEXT,
         metabaseStaffDomain: '',
       }).metabase;
       expect(withoutDomain?.staffDomain).toBeUndefined();
+      const ownerOnly = config('production', {
+        ...PRODUCTION_DOMAIN,
+        ...METABASE_CONTEXT,
+        metabaseStaffEmails: '',
+        metabaseStaffDomain: '',
+      }).metabase;
+      expect(ownerOnly).toMatchObject({ adminEmail: 'owner@example.com', staffEmails: [] });
       expect(config('production', PRODUCTION_DOMAIN).metabase).toBeUndefined();
       expect(config('production', PRODUCTION_DOMAIN).database.readReplica).toBe(true);
       expect(config('staging', DOMAIN_CONTEXT).database.readReplica).toBe(false);

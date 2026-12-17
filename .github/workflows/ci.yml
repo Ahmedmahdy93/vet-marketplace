@@ -346,11 +346,16 @@ jobs:
       POSTHOG_RELAY_HOST_NAME: ${{ vars.POSTHOG_RELAY_HOST_NAME }}
       # Production only: Metabase's host name, the Google OAuth client staff sign in with (its id
       # is public), the name of the Secrets Manager secret with its client secret (never the secret
-      # itself) and, optionally, the staff's Google Workspace domain.
+      # itself) and, optionally, the staff's Google Workspace domain, which the gate then admits.
       METABASE_HOST_NAME: ${{ vars.METABASE_HOST_NAME }}
       METABASE_GOOGLE_CLIENT_ID: ${{ vars.METABASE_GOOGLE_CLIENT_ID }}
       METABASE_GOOGLE_SECRET_NAME: ${{ vars.METABASE_GOOGLE_SECRET_NAME }}
       METABASE_STAFF_DOMAIN: ${{ vars.METABASE_STAFF_DOMAIN }}
+      # The staff gate's addresses: the owner's Google address (always admitted, kept the Metabase
+      # admin) and the other staff's, separated by commas or spaces. Secrets, though not secret,
+      # so that the log masks them; the template receives them as hashes.
+      METABASE_ADMIN_EMAIL: ${{ secrets.METABASE_ADMIN_EMAIL }}
+      METABASE_STAFF_EMAILS: ${{ secrets.METABASE_STAFF_EMAILS }}
     steps:
       - uses: actions/checkout@v7
         with:

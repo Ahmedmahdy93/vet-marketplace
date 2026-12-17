@@ -1,10 +1,14 @@
+import { createHash } from 'node:crypto';
 import {
   aws_certificatemanager as acm,
   aws_cloudwatch as cloudwatch,
   aws_cloudwatch_actions as cloudwatchActions,
+  aws_cognito as cognito,
   aws_ecr as ecr,
   aws_ecs as ecs,
   aws_elasticloadbalancingv2 as elbv2,
+  aws_elasticloadbalancingv2_actions as elbv2Actions,
+  aws_lambda as lambda,
   aws_logs as logs,
   aws_route53 as route53,
   aws_route53_targets as targets,
@@ -28,6 +32,7 @@ import type { DataStack } from './data-stack.js';
 import { runtimePlatform } from './db-migrate-stack.js';
 import type { NetworkStack } from './network-stack.js';
 import { logRetention } from './retention.js';
+import { STAFF_GATE_SOURCE, staffEmailHash } from './staff-gate.js';
 
 export interface AppStackProps extends StackProps {
   readonly config: EnvironmentConfig;
@@ -50,14 +55,6 @@ const METABASE_SIZE: ServiceSize = { cpu: 1024, memoryMiB: 2048, desiredCount: 1
 /** The CA bundle the upstream Metabase image keeps (apps/metabase/Dockerfile). */
 const METABASE_RDS_CA = '/app/certs/rds-combined-ca-bundle.pem';
 
-/** Google's OpenID Connect endpoints, from https://accounts.google.com/.well-known/openid-configuration. */
-const GOOGLE_OIDC = {
-  issuer: 'https://accounts.google.com',
-  authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth',
-  tokenEndpoint: 'https://oauth2.googleapis.com/token',
-  userInfoEndpoint: 'https://openidconnect.googleapis.com/v1/userinfo',
-} as const;
-
 /**
  * The running services: the API and the web app behind one load balancer, and the worker from the
  * API's image, every service with the ECS circuit breaker rolling a bad deploy back. The load
@@ -66,8 +63,8 @@ const GOOGLE_OIDC = {
  * and reaches the load balancer on its own origin name; the web app calls the API on that name
  * too, so its calls skip the edge, and `/v1/*` under it goes to the API. Everything a process
  * needs arrives as environment variables; secrets are injected by ECS from Secrets Manager, and
- * the web app has none. In production Metabase runs here too, on its own host name behind a
- * staff sign-in at the load balancer.
+ * the web app has none. In production Metabase runs here too, on its own host name behind the
+ * staff gate at the load balancer.
  */
 export class AppStack extends Stack {
   readonly apiService: ecs.FargateService;
@@ -472,11 +469,10 @@ export class AppStack extends Stack {
    * Metabase for the owner metrics (architecture doc, "Analytics" and "Infrastructure"): one task
    * in the app subnets with a security group that admits only the load balancer, its settings in
    * the `metabase` database on the primary (verify-full TLS), its own keys and the `metabase`
-   * role's password from Secrets Manager. The load balancer answers its host name only after a
-   * Google sign-in (authenticate-oidc; with a staff domain Google offers only that domain's
-   * accounts), and Metabase asks for its own sign-in after that. Its telemetry, update checks,
-   * public links, X-rays and AI features are off. The questions and the dashboard come from
-   * apps/metabase, provisioned through an ECS Exec port forward (apps/metabase/README.md).
+   * role's password from Secrets Manager. The load balancer answers its host name only after the
+   * staff gate (`staffGate`), and Metabase asks for its own sign-in after that. Its telemetry,
+   * update checks, public links, X-rays and AI features are off. The questions and the dashboard
+   * come from apps/metabase, provisioned through an ECS Exec port forward (apps/metabase/README.md).
    */
   private metabase(
     config: EnvironmentConfig,
@@ -574,24 +570,107 @@ export class AppStack extends Stack {
         unhealthyThresholdCount: 5,
       },
     });
+    const gate = this.staffGate(config, metabase);
     listener.addAction('Metabase', {
       priority: 12,
       conditions: [elbv2.ListenerCondition.hostHeaders([metabase.hostName])],
-      action: elbv2.ListenerAction.authenticateOidc({
-        ...GOOGLE_OIDC,
-        clientId: metabase.googleClientId,
-        // A dynamic reference: CloudFormation reads the secret at deploy time, the template never holds it.
-        clientSecret: SecretValue.secretsManager(metabase.googleClientSecretName),
+      action: new elbv2Actions.AuthenticateCognitoAction({
+        userPool: gate.userPool,
+        userPoolClient: gate.client,
+        userPoolDomain: gate.domain,
         scope: 'openid email',
         sessionCookieName: 'vet-staff-sign-in',
         sessionTimeout: Duration.hours(12),
         onUnauthenticatedRequest: elbv2.UnauthenticatedAction.AUTHENTICATE,
-        ...(metabase.staffDomain !== undefined && {
-          authenticationRequestExtraParams: { hd: metabase.staffDomain },
-        }),
+        // Straight on to Google: Cognito's own sign-in page never shows.
+        authenticationRequestExtraParams: { identity_provider: 'Google' },
         next: elbv2.ListenerAction.forward([targets]),
       }),
     });
     return { service, targets };
+  }
+
+  /**
+   * The staff gate in front of Metabase: a Cognito user pool (Lite plan) whose only way in is
+   * Google, and a function (`src/staff-gate.ts`) that Cognito runs before it makes a user of a
+   * Google account and before every sign-in gets its tokens. It admits a checked address that is
+   * the owner's, another listed staff address or, once set, of the staff's Workspace domain; the
+   * addresses travel as SHA-256 hashes. Anyone else gets the load balancer's 401. The pool keeps
+   * no passwords and sends no mail, and nobody signs up to it: a user is a Google account the gate
+   * let through once. Google's client secret is a Secrets Manager dynamic reference, which
+   * CloudFormation resolves at deploy time, so the template never holds it.
+   */
+  private staffGate(
+    config: EnvironmentConfig,
+    metabase: MetabaseConfig,
+  ): {
+    userPool: cognito.UserPool;
+    client: cognito.UserPoolClient;
+    domain: cognito.UserPoolDomain;
+  } {
+    const gate = new lambda.Function(this, 'StaffGate', {
+      functionName: `vet-${config.name}-staff-gate`,
+      description: 'Admits only staff Google accounts to Metabase (apps/infra/src/staff-gate.ts)',
+      runtime: lambda.Runtime.NODEJS_26_X,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'index.handler',
+      code: lambda.Code.fromInline(STAFF_GATE_SOURCE),
+      memorySize: 128,
+      // Cognito waits five seconds for a trigger.
+      timeout: Duration.seconds(5),
+      environment: {
+        STAFF_EMAIL_SHA256: [metabase.adminEmail, ...metabase.staffEmails]
+          .map(staffEmailHash)
+          .join(','),
+        ...(metabase.staffDomain !== undefined && { STAFF_DOMAIN: metabase.staffDomain }),
+      },
+      logGroup: new logs.LogGroup(this, 'StaffGateLogs', {
+        logGroupName: `/vet/${config.name}/staff-gate`,
+        retention: logRetention(config.logRetentionDays),
+        removalPolicy: RemovalPolicy.DESTROY,
+      }),
+    });
+    const userPool = new cognito.UserPool(this, 'StaffUserPool', {
+      userPoolName: `vet-${config.name}-staff`,
+      featurePlan: cognito.FeaturePlan.LITE,
+      selfSignUpEnabled: false,
+      accountRecovery: cognito.AccountRecovery.NONE,
+      lambdaTriggers: { preSignUp: gate, preTokenGeneration: gate },
+      // It holds nothing to keep: the next sign-in makes a staff member's user again.
+      removalPolicy: RemovalPolicy.DESTROY,
+    });
+    const google = new cognito.UserPoolIdentityProviderGoogle(this, 'StaffGoogle', {
+      userPool,
+      clientId: metabase.googleClientId,
+      clientSecretValue: SecretValue.secretsManager(metabase.googleClientSecretName),
+      scopes: ['openid', 'email'],
+      attributeMapping: {
+        email: cognito.ProviderAttribute.GOOGLE_EMAIL,
+        emailVerified: cognito.ProviderAttribute.GOOGLE_EMAIL_VERIFIED,
+      },
+    });
+    // A prefix on Cognito's own domain (no certificate, no DNS record), unique to this host name.
+    const suffix = createHash('sha256').update(metabase.hostName).digest('hex').slice(0, 8);
+    const domain = userPool.addDomain('StaffSignIn', {
+      cognitoDomain: { domainPrefix: `vet-${config.name}-staff-${suffix}` },
+    });
+    const client = userPool.addClient('MetabaseGate', {
+      userPoolClientName: 'metabase-load-balancer',
+      // The load balancer exchanges the code with this secret, which it reads from Cognito itself.
+      generateSecret: true,
+      oAuth: {
+        flows: { authorizationCodeGrant: true },
+        scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],
+        callbackUrls: [`https://${metabase.hostName}/oauth2/idpresponse`],
+      },
+      supportedIdentityProviders: [cognito.UserPoolClientIdentityProvider.GOOGLE],
+      preventUserExistenceErrors: true,
+    });
+    client.node.addDependency(google);
+    new CfnOutput(this, 'MetabaseGoogleRedirectUri', {
+      description: 'An authorized redirect URI of the Google OAuth client staff sign in with',
+      value: `${domain.baseUrl()}/oauth2/idpresponse`,
+    });
+    return { userPool, client, domain };
   }
 }

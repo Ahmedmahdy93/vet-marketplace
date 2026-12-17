@@ -12,7 +12,7 @@ as code and deployed by GitHub Actions. Nothing here is deployed by hand except 
 | `vet-<env>-network`    | VPC with public, app and data subnets, NAT, the security groups, the ECS cluster                                                                                                                                                                                                | `scripts/deploy.sh`                   |
 | `vet-<env>-data`       | RDS PostgreSQL 18 (in production with a read replica for reports), ElastiCache Redis (noeviction, TLS, auth token), the uploads bucket, secrets, the alerts topic and database alarms                                                                                           | `scripts/deploy.sh`                   |
 | `vet-<env>-db-migrate` | The `db-bootstrap` and `db-migrate` Fargate task definitions for the current image tag                                                                                                                                                                                          | `scripts/deploy.sh`, before migrating |
-| `vet-<env>-app`        | The API, web and worker services with the circuit breaker, one load balancer that sends the API host name (or `/v1/*` without a domain) to the API and everything else to the web app, plus alarms; in production Metabase behind a Google sign-in                              | `scripts/deploy.sh`, after migrating  |
+| `vet-<env>-app`        | The API, web and worker services with the circuit breaker, one load balancer that sends the API host name (or `/v1/*` without a domain) to the API and everything else to the web app, plus alarms; in production Metabase behind the staff gate (Google sign-in)               | `scripts/deploy.sh`, after migrating  |
 | `vet-<env>-edge`       | In `us-east-1`, once the environment has host names: CloudFront in front of the load balancer and the product images, the web firewall (WAF) with its log group, the public certificate and the public DNS records; in production the PostHog relay and Metabase's distribution | `scripts/deploy.sh`, last             |
 
 Secrets live in Secrets Manager under `vet/<env>/…` and reach a process only as an environment
@@ -127,34 +127,57 @@ Optional, whenever ready:
 - Metabase (production only, with host names; what staff read there is in
   `apps/metabase/README.md`). Production always has the read replica `vet-production-replica`
   (same size as the database, one zone, an alarm when it is five minutes behind): the API and the
-  worker read store reports there (`DB_REPORTING_HOST`) and Metabase reads it too. Metabase itself
-  needs:
+  worker read store reports there (`DB_REPORTING_HOST`) and Metabase reads it too. Nobody reaches
+  Metabase without passing the staff gate: the load balancer signs people in with Google through
+  a Cognito user pool, and a small function lets through only your own address, the other
+  addresses you list and, once you set one, the addresses of your staff's Google Workspace
+  domain, each only if Google has checked it. Everyone else gets the load balancer's 401 page.
+  Metabase needs:
   1. A host name in the zone, such as `metabase.example.com`.
-  2. A Google OAuth client in a Google Cloud project of your staff's Google Workspace. Set the
-     OAuth consent screen's user type to **Internal**: then only that Workspace's accounts can
-     sign in. (With "External", any Google account passes the load balancer's sign-in and
-     Metabase's own password or Google sign-in is the only lock left.) Create an OAuth client ID of
-     type "Web application" with the authorized JavaScript origin `https://<host name>` (for
-     Metabase's own Google button) and the authorized redirect URI
-     `https://<host name>/oauth2/idpresponse` (for the load balancer).
+  2. A Google OAuth client. In a Google Cloud project, set up the OAuth consent screen with the
+     user type **External** (personal Google accounts such as Gmail addresses can sign in; the
+     gate decides who passes) and the publishing status **In production** (`openid` and `email`
+     need no Google review; while it says Testing, only the test users listed there get through
+     Google). Create an OAuth client ID of type "Web application" with the authorized JavaScript
+     origin `https://<host name>`, for Metabase's own Google button. Its redirect URI comes from
+     the first deploy (step 6).
   3. Its client secret in Secrets Manager in the Region, as a plain string:
      `aws secretsmanager create-secret --name vet/production/metabase-google-client-secret --secret-string '<client secret>'`.
   4. The repository variables `METABASE_HOST_NAME`, `METABASE_GOOGLE_CLIENT_ID` (the client id,
-     `…apps.googleusercontent.com`), `METABASE_GOOGLE_SECRET_NAME` (the secret's name, never the
-     secret) and, optionally, `METABASE_STAFF_DOMAIN` (the Workspace's domain: Google's page then
-     offers only its accounts, and Metabase makes an account, without admin rights, for anyone
-     of that domain at the first sign-in). If the account stack was deployed before
-     `vet/metabase` existed, run its `cdk deploy vet-account` line again first, or the images job
-     cannot push the Metabase image.
+     `…apps.googleusercontent.com`) and `METABASE_GOOGLE_SECRET_NAME` (the secret's name, never
+     the secret). If the account stack was deployed before `vet/metabase` existed, run its
+     `cdk deploy vet-account` line again first, or the images job cannot push the Metabase image.
+  5. The Actions secrets (repository secrets, or secrets of the `production` environment)
+     `METABASE_ADMIN_EMAIL`, your own Google address, which the gate always lets through and
+     provisioning keeps a Metabase administrator, and, if others need Metabase,
+     `METABASE_STAFF_EMAILS`, their Google addresses separated by commas or spaces (50 at most).
+     They are secrets only so that the deploy's log hides them, and GitHub never shows a secret
+     again, so keep your own copy of the list. The stacks receive SHA-256 hashes of the
+     addresses, never the addresses (a hash still lets anyone who can read the template check an
+     address they guess).
+  6. The next production deploy starts Metabase (one ARM task, 1 vCPU and 2 GB, in its own
+     security group that only the load balancer reaches; its settings live in the `metabase`
+     database on the primary, over verified TLS), adds the gate in front of it (12-hour session)
+     and gives the host name its own distribution (no caching, no web firewall: the firewall's
+     rules would block the SQL that questions send). Its summary prints `== Metabase:
+https://<host name>` and the gate's redirect URI
+     (`https://vet-production-staff-<8 characters>.auth.<region>.amazoncognito.com/oauth2/idpresponse`):
+     add that URI to the OAuth client's authorized redirect URIs (signing in fails until then).
+     Then open Metabase's address, sign in with Google as yourself and finish Metabase's setup
+     with the same address: the first person through creates the admin account. Then load the
+     owner metrics as `apps/metabase/README.md` ("Production") describes.
 
-  The next production deploy starts Metabase (one ARM task, 1 vCPU and 2 GB, in its own security
-  group that only the load balancer reaches; its settings live in the `metabase` database on the
-  primary, over verified TLS), adds the load balancer rule that signs people in with Google before
-  anything reaches Metabase (12-hour session) and gives the host name its own distribution (no
-  caching, no web firewall: the firewall's rules would block the SQL that questions send). The
-  deploy's summary prints `== Metabase: https://<host name>`. Right after it, open that address,
-  sign in with Google and finish Metabase's setup: the first person through creates the admin
-  account. Then load the owner metrics as `apps/metabase/README.md` ("Production") describes.
+  Adding someone: put their Google address in `METABASE_STAFF_EMAILS`, deploy production and
+  invite them in Metabase (`apps/metabase/README.md`, "Who signs in"). Removing someone:
+  deactivate them in Metabase at once, then take them off the list and deploy; the gate refuses
+  them from their next sign-in, and a gate session they already hold lasts up to 12 hours.
+
+  Moving to Google Workspace later: set the repository variable `METABASE_STAFF_DOMAIN` (such as
+  `example.com`) and deploy production. The gate then lets through every checked address of that
+  domain without a list, and Metabase makes an account, without admin rights, at the first
+  sign-in of anyone in it. `METABASE_ADMIN_EMAIL` stays your way in, whether it is a Workspace
+  address or a personal one. Keep the consent screen External while anyone you rely on signs in
+  with a personal account: "Internal" lets only the Workspace's own accounts through Google.
 
 - Docker Hub sign-in: every image CI pulls comes from ECR Public's mirrors (Docker's official
   images, LocalStack's and Liquibase's own), except Metabase, which is published only on Docker
