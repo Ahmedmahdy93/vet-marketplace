@@ -42,7 +42,10 @@ export default async function OrganizationLayout({ children, params }: Organizat
             </AlertDescription>
           </Alert>
         )}
-        <OrganizationNav organizationId={organization.id} />
+        <OrganizationNav
+          organizationId={organization.id}
+          verifiable={organization.buyerType !== 'consumer'}
+        />
       </div>
       <div className="mt-6 space-y-6 print:mt-0">{children}</div>
     </div>

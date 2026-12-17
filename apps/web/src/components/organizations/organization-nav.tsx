@@ -15,9 +15,16 @@ const ITEMS = [
   { sub: '/claims', key: 'claims' },
   { sub: '/addresses', key: 'addresses' },
   { sub: '/members', key: 'members' },
+  { sub: '/verification', key: 'verification' },
 ] as const;
 
-export function OrganizationNav({ organizationId }: { organizationId: string }) {
+interface OrganizationNavProps {
+  organizationId: string;
+  /** Consumers are never verified, so their organizations have no verification tab. */
+  verifiable: boolean;
+}
+
+export function OrganizationNav({ organizationId, verifiable }: OrganizationNavProps) {
   const t = useTranslations('organizations.nav');
   const pathname = usePathname();
   const bar = useRef<HTMLElement>(null);
@@ -25,7 +32,7 @@ export function OrganizationNav({ organizationId }: { organizationId: string }) 
   return (
     <nav ref={bar} aria-label={t('overview')} className="mt-4 -mx-4 overflow-x-auto px-4">
       <ul className="flex w-max min-w-full gap-1 border-b">
-        {ITEMS.map(({ sub, key }) => {
+        {ITEMS.filter(({ key }) => verifiable || key !== 'verification').map(({ sub, key }) => {
           const href = organizationPath(organizationId, sub);
           const current = sub === '' ? pathname === href : pathname.startsWith(href);
           return (

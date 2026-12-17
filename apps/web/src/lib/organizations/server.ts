@@ -5,12 +5,15 @@ import type { Locale } from '@/i18n/routing';
 import { orSignIn, signedInApi } from '@/lib/account/server';
 import { isApiError, unwrap } from '@/lib/api/problem';
 import type { components } from '@/lib/api/schema';
+import { serverApi } from '@/lib/api/server';
 import { organizationPath } from './forms';
 
 export type Organization = components['schemas']['Organization'];
 export type Address = components['schemas']['Address'];
 export type Member = components['schemas']['Member'];
 export type Invite = components['schemas']['Invite'];
+export type Verification = components['schemas']['Verification'];
+export type VerificationDocument = components['schemas']['VerificationDocument'];
 
 const pathParams = (organizationId: string) => ({ params: { path: { organizationId } } });
 
@@ -68,5 +71,48 @@ export async function loadInvites(locale: Locale, organizationId: string): Promi
   );
   return invites;
 }
+
+/** Where verification stands, with every step so far; any member reads it. */
+export async function loadVerification(
+  locale: Locale,
+  organizationId: string,
+): Promise<Verification> {
+  const path = organizationPath(organizationId, '/verification');
+  const api = await signedInApi(locale, path);
+  return orSignIn(
+    locale,
+    path,
+    unwrap(api.GET('/v1/organizations/{organizationId}/verification', pathParams(organizationId))),
+  );
+}
+
+/** The papers attached for verification; any member reads them, owners add and remove them. */
+export async function loadDocuments(
+  locale: Locale,
+  organizationId: string,
+): Promise<VerificationDocument[]> {
+  const path = organizationPath(organizationId, '/verification');
+  const api = await signedInApi(locale, path);
+  const { documents } = await orSignIn(
+    locale,
+    path,
+    unwrap(api.GET('/v1/organizations/{organizationId}/documents', pathParams(organizationId))),
+  );
+  return documents;
+}
+
+/**
+ * Whether the `buyer_verification` switch is on: owners ask for verification only then, while
+ * the status, the papers and the steps stay readable. An API that does not answer hides the asking.
+ */
+export const buyerVerificationEnabled = cache(async (locale: Locale): Promise<boolean> => {
+  try {
+    const api = await serverApi({ lang: locale });
+    const { data } = await api.GET('/v1/features');
+    return data?.buyer_verification === true;
+  } catch {
+    return false;
+  }
+});
 
 export { loadRegions, type Region } from '@/lib/region/server';

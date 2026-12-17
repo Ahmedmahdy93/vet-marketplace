@@ -12,19 +12,12 @@ import { decideVerification } from '@/lib/admin/actions';
 import { adminPath } from '@/lib/admin/forms';
 import { loadVerificationReview } from '@/lib/admin/server';
 import { fallbackMessageKey } from '@/lib/api/problem';
+import { documentTypeName } from '@/lib/organizations/forms';
 
 interface PageProps {
   params: Promise<{ locale: string; organizationId: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
-
-/** Common upload types by their usual names; anything else shows its media type. */
-const TYPE_NAMES: Record<string, string> = {
-  'application/pdf': 'PDF',
-  'image/jpeg': 'JPEG',
-  'image/png': 'PNG',
-  'image/webp': 'WebP',
-};
 
 const MEBIBYTE = 1_048_576;
 
@@ -110,7 +103,7 @@ export default async function VerificationReviewPage({ params, searchParams }: P
                     <p className="text-body">{t(`kinds.${document.kind}`)}</p>
                     <p className="text-caption text-muted-foreground">
                       {t('documentMeta', {
-                        type: TYPE_NAMES[document.contentType] ?? document.contentType,
+                        type: documentTypeName(document.contentType),
                         size: size(document.sizeBytes),
                         date: format.dateTime(new Date(document.createdAt), 'short'),
                       })}
