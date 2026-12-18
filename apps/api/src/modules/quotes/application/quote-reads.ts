@@ -24,6 +24,7 @@ import type {
   QuoteProductRecord,
   QuotesRepository,
 } from './ports.js';
+import { survivorsOf } from './survivors.js';
 
 export interface ProductName {
   readonly name: string;
@@ -220,9 +221,11 @@ export class QuoteReads {
       this.repo.linesOf([quote]).then((map) => map.get(quote.id) ?? []),
     ]);
     const productIds = items.map((item) => item.productId);
+    // A product merged since the request: the store's offer moved to the product that stays.
+    const survivors = await survivorsOf(this.products, productIds);
     const [names, passing] = await Promise.all([
       this.names(productIds, language),
-      this.offers.forProducts(productIds, request.regionCode),
+      this.offers.forProducts([...new Set(survivors.values())], request.regionCode),
     ]);
     const own = new Map(
       passing
@@ -230,7 +233,7 @@ export class QuoteReads {
         .map((offer) => [offer.offer.productId, offer]),
     );
     const priced = items.flatMap((item) => {
-      const offer = own.get(item.productId);
+      const offer = own.get(survivors.get(item.productId) ?? item.productId);
       return offer === undefined ? [] : [{ item, offer }];
     });
     const checks = await this.offers.check(

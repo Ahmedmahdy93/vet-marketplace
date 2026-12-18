@@ -36,7 +36,8 @@ export interface VerificationDecisionInput {
  * `buyer_verification` switch). An owner of a clinic, pet shop or farm asks once documents are
  * attached; staff approve, or reject with a reason, and a rejected buyer may ask again. Every step
  * is a row of `verification_changes`; approval publishes `organizations.BuyerVerified`, which the
- * checkout rule for regulated products will read. `isVerified` is the interface for other modules.
+ * checkout rule for regulated products will read. `isVerified` and `awaitsVerification` are the
+ * interface for other modules.
  */
 export class BuyerVerification {
   constructor(
@@ -52,6 +53,18 @@ export class BuyerVerification {
   async isVerified(organizationId: string): Promise<boolean> {
     const organization = await this.organizations.findById(organizationId);
     return organization?.verificationStatus === 'verified';
+  }
+
+  /**
+   * For other modules, while the `buyer_verification` switch is on: whether the organization must
+   * be verified before it orders or asks for prices. Only a clinic, pet shop or farm waits for
+   * staff; a consumer is never verified (422 `organizations.consumer_not_verifiable`), so it never
+   * waits, and an unknown organization is left to the caller's own checks.
+   */
+  async awaitsVerification(organizationId: string): Promise<boolean> {
+    const organization = await this.organizations.findById(organizationId);
+    if (organization === undefined || organization.buyerType === 'consumer') return false;
+    return organization.verificationStatus !== 'verified';
   }
 
   /** 404 `common.not_found` for an unknown organization. */

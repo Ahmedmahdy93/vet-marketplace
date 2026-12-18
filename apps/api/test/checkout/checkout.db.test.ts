@@ -984,6 +984,18 @@ describe('checkout: carts, the re-check, one order per seller, idempotency keys'
       );
       expect(refused.status).toBe(403);
       expect((refused.body as ProblemBody).code).toBe('checkout.buyer_not_verified');
+
+      // A consumer is never verified, so it orders as it is.
+      const createdHome = await request(server())
+        .post('/v1/organizations')
+        .set(bearer(farmOwner))
+        .send({ name: 'بيت سارة', buyerType: 'consumer' });
+      expect(createdHome.status, JSON.stringify(createdHome.body)).toBe(201);
+      const home = createdHome.body as { id: string };
+      await address(farmOwner, home.id, 'EG-C');
+      expect((await add(farmOwner, nileAmoxi.id, 1, home.id)).status).toBe(200);
+      const homeCart = await getCart(farmOwner, home.id);
+      expect(homeCart.issues.map((item) => item.code)).not.toContain('checkout.buyer_not_verified');
     } finally {
       const off = await request(server())
         .put('/v1/admin/features/buyer_verification')

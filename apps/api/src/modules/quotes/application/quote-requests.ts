@@ -132,8 +132,8 @@ export class QuoteRequests {
   }
 
   /**
-   * The buyer closes the request: the quotes still waiting are cancelled (each store hears of it)
-   * and the request closes. `version` is the request's as read: it grows with every step on its
+   * The buyer closes the request: the quotes still waiting are cancelled (each store hears of it),
+   * those whose time already ran out expire, and the request closes. `version` is the request's as read: it grows with every step on its
    * quotes, so a store's answer the buyer has not seen yet answers 409 `common.version_conflict`.
    */
   async cancel(
@@ -152,20 +152,14 @@ export class QuoteRequests {
       if (request.status !== 'open') throw new DomainError('quotes.request_not_open');
       let quotes = locked.quotes;
       for (const quote of locked.quotes.filter(isOpen)) {
-        const cancelled = await this.steps.move(
+        const closed = await this.steps.cancel(
           request,
           quote,
-          {
-            status: 'cancelled',
-            closedAt: now,
-            closedBy: actor.userId,
-            cancelledBecause: 'request_cancelled',
-          },
-          'QuoteCancelled',
-          { cancelledBecause: 'request_cancelled' },
+          'request_cancelled',
+          actor.userId,
           now,
         );
-        quotes = withQuote(quotes, cancelled);
+        quotes = withQuote(quotes, closed);
       }
       return this.steps.closeIfSettled(request, quotes, now);
     });

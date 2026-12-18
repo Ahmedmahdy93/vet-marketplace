@@ -343,5 +343,13 @@ describe('organizations: buyer verification', () => {
     const buyerVerification = app.get(BuyerVerification);
     expect(await buyerVerification.isVerified(clinic.id)).toBe(true);
     expect(await buyerVerification.isVerified(household.id)).toBe(false);
+    // Checkout and quotes wait only for a business: a consumer is never verified, so never waits.
+    expect(await buyerVerification.awaitsVerification(clinic.id)).toBe(false);
+    expect(await buyerVerification.awaitsVerification(household.id)).toBe(false);
+    await master(
+      "update organizations.organizations set verification_status = 'rejected' where id = $1",
+      [clinic.id],
+    );
+    expect(await buyerVerification.awaitsVerification(clinic.id)).toBe(true);
   });
 });

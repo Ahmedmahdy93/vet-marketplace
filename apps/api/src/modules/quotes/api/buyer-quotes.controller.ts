@@ -48,7 +48,7 @@ export class BuyerQuotesController {
   @ApiOperation({
     summary: 'Ask stores for a price',
     description:
-      "Asks up to 5 stores for a price on up to 20 products for one of the organization's addresses; each store gets a quote to answer within 7 days and is told. 403 platform.feature_disabled while quotes are switched off, 403 quotes.buyer_not_verified while buyer verification is on and the organization is not verified, 422 common.validation_failed listing every problem by pointer: quotes.duplicate_item, quotes.duplicate_seller, quotes.unknown_address, quotes.unknown_product (not a published product), quotes.seller_not_available (no offer on the products delivering to the address).",
+      "Asks up to 5 stores for a price on up to 20 products for one of the organization's addresses; each store gets a quote to answer within 7 days and is told. 403 platform.feature_disabled while quotes are switched off, 403 quotes.buyer_not_verified while buyer verification is on and the organization is a business not verified yet (consumers never wait), 422 common.validation_failed listing every problem by pointer: quotes.duplicate_item, quotes.duplicate_seller, quotes.unknown_address, quotes.unknown_product (not a published product), quotes.seller_not_available (no offer on the products delivering to the address).",
   })
   @ApiCreatedResponse({ description: 'The request.', standardSchema: QuoteRequestResponse })
   async create(

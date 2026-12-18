@@ -4,7 +4,6 @@ import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import { uuidv7 } from '../../../shared/ids/uuidv7.js';
 import type { PlacedOrder } from '../../orders/index.js';
 import {
-  isDue,
   isOpen,
   orderUnitPrice,
   type PaymentMethod,
@@ -84,7 +83,7 @@ export class QuoteAcceptance {
     return this.uow.run(async () => {
       const { request, quotes, quote } = await this.steps.lockFor(quoteId, ownedBy(actor));
       this.steps.expect(quote, input.version, ['submitted']);
-      if (isDue(quote, request, now)) throw new DomainError('quotes.quote_expired');
+      this.steps.expectNotDue(quote, request, now);
       await this.buyers.assertMayBuy(actor.organizationId);
       const address = await this.organizations.address(actor.organizationId, request.addressId);
       if (address?.regionCode !== request.regionCode) {
@@ -209,20 +208,14 @@ export class QuoteAcceptance {
       let latest = withQuote(quotes, accepted);
       if (input.closeOtherQuotes) {
         for (const other of latest.filter(isOpen)) {
-          const cancelled = await this.steps.move(
+          const closed = await this.steps.cancel(
             request,
             other,
-            {
-              status: 'cancelled',
-              closedAt: now,
-              closedBy: actor.userId,
-              cancelledBecause: 'another_quote_accepted',
-            },
-            'QuoteCancelled',
-            { cancelledBecause: 'another_quote_accepted' },
+            'another_quote_accepted',
+            actor.userId,
             now,
           );
-          latest = withQuote(latest, cancelled);
+          latest = withQuote(latest, closed);
         }
       }
       await this.steps.closeIfSettled(request, latest, now);
@@ -254,6 +247,7 @@ export class QuoteAcceptance {
     return this.uow.run(async () => {
       const { request, quotes, quote } = await this.steps.lockFor(quoteId, ownedBy(actor));
       this.steps.expect(quote, input.version, ['submitted']);
+      this.steps.expectNotDue(quote, request, now);
       const reason = input.reason ?? null;
       const rejected = await this.steps.move(
         request,

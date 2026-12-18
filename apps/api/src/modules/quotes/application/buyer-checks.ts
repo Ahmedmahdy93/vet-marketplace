@@ -19,7 +19,10 @@ export class BuyerChecks {
     return this.switches.assertEnabled('quotes');
   }
 
-  /** The organization may buy: not blocked by staff, and verified while verification is on. */
+  /**
+   * The organization may buy: not blocked by staff, and, while verification is on, verified unless
+   * it is a consumer, which is never verified.
+   */
   async assertMayBuy(organizationId: string): Promise<void> {
     await this.standing.assertMayOrder(organizationId);
     await this.assertVerified(organizationId);
@@ -27,7 +30,7 @@ export class BuyerChecks {
 
   private async assertVerified(organizationId: string): Promise<void> {
     if (!(await this.switches.isEnabled('buyer_verification'))) return;
-    if (!(await this.verification.isVerified(organizationId))) {
+    if (await this.verification.awaitsVerification(organizationId)) {
       throw new DomainError('quotes.buyer_not_verified');
     }
   }

@@ -128,7 +128,7 @@ export interface CartSummary {
 export interface CartContext {
   /** False when the cart has no delivery address. */
   readonly hasAddress: boolean;
-  /** True when buyer verification is on and the organization is not verified. */
+  /** True when buyer verification is on and the organization is a business not verified yet. */
   readonly verificationRequired: boolean;
   /** True when staff blocked the organization from buying. */
   readonly organizationBlocked: boolean;

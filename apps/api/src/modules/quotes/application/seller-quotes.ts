@@ -4,14 +4,14 @@ import { Money } from '@vet/money';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import {
   hasPiastres,
-  isDue,
   isValidUntilAllowed,
   MAX_VALIDITY_DAYS,
   type Quote,
   totalsOf,
 } from '../domain/quote.js';
-import type { OfferSource, QuotesRepository, SwitchCheck } from './ports.js';
+import type { OfferSource, ProductSource, QuotesRepository, SwitchCheck } from './ports.js';
 import { type QuoteSteps, withQuote } from './quote-steps.js';
+import { survivorsOf } from './survivors.js';
 
 /** A member of the store's team acting for it. */
 export interface SellerActor {
@@ -52,6 +52,7 @@ export class SellerQuotes {
     private readonly repo: QuotesRepository,
     private readonly steps: QuoteSteps,
     private readonly offers: OfferSource,
+    private readonly products: ProductSource,
     private readonly switches: SwitchCheck,
     private readonly uow: UnitOfWork,
   ) {}
@@ -66,11 +67,7 @@ export class SellerQuotes {
     return this.uow.run(async () => {
       const { request, quote } = await this.steps.lockFor(quoteId, ownedBy(actor));
       this.steps.expect(quote, input.version, ['requested', 'submitted']);
-      if (isDue(quote, request, now)) {
-        throw new DomainError(
-          quote.status === 'requested' ? 'quotes.answer_window_closed' : 'quotes.quote_expired',
-        );
-      }
+      this.steps.expectNotDue(quote, request, now);
       const problems: DomainErrorItem[] = [];
       if (!isValidUntilAllowed(input.validUntil, now)) {
         problems.push({
@@ -102,18 +99,25 @@ export class SellerQuotes {
         return { line, index, item, quantity: line.quantity ?? item?.quantity ?? 1 };
       });
 
-      // Each line's offer: the store's own, on the item's product, selling to the governorate.
-      const checks = await this.offers.check(
-        lines.map(({ line, quantity }) => ({ offerId: line.offerId, quantity })),
-        request.regionCode,
-      );
+      // Each line's offer: the store's own, on the item's product (or the product it was merged
+      // into since, where the offer moved), selling to the governorate.
+      const [checks, survivors] = await Promise.all([
+        this.offers.check(
+          lines.map(({ line, quantity }) => ({ offerId: line.offerId, quantity })),
+          request.regionCode,
+        ),
+        survivorsOf(
+          this.products,
+          items.map((item) => item.productId),
+        ),
+      ]);
       const listPrices = new Map<number, Money>();
       lines.forEach(({ line, index, item }, at) => {
         const check = checks[at];
         if (item === undefined || check === undefined) return;
         const usable =
           check.offer?.sellerId === actor.sellerId &&
-          check.offer.productId === item.productId &&
+          check.offer.productId === (survivors.get(item.productId) ?? item.productId) &&
           check.unitPrice !== undefined &&
           !check.problems.some(
             (problem) =>
@@ -197,6 +201,7 @@ export class SellerQuotes {
     return this.uow.run(async () => {
       const { request, quotes, quote } = await this.steps.lockFor(quoteId, ownedBy(actor));
       this.steps.expect(quote, input.version, ['requested']);
+      this.steps.expectNotDue(quote, request, now);
       const reason = input.reason ?? null;
       const declined = await this.steps.move(
         request,
@@ -221,6 +226,7 @@ export class SellerQuotes {
     return this.uow.run(async () => {
       const { request, quotes, quote } = await this.steps.lockFor(quoteId, ownedBy(actor));
       this.steps.expect(quote, input.version, ['submitted']);
+      this.steps.expectNotDue(quote, request, now);
       const withdrawn = await this.steps.move(
         request,
         quote,

@@ -155,6 +155,8 @@ export interface QuoteProductRecord {
   readonly id: string;
   readonly status: string;
   readonly deletedAt: Date | null;
+  /** The product it was merged into, once a duplicate. */
+  readonly mergedIntoId: string | null;
   readonly packQuantity: number | null;
   readonly packUnitCode: string | null;
   readonly translations: readonly {
@@ -184,7 +186,8 @@ export interface OrganizationSource {
 
 /** Organizations' buyer verification, bound to `BuyerVerification`. */
 export interface VerificationCheck {
-  isVerified(organizationId: string): Promise<boolean>;
+  /** While the switch is on: a business not verified yet; a consumer never waits. */
+  awaitsVerification(organizationId: string): Promise<boolean>;
 }
 
 /** Organizations' staff blocks, bound to `OrganizationStanding`. */
