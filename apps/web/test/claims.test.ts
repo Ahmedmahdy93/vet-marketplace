@@ -25,6 +25,7 @@ const SELLER = '0193b0a0-2345-7abc-8def-0123456789ab';
 const ORDER = '0193b0a0-3456-7abc-8def-0123456789ab';
 const LINE = '0193b0a0-4567-7abc-8def-0123456789ab';
 const OTHER_LINE = '0193b0a0-5678-7abc-8def-0123456789ab';
+const CLOSED_AT = '2027-01-20T10:00:00.000Z';
 const CLAIM = '0193b0a0-6789-7abc-9def-0123456789ab';
 const PHOTO = '0193b0a0-789a-7abc-9def-0123456789ab';
 
@@ -113,7 +114,9 @@ describe('packs a new claim may name', () => {
     status: 'open' | 'resolved' | 'disputed' | 'closed' | 'withdrawn',
     resolution: 'refund' | 'replace' | 'rejected' | null = null,
     orderLineId = LINE,
-  ) => ({ orderLineId, quantity, status, resolution });
+    // A claim reads closed once its answer stands; it is recorded closed when the job comes by.
+    closedAt: string | null = status === 'closed' || status === 'withdrawn' ? CLOSED_AT : null,
+  ) => ({ orderLineId, quantity, status, resolution, closedAt });
 
   it('are those bought less those of claims in progress or that gave something', () => {
     expect(claimablePacks(10, [], LINE)).toBe(10);
@@ -146,6 +149,14 @@ describe('packs a new claim may name', () => {
     expect(claimInProgress([claim(1, 'closed', 'refund'), claim(1, 'withdrawn')], LINE)).toBe(
       false,
     );
+  });
+
+  it('wait for an answer that stood until the job records it closed, as the API does', () => {
+    const standing = claim(4, 'closed', 'rejected', LINE, null);
+    expect(claimInProgress([standing], LINE)).toBe(true);
+    expect(claimablePacks(10, [standing], LINE)).toBe(6);
+    expect(claimInProgress([{ ...standing, closedAt: CLOSED_AT }], LINE)).toBe(false);
+    expect(claimablePacks(10, [{ ...standing, closedAt: CLOSED_AT }], LINE)).toBe(10);
   });
 });
 

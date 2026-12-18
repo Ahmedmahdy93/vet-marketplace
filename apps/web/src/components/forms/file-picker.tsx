@@ -57,7 +57,13 @@ export function FilePicker({
   const upload = async (picked: File): Promise<PickedFile | string> => {
     if (!types.includes(picked.type)) return t('wrongType');
     if (picked.size > maxBytes) return t('tooLarge', { size });
-    const requested = await requestUpload(picked.type, picked.size);
+    let requested: UploadRequest;
+    try {
+      requested = await requestUpload(picked.type, picked.size);
+    } catch {
+      // The Server Action itself failed (the connection dropped, a new release): no slot.
+      return t('uploadFailed');
+    }
     if (!requested.ok) return problemMessage(requested.problem);
     const { policy } = requested;
     const body = new FormData();
