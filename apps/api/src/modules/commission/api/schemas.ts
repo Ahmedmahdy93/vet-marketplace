@@ -226,7 +226,10 @@ export const AdjustmentResponse = z
     carriedFromStatementId: z.uuid().nullable().meta({
       description: 'For credit carried in: the statement it was carried out of.',
     }),
-    recordedBy: z.uuid().nullable().meta({ description: 'The admin who set a correction.' }),
+    recordedBy: z.uuid().nullable().optional().meta({
+      description:
+        'Staff only: the admin who set a correction (names from GET /v1/admin/users); null for the system.',
+    }),
     recordedAt: moment.meta({
       description: "The statement of this month, or the seller's next one, takes it.",
     }),
@@ -254,7 +257,9 @@ export const SettlementPaymentResponse = z
       description: 'The reversal that took this payment back; null while it stands.',
     }),
     reason: z.string().nullable().meta({ description: 'Why a reversal was needed.' }),
-    recordedBy: z.uuid(),
+    recordedBy: z.uuid().optional().meta({
+      description: 'Staff only: the admin who recorded it (names from GET /v1/admin/users).',
+    }),
     createdAt: moment,
   })
   .meta({ id: 'SettlementPayment' });

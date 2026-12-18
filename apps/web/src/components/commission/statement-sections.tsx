@@ -418,7 +418,9 @@ export function StatementPayments({
                 payment.reversesPaymentId === null
                   ? undefined
                   : byId.get(payment.reversesPaymentId);
-              const recordedBy = names?.get(payment.recordedBy);
+              // Only staff read who recorded it.
+              const recordedBy =
+                payment.recordedBy === undefined ? undefined : names?.get(payment.recordedBy);
               return (
                 <li key={payment.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
                   <div className="flex flex-wrap items-start justify-between gap-3">

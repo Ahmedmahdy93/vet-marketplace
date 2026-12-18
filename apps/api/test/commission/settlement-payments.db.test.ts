@@ -458,8 +458,10 @@ describe('settling statements: claim credits, corrections, payments and the over
       .post(`/v1/admin/statements/${statementId}/payments/${paymentId}/reverse`)
       .set(bearer(who))
       .send(body);
-  const correct = (body: object, who = admin) =>
-    request(server()).post('/v1/admin/statement-adjustments').set(bearer(who)).send(body);
+  const correct = (body: object, who = admin, key: string | null = randomUUID()) => {
+    const call = request(server()).post('/v1/admin/statement-adjustments').set(bearer(who));
+    return (key === null ? call : call.set('Idempotency-Key', key)).send(body);
+  };
 
   const sellerStatus = (sellerId: string) =>
     master<{ status: string }>('select status from sellers.sellers where id = $1', [sellerId]);
@@ -714,10 +716,11 @@ describe('settling statements: claim credits, corrections, payments and the over
           refundAmount: '180.00',
           commissionPercent: '5.00',
         },
-        recordedBy: null,
         statementId: null,
       }),
     ]);
+    // Which admin recorded a step is for staff only.
+    expect((mine.body as PageBody<AdjustmentBody>).items[0]).not.toHaveProperty('recordedBy');
     expect(
       (
         await request(server())
@@ -729,7 +732,9 @@ describe('settling statements: claim credits, corrections, payments and the over
       .get(`/v1/admin/statement-adjustments?sellerId=${nile.id}&kind=claim_refund`)
       .set(bearer(ops));
     expect(staffView.status).toBe(200);
-    expect((staffView.body as PageBody<AdjustmentBody>).items).toHaveLength(1);
+    expect((staffView.body as PageBody<AdjustmentBody>).items).toEqual([
+      expect.objectContaining({ kind: 'claim_refund', recordedBy: null }),
+    ]);
     expect(
       (await request(server()).get('/v1/admin/statement-adjustments').set(bearer(nileOwner)))
         .status,
@@ -738,9 +743,24 @@ describe('settling statements: claim credits, corrections, payments and the over
 
   it('takes corrections from admins only, in whole piastres, never for the own store', async () => {
     const reason = 'Commission on the December delivery fees was missed';
-    const added = await correct({ sellerId: nile.id, amount: '25', reason });
+    const key = randomUUID();
+    const added = await correct({ sellerId: nile.id, amount: '25', reason }, admin, key);
     expect(added.status, JSON.stringify(added.body)).toBe(201);
     correction = added.body as AdjustmentBody;
+    // A second click with the same key records nothing more; a key is required.
+    const replayed = await correct({ sellerId: nile.id, amount: '25', reason }, admin, key);
+    expect(replayed.status).toBe(201);
+    expect(replayed.headers['idempotent-replayed']).toBe('true');
+    expect((replayed.body as AdjustmentBody).id).toBe(correction.id);
+    const keyless = await correct({ sellerId: nile.id, amount: '25', reason }, admin, null);
+    expect(keyless.status).toBe(400);
+    expect((keyless.body as ProblemBody).code).toBe('common.idempotency_key_missing');
+    expect(
+      await master(
+        "select id from commission.statement_adjustments where seller_id = $1 and kind = 'correction'",
+        [nile.id],
+      ),
+    ).toHaveLength(1);
     expect(correction).toMatchObject({
       sellerId: nile.id,
       kind: 'correction',
@@ -1048,12 +1068,17 @@ describe('settling statements: claim credits, corrections, payments and the over
       'settlement.payment_reversed',
     ]);
 
-    // The store's team reads what it paid.
+    // The store's team reads what it paid, without which admin recorded it.
     const read = await request(server())
       .get(`/v1/sellers/${nile.id}/statements/${nileStatement.id}`)
       .set(bearer(nileOwner));
     expect(read.status).toBe(200);
-    expect((read.body as StatementDetailBody).payments).toHaveLength(3);
+    const readBody = read.body as StatementDetailBody;
+    expect(readBody.payments).toHaveLength(3);
+    for (const payment of readBody.payments) expect(payment).not.toHaveProperty('recordedBy');
+    for (const adjustment of readBody.adjustments) {
+      expect(adjustment).not.toHaveProperty('recordedBy');
+    }
   });
 
   it('suspends a store with an overdue statement and reinstates it once paid', async () => {

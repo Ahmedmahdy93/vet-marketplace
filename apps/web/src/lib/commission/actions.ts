@@ -220,7 +220,10 @@ export async function reverseSettlementPayment(
   return { status: 'success' };
 }
 
-/** A correction for a store's next statement: negative credits it, positive charges it. */
+/**
+ * A correction for a store's next statement: negative credits it, positive charges it. The form
+ * carries its own Idempotency-Key, so a second click records the correction once.
+ */
 export async function recordCorrection(
   locale: string,
   sellerId: string,
@@ -229,10 +232,16 @@ export async function recordCorrection(
 ): Promise<FormStatus<CorrectionValues>> {
   const lang = asLocale(locale);
   const values = textValues(formData, ['amount', 'reason'] as const);
+  const key = formData.get('idempotencyKey');
   try {
     const api = await serverApi({ lang });
     await unwrap(
-      api.POST('/v1/admin/statement-adjustments', { body: correctionBody(sellerId, values) }),
+      api.POST('/v1/admin/statement-adjustments', {
+        params: {
+          header: { 'Idempotency-Key': isIdempotencyKey(key) ? key : crypto.randomUUID() },
+        },
+        body: correctionBody(sellerId, values),
+      }),
     );
   } catch (error) {
     return failed(error, values);

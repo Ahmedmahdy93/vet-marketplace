@@ -168,7 +168,10 @@ export default async function SellerCommissionPage({ params }: PageProps) {
             </Link>
           </p>
           {editable && !seller.isPlatform && (
-            <CorrectionForm action={recordCorrection.bind(null, locale, seller.id)} />
+            <CorrectionForm
+              idempotencyKey={crypto.randomUUID()}
+              action={recordCorrection.bind(null, locale, seller.id)}
+            />
           )}
         </CardContent>
       </Card>
