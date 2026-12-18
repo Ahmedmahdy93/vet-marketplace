@@ -9,7 +9,8 @@
  * @typedef {{
  *   id: number;
  *   email: string;
- *   common_name?: string | null;
+ *   first_name?: string | null;
+ *   last_name?: string | null;
  *   is_superuser: boolean;
  *   is_active: boolean;
  * }} User
@@ -30,8 +31,8 @@ export function isEmailAddress(email) {
  * the owner signs in with Google, which Metabase matches by address), reactivates it when
  * deactivated and makes it an administrator when it is not one. Metabase takes a deactivated
  * account out of its groups, so a reactivated account is made an administrator again. Answers the
- * account's id, what changed and the names of the other active administrators, so that each run
- * shows who else holds the keys; it never takes anyone's rights away.
+ * account's id, what changed and the names of the other active administrators (never their
+ * addresses), so that each run shows who else holds the keys; it never takes anyone's rights away.
  *
  * @param {Api} api
  * @param {string} email
@@ -64,9 +65,23 @@ export async function ensureAdmin(api, email) {
   }
   const otherAdmins = listOf(await api.get('/api/user'))
     .filter((other) => other.is_superuser && other.is_active && other.id !== user.id)
-    .map((other) => other.common_name ?? `account ${String(other.id)}`)
+    .map(nameOf)
     .sort((a, b) => a.localeCompare(b));
   return { id: user.id, change, otherAdmins };
+}
+
+/**
+ * How the run names an administrator: the name they gave, else `account <id>`. Never Metabase's
+ * `common_name`, which is the address while no name is set, so the output carries no address.
+ *
+ * @param {User} user
+ */
+function nameOf(user) {
+  const name = [user.first_name, user.last_name]
+    .map((part) => (part ?? '').trim())
+    .filter((part) => part !== '')
+    .join(' ');
+  return name === '' || name.includes('@') ? `account ${String(user.id)}` : name;
 }
 
 /** Metabase answers its user list as `{ data }`. @param {any} answer @returns {User[]} */

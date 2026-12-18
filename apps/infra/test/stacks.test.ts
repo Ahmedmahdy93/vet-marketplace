@@ -961,6 +961,8 @@ describe('the staging stacks', () => {
           PreSignUp: { 'Fn::GetAtt': [Match.stringLikeRegexp('^StaffGate'), 'Arn'] },
           PreTokenGeneration: { 'Fn::GetAtt': [Match.stringLikeRegexp('^StaffGate'), 'Arn'] },
         },
+        // Google's hd claim, which the gate wants for a Workspace domain; written at every sign-in.
+        Schema: [{ Name: 'hd', AttributeDataType: 'String', Mutable: true }],
       });
       production.app.hasResourceProperties('AWS::Cognito::UserPoolIdentityProvider', {
         ProviderName: 'Google',
@@ -972,7 +974,11 @@ describe('the staging stacks', () => {
             '{{resolve:secretsmanager:vet/production/metabase-google-client-secret:SecretString:::}}',
           authorize_scopes: 'openid email',
         },
-        AttributeMapping: { email: 'email', email_verified: 'email_verified' },
+        AttributeMapping: {
+          email: 'email',
+          email_verified: 'email_verified',
+          'custom:hd': 'hd',
+        },
       });
       production.app.hasResourceProperties('AWS::Cognito::UserPoolClient', {
         GenerateSecret: true,

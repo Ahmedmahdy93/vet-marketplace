@@ -2,13 +2,15 @@
 /**
  * The few calls of Metabase's REST API that provisioning needs, signed with an API key or a
  * session. Errors carry the method, path, status and Metabase's own message, never a request body
- * (a database connection carries its password).
+ * (a database connection carries its password) or a query string (a search names the address it
+ * looks for).
  */
 
 export class MetabaseError extends Error {
   /** @param {string} method @param {string} path @param {number} status @param {string} detail */
   constructor(method, path, status, detail) {
-    super(`Metabase answered ${String(status)} to ${method} ${path}: ${detail}`);
+    const [route = path] = path.split('?');
+    super(`Metabase answered ${String(status)} to ${method} ${route}: ${detail}`);
     this.name = 'MetabaseError';
     this.status = status;
   }

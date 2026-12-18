@@ -129,9 +129,10 @@ Optional, whenever ready:
   (same size as the database, one zone, an alarm when it is five minutes behind): the API and the
   worker read store reports there (`DB_REPORTING_HOST`) and Metabase reads it too. Nobody reaches
   Metabase without passing the staff gate: the load balancer signs people in with Google through
-  a Cognito user pool, and a small function lets through only your own address, the other
-  addresses you list and, once you set one, the addresses of your staff's Google Workspace
-  domain, each only if Google has checked it. Everyone else gets the load balancer's 401 page.
+  a Cognito user pool, and a small function lets through only your own address and the other
+  addresses you list, each only if Google has checked it, and, once you set one, the accounts
+  your staff's Google Workspace manages for its domain. Everyone else gets the load balancer's
+  401 page.
   Metabase needs:
   1. A host name in the zone, such as `metabase.example.com`.
   2. A Google OAuth client. In a Google Cloud project, set up the OAuth consent screen with the
@@ -151,10 +152,12 @@ Optional, whenever ready:
      `METABASE_ADMIN_EMAIL`, your own Google address, which the gate always lets through and
      provisioning keeps a Metabase administrator, and, if others need Metabase,
      `METABASE_STAFF_EMAILS`, their Google addresses separated by commas or spaces (50 at most).
-     They are secrets only so that the deploy's log hides them, and GitHub never shows a secret
-     again, so keep your own copy of the list. The stacks receive SHA-256 hashes of the
+     The addresses are secrets only so that the deploy's log hides them, and GitHub never shows
+     a secret again, so keep your own copy of the list. The stacks receive SHA-256 hashes of the
      addresses, never the addresses (a hash still lets anyone who can read the template check an
-     address they guess).
+     address they guess). Add `METABASE_STAFF_EMAILS` (and later `METABASE_STAFF_DOMAIN`) only
+     once you have finished Metabase's setup in step 6: until then, the first person through
+     makes Metabase's administrator account.
   6. The next production deploy starts Metabase (one ARM task, 1 vCPU and 2 GB, in its own
      security group that only the load balancer reaches; its settings live in the `metabase`
      database on the primary, over verified TLS), adds the gate in front of it (12-hour session)
@@ -169,15 +172,21 @@ https://<host name>` and the gate's redirect URI
 
   Adding someone: put their Google address in `METABASE_STAFF_EMAILS`, deploy production and
   invite them in Metabase (`apps/metabase/README.md`, "Who signs in"). Removing someone:
-  deactivate them in Metabase at once, then take them off the list and deploy; the gate refuses
-  them from their next sign-in, and a gate session they already hold lasts up to 12 hours.
+  deactivate them in Metabase first, which ends their Metabase sessions at once, then take them
+  off the list and deploy; the gate refuses them from their next sign-in, and a gate session they
+  already hold lasts up to 12 hours.
 
   Moving to Google Workspace later: set the repository variable `METABASE_STAFF_DOMAIN` (such as
-  `example.com`) and deploy production. The gate then lets through every checked address of that
-  domain without a list, and Metabase makes an account, without admin rights, at the first
-  sign-in of anyone in it. `METABASE_ADMIN_EMAIL` stays your way in, whether it is a Workspace
-  address or a personal one. Keep the consent screen External while anyone you rely on signs in
-  with a personal account: "Internal" lets only the Workspace's own accounts through Google.
+  `example.com`, the domain of the staff's Workspace addresses) and deploy production. The gate
+  then lets through, without a list, every account that the Workspace manages for that domain:
+  Google names the domain in such an account's `hd` claim, which Cognito copies into the
+  attribute `custom:hd` at each sign-in. An address at the domain is not enough, since anyone may
+  make a personal Google account on one (a former employee's stays checked). Try it with one
+  Workspace account after the deploy; if the gate refuses it, list the addresses meanwhile.
+  Metabase makes an account, without admin rights, at the first sign-in of anyone in it.
+  `METABASE_ADMIN_EMAIL` stays your way in, whether it is a Workspace address or a personal one.
+  Keep the consent screen External while anyone you rely on signs in with a personal account:
+  "Internal" lets only the Workspace's own accounts through Google.
 
 - Docker Hub sign-in: every image CI pulls comes from ECR Public's mirrors (Docker's official
   images, LocalStack's and Liquibase's own), except Metabase, which is published only on Docker

@@ -18,11 +18,12 @@ Metabase signs in to PostgreSQL as the `metabase` role (bootstrap changeset
 - In production it reads the read replica, like the store reports.
 
 The views are the metrics of `apps/api/src/modules/README.md` ("Analytics"): `seller_daily`,
-`platform_daily`, `commission_monthly`, `settlements`, `product_sales_daily`, `region_sales_daily`,
+`platform_daily`, `commission_monthly`, `settlements`, `product_sales_daily`, `sales_lines` (one row
+per order line, to count each order once across products or categories), `region_sales_daily`,
 `order_outcomes_daily`, `claims_daily`, `buyer_months`, `buyer_retention`, `reorder_rate_monthly`,
 `product_views_daily`, `search_terms_daily` and `revenue_by_channel_monthly`, plus three that give
 names (Arabic first, then English): `seller_labels`, `product_labels` (with `survivor_id`, the
-product a merged duplicate went into) and `category_labels`. Governorates stay ISO codes
+product a merged duplicate went into, followed to the end of the chain) and `category_labels`. Governorates stay ISO codes
 (`EG-C` is Cairo, `EG-ALX` Alexandria).
 
 A new analytics view gets `GRANT SELECT ON analytics.<view> TO metabase` in its own changeset.
@@ -101,10 +102,12 @@ Everyone uses Metabase's "Sign in with Google" button; nobody needs a Metabase p
   adds the person in Metabase (Admin settings, People, Invite someone, with their Google address).
   Metabase has no mail server here, so it sends nothing and shows a temporary password: ignore it
   and tell the person to open Metabase's address and sign in with Google.
-- A Google Workspace domain (later, `METABASE_STAFF_DOMAIN`): the gate lets the domain through and
+- A Google Workspace domain (later, `METABASE_STAFF_DOMAIN`): the gate lets through the accounts
+  the Workspace manages for the domain (not a personal Google account on an address there) and
   Metabase makes an account, without admin rights, at a person's first Google sign-in.
-- Someone leaves: deactivate them in Metabase (Admin settings, People) at once, then take them off
-  `METABASE_STAFF_EMAILS` and deploy.
+- Someone leaves: deactivate them in Metabase (Admin settings, People) at once, which ends their
+  Metabase sessions there and then, then take them off `METABASE_STAFF_EMAILS` and deploy (a gate
+  session they already hold lasts up to 12 hours).
 
 Only administrators manage people and connections; give others the "All Users" group only.
 
@@ -164,7 +167,9 @@ release:
 A new version migrates its settings database before it serves, so the old task stops first and
 Metabase is away for a few minutes. Metabase cannot go back to an older version on a migrated
 database: the snapshot is the way back (restore it as a new instance and copy its `metabase`
-database over).
+database over). That holds for a failed deploy too: CloudFormation then rolls the service back
+to the old version, which may not start on the settings the new one migrated; restore the
+snapshot, or put the new version back and deploy again.
 
 ## Keys
 
