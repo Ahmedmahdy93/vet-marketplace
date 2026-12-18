@@ -1,4 +1,5 @@
 import type { DomainEvent } from '../../../shared/events/index.js';
+import { withoutFreeText } from '../domain/archive.js';
 import { SEARCH_PERFORMED, searchCountOf } from '../domain/browsing.js';
 import { isArchived } from '../domain/event-facts.js';
 import type { ArchiveRepository, BrowsingRepository } from './ports.js';
@@ -27,6 +28,7 @@ export class EventInbox {
       return 'counted';
     }
     if (!isArchived(event.type)) return 'not_archived';
-    return (await this.archive.store(event)) ? 'stored' : 'duplicate';
+    const payload = withoutFreeText(event.payload) as DomainEvent['payload'];
+    return (await this.archive.store({ ...event, payload })) ? 'stored' : 'duplicate';
   }
 }

@@ -83,8 +83,11 @@ export interface FactsRepository {
     at: Date,
     sequenceNumber: number,
   ): Promise<boolean>;
-  /** Inserts the statement and its adjustments and marks the lines it billed. */
-  insertStatement(statement: IssuedStatement, sequenceNumber: number): Promise<void>;
+  /**
+   * Inserts the statement and its adjustments and marks the lines it billed; false, changing
+   * nothing, while a line it billed is not projected yet.
+   */
+  insertStatement(statement: IssuedStatement, sequenceNumber: number): Promise<boolean>;
   /** False for a statement not projected yet. */
   applyStatementChange(change: StatementChange, sequenceNumber: number): Promise<boolean>;
   upsertSeller(seller: SellerCopy, sequenceNumber: number): Promise<void>;
@@ -136,6 +139,12 @@ export interface CheckRunsRepository {
   latestRuns(): Promise<readonly ReconciliationRun[]>;
 }
 
+/** What Analytics has seen of a person: when their registration was projected, when erased. */
+export interface UserRegistration {
+  readonly registeredAt: Date | null;
+  readonly erasedAt: Date | null;
+}
+
 /**
  * The browsing counters and first-touch attribution: product views, searches, where people and
  * organizations first came from, and the clean-up of the consumer's processed events.
@@ -150,12 +159,30 @@ export interface BrowsingRepository {
   /** Keeps a person's first touch once; a second registration event changes nothing. */
   insertUserFirstTouch(userId: string, touch: FirstTouch, registeredAt: Date): Promise<void>;
   deleteUserFirstTouch(userId: string): Promise<void>;
-  /** The organization takes its owner's first touch, when the owner has one; once. */
+  /**
+   * The organization takes its owner's first touch, when the owner has one; once. True when it
+   * took one now.
+   */
   copyFirstTouchToOrganization(
     organizationId: string,
     ownerUserId: string,
     createdAt: Date,
-  ): Promise<void>;
+  ): Promise<boolean>;
+  /** Notes that the person's registration was projected; answers the person's record after it. */
+  noteRegistered(userId: string, registeredAt: Date): Promise<UserRegistration>;
+  /** Notes that the person was erased (the first erasure stays). */
+  noteErased(userId: string, erasedAt: Date): Promise<void>;
+  /** What Analytics has seen of the person: undefined before their registration or erasure. */
+  registrationOf(userId: string): Promise<UserRegistration | undefined>;
+  /** The organization waits for its owner's registration to be projected; once. */
+  waitForOwner(organizationId: string, ownerUserId: string, createdAt: Date): Promise<void>;
+  /**
+   * The organizations waiting for the person's registration take the person's first touch, when
+   * there is one, and stop waiting; answers how many took one.
+   */
+  settleWaitsOf(userId: string): Promise<number>;
+  /** Takes the first touch out of the person's archived identity.UserRegistered (erasure). */
+  stripFirstTouch(userId: string): Promise<void>;
   /** Deletes up to `limit` processed-event rows older than `cutoff`; answers how many. */
   deleteProcessedBefore(cutoff: Date, limit: number): Promise<number>;
   /** Deletes the record of flushes older than `cutoff`; answers how many. */
@@ -164,8 +191,13 @@ export interface BrowsingRepository {
 
 /** The PostHog server events waiting, sent or skipped. */
 export interface SinkRepository {
-  /** Queues a server event once per domain event id. */
+  /**
+   * Queues a server event once per domain event id; one for a person already erased is kept as
+   * skipped (erased), so PostHog never hears of them again.
+   */
   queueCapture(capture: SinkCapture): Promise<void>;
+  /** True once Analytics has projected the person's erasure. */
+  isErased(userId: string): Promise<boolean>;
   queueDeletion(deletion: SinkDeletion): Promise<void>;
   /** Skips every pending capture of the person; answers how many. */
   skipPendingOf(distinctId: string, reason: SkipReason): Promise<number>;

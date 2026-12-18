@@ -6,6 +6,7 @@ import type {
   RetryRule,
   SinkRepository,
   SinkStatus,
+  UserRegistration,
 } from '../application/ports.js';
 import type { FlushResult, SearchCount, ViewBatch } from '../domain/browsing.js';
 import type { PendingSinkEvent, SinkCapture, SinkDeletion, SkipReason } from '../domain/sink.js';
@@ -103,8 +104,8 @@ export class KyselyBrowsingRepository implements BrowsingRepository {
     organizationId: string,
     ownerUserId: string,
     createdAt: Date,
-  ): Promise<void> {
-    await this.db.query
+  ): Promise<boolean> {
+    const result = await this.db.query
       .insertInto('organizationFirstTouch')
       .columns(['organizationId', 'source', 'medium', 'campaign', 'referrerDomain', 'createdAt'])
       .expression((eb) =>
@@ -121,7 +122,86 @@ export class KyselyBrowsingRepository implements BrowsingRepository {
           .where('userId', '=', ownerUserId),
       )
       .onConflict((oc) => oc.column('organizationId').doNothing())
+      .executeTakeFirst();
+    return Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+  }
+
+  async noteRegistered(userId: string, registeredAt: Date): Promise<UserRegistration> {
+    return this.db.query
+      .insertInto('userRegistrations')
+      .values({ userId, registeredAt })
+      .onConflict((oc) =>
+        oc.column('userId').doUpdateSet({
+          registeredAt: sql<Date>`coalesce(user_registrations.registered_at, excluded.registered_at)`,
+        }),
+      )
+      .returning(['registeredAt', 'erasedAt'])
+      .executeTakeFirstOrThrow();
+  }
+
+  async noteErased(userId: string, erasedAt: Date): Promise<void> {
+    await this.db.query
+      .insertInto('userRegistrations')
+      .values({ userId, erasedAt })
+      .onConflict((oc) =>
+        oc.column('userId').doUpdateSet({
+          erasedAt: sql<Date>`coalesce(user_registrations.erased_at, excluded.erased_at)`,
+        }),
+      )
       .execute();
+  }
+
+  async registrationOf(userId: string): Promise<UserRegistration | undefined> {
+    return this.db.query
+      .selectFrom('userRegistrations')
+      .select(['registeredAt', 'erasedAt'])
+      .where('userId', '=', userId)
+      .executeTakeFirst();
+  }
+
+  async waitForOwner(organizationId: string, ownerUserId: string, createdAt: Date): Promise<void> {
+    await this.db.query
+      .insertInto('organizationFirstTouchWaits')
+      .values({ organizationId, ownerUserId, createdAt })
+      .onConflict((oc) => oc.column('organizationId').doNothing())
+      .execute();
+  }
+
+  async settleWaitsOf(userId: string): Promise<number> {
+    const copied = await this.db.query
+      .insertInto('organizationFirstTouch')
+      .columns(['organizationId', 'source', 'medium', 'campaign', 'referrerDomain', 'createdAt'])
+      .expression((eb) =>
+        eb
+          .selectFrom('organizationFirstTouchWaits as wait')
+          .innerJoin('userFirstTouch as touch', 'touch.userId', 'wait.ownerUserId')
+          .select([
+            'wait.organizationId',
+            'touch.source',
+            'touch.medium',
+            'touch.campaign',
+            'touch.referrerDomain',
+            'wait.createdAt',
+          ])
+          .where('wait.ownerUserId', '=', userId),
+      )
+      .onConflict((oc) => oc.column('organizationId').doNothing())
+      .executeTakeFirst();
+    await this.db.query
+      .deleteFrom('organizationFirstTouchWaits')
+      .where('ownerUserId', '=', userId)
+      .execute();
+    return Number(copied.numInsertedOrUpdatedRows ?? 0);
+  }
+
+  async stripFirstTouch(userId: string): Promise<void> {
+    await sql`
+      update analytics.domain_events
+         set payload = payload - 'firstTouch'
+       where event_type = 'identity.UserRegistered'
+         and aggregate_id = ${userId}
+         and payload ? 'firstTouch'
+    `.execute(this.db.query);
   }
 
   async deleteProcessedBefore(cutoff: Date, limit: number): Promise<number> {
@@ -149,6 +229,7 @@ export class KyselySinkRepository implements SinkRepository {
   constructor(private readonly db: ModuleDatabase<DB>) {}
 
   async queueCapture(capture: SinkCapture): Promise<void> {
+    const erased = await this.isErased(capture.distinctId);
     await this.db.query
       .insertInto('sinkEvents')
       .values({
@@ -158,9 +239,21 @@ export class KyselySinkRepository implements SinkRepository {
         distinctId: capture.distinctId,
         properties: JSON.stringify(capture.properties),
         occurredAt: capture.occurredAt,
+        ...(erased
+          ? { status: 'skipped', skipReason: 'erased', finishedAt: sql<Date>`now()` }
+          : {}),
       })
       .onConflict((oc) => oc.column('eventId').doNothing())
       .execute();
+  }
+
+  async isErased(userId: string): Promise<boolean> {
+    const row = await this.db.query
+      .selectFrom('userRegistrations')
+      .select('erasedAt')
+      .where('userId', '=', userId)
+      .executeTakeFirst();
+    return row?.erasedAt != null;
   }
 
   async queueDeletion(deletion: SinkDeletion): Promise<void> {

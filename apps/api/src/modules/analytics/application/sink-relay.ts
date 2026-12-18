@@ -26,7 +26,8 @@ export interface SinkRun {
  * The worker job `analytics.sink`, every minute: sends PostHog the server events waiting, oldest
  * first, outside any transaction (architecture doc, "Analytics": the sink asks Identity before
  * each server event). A capture for a person whose latest consent record does not grant analytics
- * is skipped, and so is every row while no sink is configured. A request PostHog refuses fails
+ * is skipped, and so is every row while no sink is configured and every capture of a person
+ * erased since it was queued. A request PostHog refuses fails
  * for good and Sentry hears of it; any other failure counts a try, waits 5 s doubling to 30 min,
  * and ends the run, since PostHog is likely down. The person deletion that follows an erasure
  * needs no consent and retries until it goes through.
@@ -91,6 +92,8 @@ export class SinkRelay {
   ): Promise<SkipReason | undefined> {
     if (!this.sink.enabled) return 'sink_off';
     if (kind === 'delete_person') return undefined;
+    // Erased while the capture waited: PostHog would make the person again.
+    if (await this.rows.isErased(distinctId)) return 'erased';
     return (await this.consent.isGranted(distinctId, 'analytics')) ? undefined : 'no_consent';
   }
 }

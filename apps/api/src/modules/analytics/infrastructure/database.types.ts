@@ -205,6 +205,12 @@ export interface OrganizationFirstTouch {
   source: string | null;
 }
 
+export interface OrganizationFirstTouchWaits {
+  createdAt: Timestamp;
+  organizationId: string;
+  ownerUserId: string;
+}
+
 export interface OutboxEvents {
   actor: Json | null;
   aggregateId: string;
@@ -321,6 +327,17 @@ export interface RevenueByChannelMonthly {
   source: string | null;
 }
 
+export interface SalesLines {
+  categoryId: string | null;
+  day: Timestamp | null;
+  lineTotal: DecimalString | null;
+  orderId: string | null;
+  orderLineId: string | null;
+  productId: string | null;
+  quantity: number | null;
+  sellerId: string | null;
+}
+
 export interface SearchTermCounts {
   day: Timestamp;
   languageCode: string;
@@ -434,6 +451,12 @@ export interface UserFirstTouch {
   userId: string;
 }
 
+export interface UserRegistrations {
+  erasedAt: Timestamp | null;
+  registeredAt: Timestamp | null;
+  userId: string;
+}
+
 export interface ViewFlushes {
   day: Timestamp;
   droppedViews: Int8;
@@ -457,6 +480,7 @@ export interface DB {
   orderLineFacts: OrderLineFacts;
   orderOutcomesDaily: OrderOutcomesDaily;
   organizationFirstTouch: OrganizationFirstTouch;
+  organizationFirstTouchWaits: OrganizationFirstTouchWaits;
   outboxEvents: OutboxEvents;
   platformDaily: PlatformDaily;
   processedEvents: ProcessedEvents;
@@ -470,6 +494,7 @@ export interface DB {
   regionSalesDaily: RegionSalesDaily;
   reorderRateMonthly: ReorderRateMonthly;
   revenueByChannelMonthly: RevenueByChannelMonthly;
+  salesLines: SalesLines;
   searchTermCounts: SearchTermCounts;
   searchTermsDaily: SearchTermsDaily;
   sellerDaily: SellerDaily;
@@ -480,5 +505,6 @@ export interface DB {
   statementAdjustmentFacts: StatementAdjustmentFacts;
   statementFacts: StatementFacts;
   userFirstTouch: UserFirstTouch;
+  userRegistrations: UserRegistrations;
   viewFlushes: ViewFlushes;
 }

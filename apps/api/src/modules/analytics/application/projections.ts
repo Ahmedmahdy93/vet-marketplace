@@ -14,13 +14,16 @@ import type { BrowsingRepository, FactsRepository, SinkRepository } from './port
  * What each archived event changes in the facts and read copies (architecture doc, "Analytics").
  * Applying an event twice changes nothing more: facts are inserted once, a step's time fills only
  * when empty, and statuses and copied names follow the sequence rule, so a replay is always safe.
- * A step of an order, claim or statement Analytics has not seen start throws
- * ProjectionNotReadyError, and the projector tries it again later.
+ * A step of an order, claim or statement Analytics has not seen start, and a statement billing
+ * order lines it has not seen yet, throw ProjectionNotReadyError, and the projector tries it
+ * again later.
  *
  * Registration, checkout and quote events also queue PostHog's server events (one row per domain
  * event, inserted once), a registration keeps the person's first touch and a new organization
- * takes its owner's; an erasure deletes the person's first touch, skips their events still
- * waiting and queues the deletion of their PostHog person.
+ * takes its owner's (waiting for the owner's registration when it comes later); an erasure deletes
+ * the person's first touch, takes it out of the archived registration, skips their events still
+ * waiting and queues the deletion of their PostHog person, and whatever of the person comes after
+ * it is neither kept nor sent.
  */
 export class Projections {
   constructor(
@@ -59,7 +62,11 @@ export class Projections {
         return;
       }
       case 'statement_issued':
-        await this.facts.insertStatement(projection.statement, sequence);
+        if (!(await this.facts.insertStatement(projection.statement, sequence))) {
+          throw new ProjectionNotReadyError(
+            `Statement ${projection.statement.statementId} bills order lines not projected yet`,
+          );
+        }
         return;
       case 'statement_changed':
         if (!(await this.facts.applyStatementChange(projection.change, sequence))) {
@@ -79,9 +86,21 @@ export class Projections {
         return;
       case 'user_registered': {
         const { user } = projection;
-        if (user.firstTouch !== null) {
-          await this.browsing.insertUserFirstTouch(user.userId, user.firstTouch, event.occurredAt);
+        const registration = await this.browsing.noteRegistered(user.userId, event.occurredAt);
+        if (registration.erasedAt === null) {
+          if (user.firstTouch !== null) {
+            await this.browsing.insertUserFirstTouch(
+              user.userId,
+              user.firstTouch,
+              event.occurredAt,
+            );
+          }
+        } else {
+          // Erased before this registration was projected: nothing of it is kept.
+          await this.browsing.stripFirstTouch(user.userId);
         }
+        await this.browsing.settleWaitsOf(user.userId);
+        // Kept as skipped for a person already erased.
         await this.sink.queueCapture({
           eventId: event.eventId,
           event: 'user_registered',
@@ -92,7 +111,10 @@ export class Projections {
         return;
       }
       case 'user_erased':
+        await this.browsing.noteErased(projection.userId, event.occurredAt);
         await this.browsing.deleteUserFirstTouch(projection.userId);
+        await this.browsing.settleWaitsOf(projection.userId);
+        await this.browsing.stripFirstTouch(projection.userId);
         await this.sink.skipPendingOf(projection.userId, 'erased');
         await this.sink.queueDeletion({
           eventId: event.eventId,
@@ -100,13 +122,22 @@ export class Projections {
           occurredAt: event.occurredAt,
         });
         return;
-      case 'organization_created':
-        await this.browsing.copyFirstTouchToOrganization(
+      case 'organization_created': {
+        const copied = await this.browsing.copyFirstTouchToOrganization(
           projection.organizationId,
           projection.ownerUserId,
           event.occurredAt,
         );
+        // The owner's registration is not projected yet: the organization waits for it.
+        if (!copied && (await this.browsing.registrationOf(projection.ownerUserId)) === undefined) {
+          await this.browsing.waitForOwner(
+            projection.organizationId,
+            projection.ownerUserId,
+            event.occurredAt,
+          );
+        }
         return;
+      }
       case 'checkout_completed':
         // A checkout always has a buyer; a system-made one would have nobody to send it for.
         if (projection.actorUserId === null) return;

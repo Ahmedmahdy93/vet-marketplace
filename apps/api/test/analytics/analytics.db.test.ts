@@ -1007,6 +1007,122 @@ describe('analytics: the event archive, the facts, the store reports and the nig
     });
   });
 
+  it('waits to project a statement until every order line it bills is projected', async () => {
+    const [statement] = await master<{ statement_id: string }>(
+      'select statement_id from analytics.statement_facts',
+    );
+    if (statement === undefined) throw new Error('no statement is projected');
+    const billed = () =>
+      master<{ order_line_id: string; statement_id: string | null }>(
+        'select order_line_id, statement_id from analytics.order_line_facts where order_id = $1 order by order_line_id',
+        [nileOrder.id],
+      );
+    const lines = await billed();
+    expect(lines.map((line) => line.statement_id)).toEqual([
+      statement.statement_id,
+      statement.statement_id,
+    ]);
+    // As if the statement reached Analytics before one of the lines it bills: undo both.
+    await master(
+      'update analytics.order_line_facts set statement_id = null where statement_id = $1',
+      [statement.statement_id],
+    );
+    await master('delete from analytics.statement_facts where statement_id = $1', [
+      statement.statement_id,
+    ]);
+    const [missing] = await master<{ row: Record<string, unknown> }>(
+      'select row_to_json(line) as row from analytics.order_line_facts line where order_line_id = $1',
+      [lines[0]?.order_line_id],
+    );
+    await master('delete from analytics.order_line_facts where order_line_id = $1', [
+      lines[0]?.order_line_id,
+    ]);
+    const issuedRow = async () => {
+      const [row] = await master<ArchiveRow>(
+        `select event_id, attempts, last_error, projected_at, null::float8 as wait_seconds
+           from analytics.domain_events
+          where event_type = 'commission.SettlementIssued' and aggregate_id = $1`,
+        [statement.statement_id],
+      );
+      if (row === undefined) throw new Error('the statement is not archived');
+      return row;
+    };
+    await master(
+      'update analytics.domain_events set projected_at = null, attempts = 0, last_error = null, next_attempt_at = now() where event_id = $1',
+      [(await issuedRow()).event_id],
+    );
+
+    expect(await projector.runDue()).toEqual({ projected: 0, failed: 1, skipped: 0 });
+    expect(await issuedRow()).toMatchObject({
+      attempts: 1,
+      projected_at: null,
+      last_error: `ProjectionNotReadyError: Statement ${statement.statement_id} bills order lines not projected yet`,
+    });
+    expect(
+      await master('select 1 from analytics.statement_facts where statement_id = $1', [
+        statement.statement_id,
+      ]),
+    ).toEqual([]);
+
+    // The line arrives; the next try projects the statement and links both lines.
+    await master(
+      'insert into analytics.order_line_facts select * from json_populate_record(null::analytics.order_line_facts, $1::json)',
+      [JSON.stringify(missing?.row)],
+    );
+    await master('update analytics.domain_events set next_attempt_at = now() where event_id = $1', [
+      (await issuedRow()).event_id,
+    ]);
+    expect(await projector.runDue()).toEqual({ projected: 1, failed: 0, skipped: 0 });
+    expect((await billed()).map((line) => line.statement_id)).toEqual([
+      statement.statement_id,
+      statement.statement_id,
+    ]);
+  });
+
+  it('counts a merged duplicate under the product that stays at the end of the chain, each order once', async () => {
+    // Vitamin E went into a product that was itself merged into Amoxicillin later.
+    const middle = randomUUID();
+    await master(
+      "insert into analytics.products (product_id, status, deleted, merged_into_id, source_sequence) values ($1, 'published', true, $2, 1)",
+      [middle, amoxi.id],
+    );
+    await master(
+      'update analytics.products set merged_into_id = $1, deleted = true where product_id = $2',
+      [middle, vitamin.id],
+    );
+    try {
+      const [label] = await master<{ survivor_id: string }>(
+        'select survivor_id from analytics.product_labels where product_id = $1',
+        [vitamin.id],
+      );
+      expect(label?.survivor_id).toBe(amoxi.id);
+      const products = await report(
+        `/v1/sellers/${nile.id}/reports/products`,
+        nileOwner,
+        '?lang=en',
+      );
+      expect(products.status, JSON.stringify(products.body)).toBe(200);
+      // The order with both products counts once: two orders, six packs.
+      expect((products.body as TopProductsBody).products).toEqual([
+        {
+          productId: amoxi.id,
+          name: 'Amoxicillin',
+          language: 'en',
+          orders: 2,
+          quantity: 6,
+          gmv: '412.35',
+          views: 2,
+        },
+      ]);
+    } finally {
+      await master(
+        'update analytics.products set merged_into_id = null, deleted = false where product_id = $1',
+        [vitamin.id],
+      );
+      await master('delete from analytics.products where product_id = $1', [middle]);
+    }
+  });
+
   it('deletes projected events after 25 months and keeps the facts', async () => {
     const retention = app.get(ArchiveRetention);
     const [before] = await master<{ events: number; orders: number }>(

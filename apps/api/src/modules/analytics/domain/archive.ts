@@ -36,3 +36,33 @@ export function retentionCutoff(now: Date): Date {
   cutoff.setUTCMonth(cutoff.getUTCMonth() - RETENTION_MONTHS);
   return cutoff;
 }
+
+/**
+ * Keys of the words people type into an event (reasons, notes, descriptions, messages). No
+ * projection reads them and they may hold a name or a phone number, so the archive never keeps
+ * them, at any depth (an audit entry's before and after included); codes such as `closedReason`
+ * stay.
+ */
+export const FREE_TEXT_KEYS: ReadonlySet<string> = new Set([
+  'reason',
+  'note',
+  'notes',
+  'sellerNote',
+  'resolutionNote',
+  'disputeReason',
+  'rejectionReason',
+  'blockedReason',
+  'description',
+  'message',
+]);
+
+/** `value` without the free text of `FREE_TEXT_KEYS`, as the archive stores a payload. */
+export function withoutFreeText(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutFreeText);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !FREE_TEXT_KEYS.has(key))
+      .map(([key, inner]) => [key, withoutFreeText(inner)]),
+  );
+}
