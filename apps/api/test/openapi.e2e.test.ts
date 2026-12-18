@@ -66,7 +66,8 @@ function operationsOf(document: OpenAPIObject): OperationObject[] {
 }
 
 describe('the committed OpenAPI document', () => {
-  it('matches what the app would generate now', async () => {
+  // Starting the whole app takes a few seconds, more while `pnpm check` runs every package at once.
+  it('matches what the app would generate now', { timeout: 60_000 }, async () => {
     const app = await startApp();
     try {
       const committed: unknown = JSON.parse(await readFile(OPENAPI_FILE, 'utf8'));

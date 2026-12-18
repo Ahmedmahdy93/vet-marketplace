@@ -1866,7 +1866,7 @@ export interface paths {
         put?: never;
         /**
          * Set a correction for a store's next statement
-         * @description A signed amount in whole piastres (negative credits the store, positive charges it) with the reason the store reads; the store's next statement takes it, and VAT applies to it as to the commission. Audited. 404 for an unknown store, 409 commission.own_store_not_billed for the platform's own store, 422 commission.invalid_amount for zero or part of a piastre.
+         * @description A signed amount in whole piastres (negative credits the store, positive charges it) with the reason the store reads; the store's next statement takes it, and VAT applies to it as to the commission. Audited. A click sent twice with the same key records one correction. 404 for an unknown store, 409 commission.own_store_not_billed for the platform's own store, 422 commission.invalid_amount for zero or part of a piastre.
          */
         post: operations["adminAdjustments.correct"];
         delete?: never;
@@ -2920,7 +2920,7 @@ export interface paths {
         put?: never;
         /**
          * Check out the cart
-         * @description Places one order per seller in the cart, in one transaction: every line is checked again for the address (price, tier, seller, delivery, minimum quantity, stock), each seller's part must reach its minimum order value, the stock is held and the cart closes. Any line that fails rolls it all back with 409 checkout.cart_out_of_date, listing every affected line by lineId (or seller by sellerId) as the cart's issues do: read the cart, fix them and send the same key again. 409 checkout.cart_empty for an empty cart (also after a checkout with another key), 403 checkout.buyer_not_verified while buyer verification is on and the organization is not verified, 422 checkout.unknown_address, 422 common.validation_failed with checkout.payment_method_missing or checkout.seller_not_in_cart for the payments.
+         * @description Places one order per seller in the cart, in one transaction: every line is checked again for the address (price, tier, seller, delivery, minimum quantity, stock), each seller's part must reach its minimum order value, the stock is held and the cart closes. Any line that fails rolls it all back with 409 checkout.cart_out_of_date, listing every affected line by lineId (or seller by sellerId) as the cart's issues do: read the cart, fix them and send the same key again. 409 checkout.cart_empty for an empty cart (also after a checkout with another key), 403 checkout.buyer_not_verified while buyer verification is on and the organization is a business not verified yet (consumers never wait), 422 checkout.unknown_address, 422 common.validation_failed with checkout.payment_method_missing or checkout.seller_not_in_cart for the payments.
          */
         post: operations["checkout.checkout"];
         delete?: never;
@@ -3373,7 +3373,7 @@ export interface paths {
         put?: never;
         /**
          * Ask stores for a price
-         * @description Asks up to 5 stores for a price on up to 20 products for one of the organization's addresses; each store gets a quote to answer within 7 days and is told. 403 platform.feature_disabled while quotes are switched off, 403 quotes.buyer_not_verified while buyer verification is on and the organization is not verified, 422 common.validation_failed listing every problem by pointer: quotes.duplicate_item, quotes.duplicate_seller, quotes.unknown_address, quotes.unknown_product (not a published product), quotes.seller_not_available (no offer on the products delivering to the address).
+         * @description Asks up to 5 stores for a price on up to 20 products for one of the organization's addresses; each store gets a quote to answer within 7 days and is told. 403 platform.feature_disabled while quotes are switched off, 403 quotes.buyer_not_verified while buyer verification is on and the organization is a business not verified yet (consumers never wait), 422 common.validation_failed listing every problem by pointer: quotes.duplicate_item, quotes.duplicate_seller, quotes.unknown_address, quotes.unknown_product (not a published product), quotes.seller_not_available (no offer on the products delivering to the address).
          */
         post: operations["buyerQuotes.create"];
         delete?: never;
@@ -6767,8 +6767,11 @@ export interface components {
             reason: string | null;
             /** @description The Cairo day the money arrived; null for a reversal. */
             receivedOn: string | null;
-            /** Format: uuid */
-            recordedBy: string;
+            /**
+             * Format: uuid
+             * @description Staff only: the admin who recorded it (names from GET /v1/admin/users).
+             */
+            recordedBy?: string;
             reference: string | null;
             /** @description The reversal that took this payment back; null while it stands. */
             reversedBy: string | null;
@@ -6943,8 +6946,8 @@ export interface components {
              * @description The statement of this month, or the seller's next one, takes it.
              */
             recordedAt: string;
-            /** @description The admin who set a correction. */
-            recordedBy: string | null;
+            /** @description Staff only: the admin who set a correction (names from GET /v1/admin/users); null for the system. */
+            recordedBy?: string | null;
             /** Format: uuid */
             sellerId: string;
             /** @description null while it waits for a statement. */
@@ -13498,7 +13501,10 @@ export interface operations {
                 /** @description The response language. Without it, Accept-Language decides, then Arabic. */
                 lang?: "ar" | "en";
             };
-            header?: never;
+            header: {
+                /** @description A key the client makes once per intended action (a UUID) and sends again on every retry of it. The same key with the same request answers the saved response (header Idempotent-Replayed: true) for 24 hours; with another request, 422 common.idempotency_key_reused; while the first request still runs, 409 common.idempotency_key_in_use with Retry-After. */
+                "Idempotency-Key": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -13541,7 +13547,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["ProblemDetails"];
                 };
             };
-            /** @description The correction. */
+            /** @description The correction; replayed with Idempotent-Replayed: true for a repeated key. */
             201: {
                 headers: {
                     [name: string]: unknown;

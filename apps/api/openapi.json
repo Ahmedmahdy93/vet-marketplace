@@ -20538,7 +20538,7 @@
     },
     "/v1/organizations/{organizationId}/checkout": {
       "post": {
-        "description": "Places one order per seller in the cart, in one transaction: every line is checked again for the address (price, tier, seller, delivery, minimum quantity, stock), each seller's part must reach its minimum order value, the stock is held and the cart closes. Any line that fails rolls it all back with 409 checkout.cart_out_of_date, listing every affected line by lineId (or seller by sellerId) as the cart's issues do: read the cart, fix them and send the same key again. 409 checkout.cart_empty for an empty cart (also after a checkout with another key), 403 checkout.buyer_not_verified while buyer verification is on and the organization is not verified, 422 checkout.unknown_address, 422 common.validation_failed with checkout.payment_method_missing or checkout.seller_not_in_cart for the payments.",
+        "description": "Places one order per seller in the cart, in one transaction: every line is checked again for the address (price, tier, seller, delivery, minimum quantity, stock), each seller's part must reach its minimum order value, the stock is held and the cart closes. Any line that fails rolls it all back with 409 checkout.cart_out_of_date, listing every affected line by lineId (or seller by sellerId) as the cart's issues do: read the cart, fix them and send the same key again. 409 checkout.cart_empty for an empty cart (also after a checkout with another key), 403 checkout.buyer_not_verified while buyer verification is on and the organization is a business not verified yet (consumers never wait), 422 checkout.unknown_address, 422 common.validation_failed with checkout.payment_method_missing or checkout.seller_not_in_cart for the payments.",
         "operationId": "checkout.checkout",
         "parameters": [
           {
@@ -24734,9 +24734,21 @@
         "x-access": "ops"
       },
       "post": {
-        "description": "A signed amount in whole piastres (negative credits the store, positive charges it) with the reason the store reads; the store's next statement takes it, and VAT applies to it as to the commission. Audited. 404 for an unknown store, 409 commission.own_store_not_billed for the platform's own store, 422 commission.invalid_amount for zero or part of a piastre.",
+        "description": "A signed amount in whole piastres (negative credits the store, positive charges it) with the reason the store reads; the store's next statement takes it, and VAT applies to it as to the commission. Audited. A click sent twice with the same key records one correction. 404 for an unknown store, 409 commission.own_store_not_billed for the platform's own store, 422 commission.invalid_amount for zero or part of a piastre.",
         "operationId": "adminAdjustments.correct",
         "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "A key the client makes once per intended action (a UUID) and sends again on every retry of it. The same key with the same request answers the saved response (header Idempotent-Replayed: true) for 24 hours; with another request, 422 common.idempotency_key_reused; while the first request still runs, 409 common.idempotency_key_in_use with Retry-After.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 255,
+              "pattern": "^[\\x21-\\x7E]+$"
+            }
+          },
           {
             "name": "lang",
             "in": "query",
@@ -24780,7 +24792,7 @@
         },
         "responses": {
           "201": {
-            "description": "The correction.",
+            "description": "The correction; replayed with Idempotent-Replayed: true for a repeated key.",
             "content": {
               "application/json": {
                 "schema": {
@@ -27342,7 +27354,7 @@
     },
     "/v1/organizations/{organizationId}/quote-requests": {
       "post": {
-        "description": "Asks up to 5 stores for a price on up to 20 products for one of the organization's addresses; each store gets a quote to answer within 7 days and is told. 403 platform.feature_disabled while quotes are switched off, 403 quotes.buyer_not_verified while buyer verification is on and the organization is not verified, 422 common.validation_failed listing every problem by pointer: quotes.duplicate_item, quotes.duplicate_seller, quotes.unknown_address, quotes.unknown_product (not a published product), quotes.seller_not_available (no offer on the products delivering to the address).",
+        "description": "Asks up to 5 stores for a price on up to 20 products for one of the organization's addresses; each store gets a quote to answer within 7 days and is told. 403 platform.feature_disabled while quotes are switched off, 403 quotes.buyer_not_verified while buyer verification is on and the organization is a business not verified yet (consumers never wait), 422 common.validation_failed listing every problem by pointer: quotes.duplicate_item, quotes.duplicate_seller, quotes.unknown_address, quotes.unknown_product (not a published product), quotes.seller_not_available (no offer on the products delivering to the address).",
         "operationId": "buyerQuotes.create",
         "parameters": [
           {
@@ -40656,6 +40668,7 @@
             "type": ["string", "null"]
           },
           "recordedBy": {
+            "description": "Staff only: the admin who recorded it (names from GET /v1/admin/users).",
             "type": "string",
             "format": "uuid",
             "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
@@ -40677,7 +40690,6 @@
           "reversesPaymentId",
           "reversedBy",
           "reason",
-          "recordedBy",
           "createdAt"
         ],
         "additionalProperties": false
@@ -41153,6 +41165,7 @@
             "description": "For credit carried in: the statement it was carried out of."
           },
           "recordedBy": {
+            "description": "Staff only: the admin who set a correction (names from GET /v1/admin/users); null for the system.",
             "anyOf": [
               {
                 "type": "string",
@@ -41162,8 +41175,7 @@
               {
                 "type": "null"
               }
-            ],
-            "description": "The admin who set a correction."
+            ]
           },
           "recordedAt": {
             "type": "string",
@@ -41193,7 +41205,6 @@
           "reason",
           "claim",
           "carriedFromStatementId",
-          "recordedBy",
           "recordedAt",
           "statementId"
         ],
