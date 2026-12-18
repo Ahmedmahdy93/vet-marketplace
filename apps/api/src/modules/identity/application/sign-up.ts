@@ -3,6 +3,7 @@ import type { Language } from '@vet/i18n';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
 import { uuidv7 } from '../../../shared/ids/uuidv7.js';
 import { parseIdentifier } from '../domain/identifier.js';
+import type { Consents } from './consents.js';
 import type { ClientInfo, EventPublisher, PasswordHasher, UsersRepository } from './ports.js';
 
 export interface SignUpInput {
@@ -15,7 +16,8 @@ export interface SignUpInput {
 /**
  * Creates the account, or, when the email or phone is already taken, tells the owner instead
  * (see "API" in the architecture doc: the response is the same either way, so nobody can
- * learn who has an account). The caller then signs in.
+ * learn who has an account). The caller then signs in. A new account takes the device's consent
+ * choices at once (X-Visitor-Id), so the registration's own server event already finds them.
  */
 export class SignUp {
   constructor(
@@ -23,9 +25,15 @@ export class SignUp {
     private readonly hasher: PasswordHasher,
     private readonly uow: UnitOfWork,
     private readonly events: EventPublisher,
+    private readonly consents: Pick<Consents, 'adoptVisitorChoices'>,
   ) {}
 
-  async run(input: SignUpInput, client: ClientInfo, requestLanguage: Language): Promise<void> {
+  async run(
+    input: SignUpInput,
+    client: ClientInfo,
+    requestLanguage: Language,
+    now: Date = new Date(),
+  ): Promise<void> {
     const identifier = parseIdentifier(input.identifier);
     if (identifier === undefined) throw new DomainError('identity.invalid_identifier');
     // Hashing takes about 50 ms of CPU: done before the transaction, not inside it.
@@ -69,6 +77,10 @@ export class SignUp {
           firstTouch: client.firstTouch,
         },
       });
+      // Only for the account just made: an existing one never takes a stranger's choices.
+      if (client.visitorId !== null) {
+        await this.consents.adoptVisitorChoices(client.visitorId, user.id, client.platform, now);
+      }
     });
   }
 }

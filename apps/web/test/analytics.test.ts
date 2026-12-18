@@ -8,6 +8,7 @@ import {
   hasFirstTouchCookie,
   readFirstTouchCookie,
 } from '../src/lib/analytics/first-touch-cookie';
+import { boundedText } from '../src/lib/analytics/beacon-body';
 import { scrubCapture } from '../src/lib/analytics/scrub-capture';
 import { analyticsSettings } from '../src/lib/analytics/settings';
 
@@ -103,6 +104,46 @@ describe('scrubCapture (before_send)', () => {
         product_id: '0193a1b2-0000-7000-8000-000000000000',
       },
       $set_once: { $initial_current_url: 'https://vet.example/ar', $initial_referrer: '$direct' },
+    });
+  });
+
+  it("cleans PostHog's session-entry and first-touch copies and drops campaign values", () => {
+    const capture = {
+      properties: {
+        $session_entry_url: 'https://vet.example/ar/search?q=01012345678',
+        $session_entry_referrer: 'https://www.bing.com/search?q=mona+01012345678',
+        $session_entry_referring_domain: 'www.bing.com',
+        $session_entry_pathname: '/ar/search',
+        $session_entry_utm_campaign: 'ahmed@example.com',
+        $session_entry_gclid: 'Cj0KCQ',
+        $search_engine: 'bing',
+        ph_keyword: 'mona 01012345678',
+        utm_source: 'newsletter',
+        first_touch_campaign: 'spring',
+        first_touch_referrer_domain: 'l.facebook.com',
+      },
+      $set_once: {
+        $initial_utm_campaign: 'ahmed@example.com',
+        $initial_fbclid: 'IwAR0',
+        $initial_ph_keyword: 'mona',
+        $initial_current_url: 'https://vet.example/?utm_campaign=ahmed%40example.com',
+        $initial_referrer: 'https://www.bing.com/search?q=mona',
+      },
+    };
+    expect(scrubCapture(capture)).toEqual({
+      properties: {
+        $session_entry_url: 'https://vet.example/ar/search',
+        $session_entry_referrer: 'https://www.bing.com',
+        $session_entry_referring_domain: 'www.bing.com',
+        $session_entry_pathname: '/ar/search',
+        $search_engine: 'bing',
+        first_touch_campaign: 'spring',
+        first_touch_referrer_domain: 'l.facebook.com',
+      },
+      $set_once: {
+        $initial_current_url: 'https://vet.example/',
+        $initial_referrer: 'https://www.bing.com',
+      },
     });
   });
 
@@ -270,5 +311,30 @@ describe('the browser wrapper', () => {
     await settle();
     expect(started.settings).toEqual([]);
     expect(readFirstTouchCookie(cookies.cookie)?.source).toBe('google');
+  });
+});
+
+describe('the view beacon body', () => {
+  const streamed = (chunks: string[]) =>
+    new Request('https://vet.example/v1/product-views', {
+      method: 'POST',
+      body: new ReadableStream<Uint8Array>({
+        start(controller) {
+          for (const chunk of chunks) controller.enqueue(new TextEncoder().encode(chunk));
+          controller.close();
+        },
+      }),
+      duplex: 'half',
+    } as RequestInit & { duplex: 'half' });
+
+  it('reads a small body, chunked or not', async () => {
+    expect(await boundedText(streamed(['{"productId":', '"x"}']), 1024)).toBe('{"productId":"x"}');
+    expect(await boundedText(new Request('https://vet.example', { method: 'POST' }), 1024)).toBe(
+      '',
+    );
+  });
+
+  it('stops reading a chunked body without a length once it passes the limit', async () => {
+    expect(await boundedText(streamed(['a'.repeat(600), 'b'.repeat(600)]), 1024)).toBeUndefined();
   });
 });

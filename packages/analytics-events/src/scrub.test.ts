@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   asciiDigits,
+  hasValidCheckDigit,
   isBarcode,
   scrubCampaignValue,
   scrubDomain,
@@ -11,7 +12,23 @@ describe('scrubSearchTerm', () => {
   it('unifies the term and keeps barcodes', () => {
     expect(scrubSearchTerm('  Drontal   PLUS ')).toBe('drontal plus');
     expect(scrubSearchTerm('فِيتامين للقطّة أ')).toBe('فيتامين للقطه ا');
-    expect(scrubSearchTerm('٦٢٢١٢٣٤٠٠٠٠١١')).toBe('6221234000011');
+    expect(scrubSearchTerm('٦٢٢١٢٣٤٠٠٠٠١٥')).toBe('6221234000015');
+    expect(scrubSearchTerm('5012345678900')).toBe('5012345678900');
+    expect(scrubSearchTerm('036000291452')).toBe('036000291452');
+  });
+
+  it('keeps digits alone only as a barcode that cannot be a phone number', () => {
+    // A mobile number with the international prefix, with Egypt's code, a Cairo landline.
+    expect(scrubSearchTerm('00201012345678')).toBeNull();
+    expect(scrubSearchTerm('201012345678')).toBeNull();
+    expect(scrubSearchTerm('2023456789')).toBeNull();
+    expect(scrubSearchTerm('23456789')).toBeNull();
+    // Barcode lengths, but a wrong check digit or a phone number's start.
+    expect(scrubSearchTerm('6221234000011')).toBeNull();
+    expect(scrubSearchTerm('2012345678903')).toBeNull();
+    expect(scrubSearchTerm('00012345678905')).toBeNull();
+    // An EAN-8 is never kept.
+    expect(scrubSearchTerm('96385074')).toBeNull();
   });
 
   it('drops terms that could identify someone, or are too long', () => {
@@ -37,6 +54,15 @@ describe('barcodes and digits', () => {
     expect(isBarcode('6221234000011')).toBe(true);
     expect(isBarcode('201012345678')).toBe(false);
     expect(isBarcode('01012345678')).toBe(false);
+  });
+
+  it('checks a GTIN check digit', () => {
+    expect(hasValidCheckDigit('6221234000015')).toBe(true);
+    expect(hasValidCheckDigit('6221234000011')).toBe(false);
+    expect(hasValidCheckDigit('96385074')).toBe(true);
+    expect(hasValidCheckDigit('036000291452')).toBe(true);
+    expect(hasValidCheckDigit('10614141000415')).toBe(true);
+    expect(hasValidCheckDigit('12345')).toBe(false);
   });
 });
 

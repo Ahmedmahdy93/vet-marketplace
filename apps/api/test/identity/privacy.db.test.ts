@@ -4,6 +4,7 @@ import { ThrottlerGuard } from '@nestjs/throttler';
 import pg from 'pg';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CONSENT_POLICY_VERSION } from '@vet/analytics-events';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp } from '../../src/create-app.js';
 import {
@@ -12,6 +13,7 @@ import {
   SMS_SENDER,
   type SmsMessage,
 } from '../../src/modules/identity/application/ports.js';
+import { Consents } from '../../src/modules/identity/application/consents.js';
 import { IdentityMaintenance } from '../../src/modules/identity/infrastructure/identity-maintenance.js';
 import { OnUserErased } from '../../src/modules/organizations/infrastructure/on-user-erased.js';
 import type { DomainEvent } from '../../src/shared/events/index.js';
@@ -109,7 +111,7 @@ describe('identity: consent, password reset and erasure', () => {
 
   describe('consent records', () => {
     it("records a visitor's banner choice and makes it the user's at sign-up", async () => {
-      const choice = { purpose: 'analytics', granted: true, policyVersion: '2026-12' };
+      const choice = { purpose: 'analytics', granted: true, policyVersion: CONSENT_POLICY_VERSION };
       expect(
         (
           await request(server())
@@ -123,6 +125,12 @@ describe('identity: consent, password reset and erasure', () => {
       expect(short.status).toBe(422);
 
       expect((await signUp(email, visitorId)).status).toBe(202);
+      // Copied at sign-up, before any sign-in, so the registration's server event finds it.
+      expect(
+        await count(
+          "select count(*)::int as n from identity.consent_records where subject_kind = 'user'",
+        ),
+      ).toBe(1);
       const session = (await signIn(email, password, visitorId)).body as SessionBody;
       const current = await request(server()).get('/v1/me/consents').set(bearer(session));
       expect(current.status).toBe(200);
@@ -142,7 +150,7 @@ describe('identity: consent, password reset and erasure', () => {
       const withdrawn = await request(server())
         .post('/v1/me/consents')
         .set(bearer(session))
-        .send({ purpose: 'analytics', granted: false, policyVersion: '2026-12' });
+        .send({ purpose: 'analytics', granted: false, policyVersion: CONSENT_POLICY_VERSION });
       expect(withdrawn.status).toBe(204);
       const current = await request(server()).get('/v1/me/consents').set(bearer(session));
       expect(current.body).toMatchObject({ consents: [{ purpose: 'analytics', granted: false }] });
@@ -155,6 +163,22 @@ describe('identity: consent, password reset and erasure', () => {
       await signIn(email, password, visitorId);
       const again = await request(server()).get('/v1/me/consents').set(bearer(session));
       expect(again.body).toMatchObject({ consents: [{ purpose: 'analytics', granted: true }] });
+    });
+
+    it('counts as consent only a choice made under the current privacy notice', async () => {
+      const session = (await signIn(email, password)).body as SessionBody;
+      const consents = app.get(Consents);
+      const choose = async (policyVersion: string) => {
+        const recorded = await request(server())
+          .post('/v1/me/consents')
+          .set(bearer(session))
+          .send({ purpose: 'analytics', granted: true, policyVersion });
+        expect(recorded.status).toBe(204);
+      };
+      await choose('2025-01');
+      expect(await consents.isGranted(session.user.id, 'analytics')).toBe(false);
+      await choose(CONSENT_POLICY_VERSION);
+      expect(await consents.isGranted(session.user.id, 'analytics')).toBe(true);
     });
 
     it('deletes the records of subjects quiet for three years', async () => {

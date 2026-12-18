@@ -1,14 +1,19 @@
+import { CONSENT_POLICY_VERSION } from '@vet/analytics-events';
+
 export const CONSENT_COOKIE = 'vet_consent';
 
-/** Bump when the privacy notice changes materially: the banner then asks again. */
-export const CONSENT_POLICY_VERSION = '2026-12';
+/**
+ * Bumped in `@vet/analytics-events` when the privacy notice changes materially: the banner then
+ * asks again, and the API counts only a choice made under it.
+ */
+export { CONSENT_POLICY_VERSION };
 
 export interface ConsentChoice {
   readonly analytics: boolean;
   readonly policyVersion: string;
 }
 
-/** Cookie value `1.2026-12` (analytics allowed under that policy) or `0.2026-12`. */
+/** Cookie value `1.2026-12-18` (analytics allowed under that policy) or `0.2026-12-18`. */
 export function serializeConsent(choice: ConsentChoice): string {
   return `${choice.analytics ? '1' : '0'}.${choice.policyVersion}`;
 }

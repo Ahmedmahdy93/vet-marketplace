@@ -1,3 +1,4 @@
+import { boundedText } from '@/lib/analytics/beacon-body';
 import { apiBaseUrl } from '@/lib/api/base-url';
 import { trustProxyHops, viewerAddress } from '@/lib/api/viewer-address';
 
@@ -14,8 +15,8 @@ const MAX_BODY_BYTES = 1024;
 export async function POST(request: Request): Promise<Response> {
   const declared = Number(request.headers.get('content-length') ?? '0');
   if (declared > MAX_BODY_BYTES) return new Response(null, { status: 413 });
-  const body = await request.text();
-  if (body.length > MAX_BODY_BYTES) return new Response(null, { status: 413 });
+  const body = await boundedText(request, MAX_BODY_BYTES);
+  if (body === undefined) return new Response(null, { status: 413 });
 
   const headers = new Headers({ 'Content-Type': 'application/json' });
   const userAgent = request.headers.get('user-agent');
