@@ -91,10 +91,13 @@ export class CartPricing {
     );
   }
 
-  /** True when buyer verification is switched on and the organization is not verified. */
+  /**
+   * True when buyer verification is switched on and the organization, a business, is not verified
+   * yet: consumers are never verified and order without it.
+   */
   async verificationRequired(organizationId: string): Promise<boolean> {
     if (!(await this.switches.isEnabled('buyer_verification'))) return false;
-    return !(await this.verification.isVerified(organizationId));
+    return this.verification.awaitsVerification(organizationId);
   }
 
   /** True when staff blocked the organization from buying. */

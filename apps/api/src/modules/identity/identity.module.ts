@@ -209,8 +209,9 @@ import {
         hasher: PasswordHasher,
         uow: UnitOfWork,
         events: EventPublisher,
-      ) => new SignUp(users, hasher, uow, events),
-      inject: [USERS_REPOSITORY, PASSWORD_HASHER, UNIT_OF_WORK, EVENT_PUBLISHER],
+        consents: Consents,
+      ) => new SignUp(users, hasher, uow, events, consents),
+      inject: [USERS_REPOSITORY, PASSWORD_HASHER, UNIT_OF_WORK, EVENT_PUBLISHER, Consents],
     },
     {
       provide: SignIn,

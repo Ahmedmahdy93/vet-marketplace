@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { describeError, MAX_ATTEMPTS, retentionCutoff, retryDelaySeconds } from './archive.js';
+import {
+  describeError,
+  MAX_ATTEMPTS,
+  retentionCutoff,
+  retryDelaySeconds,
+  withoutFreeText,
+} from './archive.js';
 
 describe('retryDelaySeconds', () => {
   it('doubles from 5 s up to 30 min, about 40 minutes over every try', () => {
@@ -28,5 +34,33 @@ describe('describeError', () => {
     const long = describeError(new Error('x'.repeat(3000)));
     expect(long).toHaveLength(2000);
     expect(long.endsWith('…')).toBe(true);
+  });
+});
+
+describe('withoutFreeText', () => {
+  it('drops the words people type at any depth and keeps codes, ids and amounts', () => {
+    expect(
+      withoutFreeText({
+        orderId: 'o-1',
+        reason: 'Call Mona on 01012345678',
+        closedReason: 'order_rejected',
+        totalDue: '120.00',
+        lines: [{ lineId: 'l-1', note: 'leave it with the guard' }],
+        after: { kind: 'correction', amount: '25.00', reason: 'missed fee' },
+        translations: [{ languageCode: 'en', name: 'Amoxicillin', description: 'An antibiotic.' }],
+        resolutionNote: 'refunded',
+        disputeReason: 'not refunded',
+        sellerNote: 'thanks',
+      }),
+    ).toEqual({
+      orderId: 'o-1',
+      closedReason: 'order_rejected',
+      totalDue: '120.00',
+      lines: [{ lineId: 'l-1' }],
+      after: { kind: 'correction', amount: '25.00' },
+      translations: [{ languageCode: 'en', name: 'Amoxicillin' }],
+    });
+    expect(withoutFreeText(null)).toBeNull();
+    expect(withoutFreeText(['a', 1])).toEqual(['a', 1]);
   });
 });

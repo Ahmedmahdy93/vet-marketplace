@@ -1,6 +1,15 @@
 // @ts-check
 import { describe, expect, it } from 'vitest';
 import { ensureAdmin, isEmailAddress } from './admin.js';
+import { MetabaseApi } from './metabase-api.js';
+
+/**
+ * Metabase's `common_name`: the names when there are any, else the address.
+ *
+ * @param {{ email: string; first_name?: string | null; last_name?: string | null }} user
+ */
+const commonName = (user) =>
+  [user.first_name, user.last_name].filter(Boolean).join(' ') || user.email;
 
 /**
  * Metabase's user routes, kept in memory, as the local Metabase answered them: the search matches
@@ -8,7 +17,7 @@ import { ensureAdmin, isEmailAddress } from './admin.js';
  * reactivated account comes back out of its groups. Every call is recorded as `METHOD path`.
  */
 class FakeUsers {
-  /** @param {{ email: string; is_superuser?: boolean; is_active?: boolean; common_name?: string }[]} users */
+  /** @param {{ email: string; is_superuser?: boolean; is_active?: boolean; first_name?: string; last_name?: string }[]} users */
   constructor(users = []) {
     /** @type {string[]} */
     this.calls = [];
@@ -16,8 +25,10 @@ class FakeUsers {
       id: index + 1,
       is_superuser: false,
       is_active: true,
-      common_name: user.email,
+      first_name: null,
+      last_name: null,
       ...user,
+      common_name: commonName(user),
     }));
   }
 
@@ -47,6 +58,8 @@ class FakeUsers {
     const user = {
       id: this.users.length + 1,
       email: body.email,
+      first_name: null,
+      last_name: null,
       common_name: body.email,
       is_superuser: false,
       is_active: true,
@@ -91,8 +104,13 @@ describe('ensureAdmin', () => {
   it('leaves an active administrator alone and names the other administrators', async () => {
     const metabase = new FakeUsers([
       { email: 'owner@example.com', is_superuser: true },
-      { email: 'analyst@example.org', is_superuser: true, common_name: 'Sara Analyst' },
-      { email: 'desk@example.org', common_name: 'Desk' },
+      {
+        email: 'analyst@example.org',
+        is_superuser: true,
+        first_name: 'Sara',
+        last_name: 'Analyst',
+      },
+      { email: 'desk@example.org', first_name: 'Desk' },
       { email: 'former@example.org', is_superuser: true, is_active: false },
     ]);
     await expect(ensureAdmin(metabase, ' Owner@Example.com')).resolves.toEqual({
@@ -107,7 +125,8 @@ describe('ensureAdmin', () => {
     // A lookalike address that the search also finds is not the owner's.
     const metabase = new FakeUsers([{ email: 'co-owner@example.com', is_superuser: true }]);
     const outcome = await ensureAdmin(metabase, 'owner@example.com');
-    expect(outcome).toEqual({ id: 2, change: 'created', otherAdmins: ['co-owner@example.com'] });
+    // An administrator without a name is named by account, never by the address.
+    expect(outcome).toEqual({ id: 2, change: 'created', otherAdmins: ['account 1'] });
     expect(metabase.byEmail('owner@example.com')).toMatchObject({
       is_superuser: true,
       is_active: true,
@@ -160,5 +179,21 @@ describe('ensureAdmin', () => {
     }
     expect(metabase.calls).toEqual([]);
     expect(isEmailAddress('Owner@Example.com')).toBe(true);
+  });
+});
+
+describe("Metabase's errors", () => {
+  it('name the route without its query string, so a failed search never shows the address', async () => {
+    /** @type {typeof fetch} */
+    const refuse = async () =>
+      new Response(JSON.stringify({ message: 'You do not have permissions to do that.' }), {
+        status: 403,
+      });
+    const api = MetabaseApi.withApiKey('http://metabase.test', 'key', refuse);
+    const failure = api.get(SEARCH);
+    await expect(failure).rejects.toThrow(
+      'Metabase answered 403 to GET /api/user: You do not have permissions to do that.',
+    );
+    await expect(failure).rejects.not.toThrow(/owner/u);
   });
 });

@@ -103,16 +103,13 @@ export async function loadDocuments(
 
 /**
  * Whether the `buyer_verification` switch is on: owners ask for verification only then, while
- * the status, the papers and the steps stay readable. An API that does not answer hides the asking.
+ * the status, the papers and the steps stay readable. An API that does not answer shows the error
+ * page with its support code: read as off, the page would tell owners they can order without it.
  */
 export const buyerVerificationEnabled = cache(async (locale: Locale): Promise<boolean> => {
-  try {
-    const api = await serverApi({ lang: locale });
-    const { data } = await api.GET('/v1/features');
-    return data?.buyer_verification === true;
-  } catch {
-    return false;
-  }
+  const api = await serverApi({ lang: locale });
+  const features = await unwrap(api.GET('/v1/features'));
+  return features.buyer_verification;
 });
 
 export { loadRegions, type Region } from '@/lib/region/server';

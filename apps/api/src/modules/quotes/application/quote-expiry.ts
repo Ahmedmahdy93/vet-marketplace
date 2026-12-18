@@ -29,14 +29,7 @@ export class QuoteExpiry {
         const quote = locked?.quotes.find((candidate) => candidate.id === quoteId);
         if (locked === undefined || quote === undefined) return false;
         if (!isOpen(quote) || !isDue(quote, locked.request, now)) return false;
-        const done = await this.steps.move(
-          locked.request,
-          quote,
-          { status: 'expired', closedAt: now, closedBy: null },
-          'QuoteExpired',
-          { answered: quote.status === 'submitted' },
-          now,
-        );
+        const done = await this.steps.expire(locked.request, quote, now);
         await this.steps.closeIfSettled(locked.request, withQuote(locked.quotes, done), now);
         return true;
       });

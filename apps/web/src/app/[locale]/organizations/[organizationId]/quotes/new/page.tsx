@@ -1,6 +1,7 @@
 import { Info, PauseCircle } from 'lucide-react';
 import type { Metadata } from 'next';
 import { getFormatter, getTranslations } from 'next-intl/server';
+import { SubmitOnChangeSelect } from '@/components/forms/submit-on-change-select';
 import {
   QuoteRequestForm,
   type RequestItemView,
@@ -8,7 +9,6 @@ import {
 } from '@/components/quotes/quote-forms';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { buttonVariants } from '@/components/ui/button';
-import { NativeSelect } from '@/components/ui/native-select';
 import { Link } from '@/i18n/navigation';
 import { resolveLocale } from '@/i18n/server';
 import { publicCategoryPath } from '@/lib/catalog/public';
@@ -198,7 +198,8 @@ export default async function NewQuoteRequestPage({ params, searchParams }: Page
           {t('address')}
         </h3>
         <p className="text-body-sm text-muted-foreground">{t('addressHint')}</p>
-        {/* A GET form: the stores that can answer depend on the address's governorate. */}
+        {/* A GET form, sent as soon as another address is picked: the stores that can answer
+            depend on the address's governorate, and the request below goes to the address shown. */}
         <form
           method="get"
           action={`/${locale}${newQuoteRequestPath(organizationId)}`}
@@ -211,13 +212,13 @@ export default async function NewQuoteRequestPage({ params, searchParams }: Page
             <label htmlFor="quote-address-id" className="sr-only">
               {t('address')}
             </label>
-            <NativeSelect id="quote-address-id" name="addressId" defaultValue={address.id}>
+            <SubmitOnChangeSelect id="quote-address-id" name="addressId" defaultValue={address.id}>
               {addresses.map((candidate) => (
                 <option key={candidate.id} value={candidate.id}>
                   {addressText(candidate)}
                 </option>
               ))}
-            </NativeSelect>
+            </SubmitOnChangeSelect>
           </div>
           <button type="submit" className={buttonVariants({ variant: 'outline' })}>
             {t('changeAddress')}

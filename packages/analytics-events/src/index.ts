@@ -1,3 +1,4 @@
+export { CONSENT_POLICY_VERSION } from './consent.js';
 export {
   CLIENT_EVENT_NAMES,
   type ClientEventName,
@@ -19,6 +20,7 @@ export {
 } from './first-touch.js';
 export {
   asciiDigits,
+  hasValidCheckDigit,
   isBarcode,
   MAX_SCRUBBED_LENGTH,
   scrubCampaignValue,

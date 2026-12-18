@@ -95,9 +95,10 @@ export interface MetabaseConfig {
   /** The other staff the gate admits by address, lowercased and once each; may be empty. */
   readonly staffEmails: readonly string[];
   /**
-   * The staff's Google Workspace domain. The gate then admits every checked address of it, and
-   * Metabase makes an account at the first sign-in of anyone in it; unset, only the listed
-   * addresses pass, and an admin invites each person in Metabase.
+   * The staff's Google Workspace domain. The gate then admits every account that Workspace
+   * manages for it (Google's `hd` claim, never an address alone), and Metabase makes an account
+   * at the first sign-in of anyone in it; unset, only the listed addresses pass, and an admin
+   * invites each person in Metabase.
    */
   readonly staffDomain: string | undefined;
 }

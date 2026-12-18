@@ -63,7 +63,13 @@ export function PhotoPicker({
   const upload = async (file: File): Promise<PickedPhoto | string> => {
     if (!types.includes(file.type)) return t('wrongType');
     if (file.size > maxBytes) return t('tooLarge', { size });
-    const requested = await requestUpload(file.type, file.size);
+    let requested: UploadRequest;
+    try {
+      requested = await requestUpload(file.type, file.size);
+    } catch {
+      // The Server Action itself failed (the connection dropped, a new release): no slot.
+      return t('uploadFailed');
+    }
     if (!requested.ok) return problemMessage(requested.problem);
     const { policy } = requested;
     const body = new FormData();
@@ -136,12 +142,15 @@ export function PhotoPicker({
                 alt={photo.name}
                 className="size-24 rounded-md border object-cover"
               />
+              {/* Not while an upload runs: its list was read when it began, so a photo removed
+                  meanwhile would come back with the next one that lands. */}
               <Button
                 type="button"
                 variant="outline"
                 size="icon"
                 aria-label={t('remove')}
                 className="absolute -top-2 -end-2 size-7 rounded-full"
+                disabled={busy}
                 onClick={() => {
                   remove(photo.key);
                 }}

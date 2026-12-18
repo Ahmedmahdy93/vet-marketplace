@@ -73,7 +73,9 @@ export default async function DeskStatementPage({ params }: PageProps) {
     ),
     loadUserNames(
       locale,
-      statement.payments.map((payment) => payment.recordedBy),
+      statement.payments.flatMap((payment) =>
+        payment.recordedBy === undefined ? [] : [payment.recordedBy],
+      ),
     ),
   ]);
   const order = languageOrder(locale, languages);

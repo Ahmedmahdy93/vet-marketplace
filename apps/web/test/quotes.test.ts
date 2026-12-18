@@ -295,6 +295,17 @@ describe("the store's prices", () => {
     expect(validityDays(new Date('2027-01-15T23:30:00Z')).min).toBe('2027-01-16');
   });
 
+  it('keeps the last day within 30 days when the clocks go back in October in between', () => {
+    // 00:30 on 1 October 2027 in Cairo (summer time): the 30 October ends 30 days and half an
+    // hour later, because 28 October lasts 25 hours, so the API would refuse it.
+    const firstHour = new Date('2027-09-30T21:30:00Z');
+    expect(validityDays(firstHour)).toMatchObject({ min: '2027-10-01', max: '2027-10-29' });
+    const ends = (day: string) => Date.parse(validUntilOf(day)) - firstHour.getTime();
+    expect(ends(validityDays(firstHour).max)).toBeLessThanOrEqual(30 * 24 * 60 * 60 * 1000);
+    // An hour later the 29th day after today fits again.
+    expect(validityDays(new Date('2027-09-30T22:30:00Z')).max).toBe('2027-10-30');
+  });
+
   it('holds prices through the end of the Cairo day picked, and reads that day back', () => {
     expect(validUntilOf('2027-01-22')).toBe('2027-01-22T21:59:59.000Z');
     expect(validUntilOf('2027-07-10')).toBe('2027-07-10T20:59:59.000Z');

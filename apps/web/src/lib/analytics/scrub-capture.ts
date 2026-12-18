@@ -8,18 +8,28 @@ export interface CaptureLike {
   $set_once?: Record<string, unknown>;
 }
 
-/** Properties holding the page's address: kept without the query string and the fragment. */
-const PAGE_ADDRESSES = ['$current_url', '$initial_current_url', '$prev_pageview_url'];
-/** Properties holding the page the visitor came from: kept as its origin. */
-const REFERRERS = ['$referrer', '$initial_referrer'];
+/**
+ * PostHog repeats what it reads from a landing address under several names: as the event's own
+ * (`$current_url`), the person's first one (`$initial_current_url`) and the session's first one
+ * (`$session_entry_url`). Rules go by the name without those prefixes, so every copy is caught.
+ */
+const COPY_PREFIXES = ['$initial_', '$session_entry_'];
 /** Page titles name organizations and stores, which can be people's names. */
-const DROPPED = ['title', '$title'];
+const DROPPED = new Set(['title', '$title']);
+/**
+ * The values PostHog reads from a landing address's query string (campaign tags and ad click
+ * ids, which people write and which follow a visitor across sites) and the words a visitor
+ * typed into a search engine: dropped under every name.
+ */
+const CAMPAIGN =
+  /^(?:utm_[a-z_]+|gad_source|mc_cid|gclid|gclsrc|dclid|gbraid|wbraid|fbclid|msclkid|twclid|li_fat_id|igshid|ttclid|rdt_cid|epik|qclid|sccid|oppref|bfcid|irclid|_kx|ph_keyword)$/u;
 
 /**
  * Takes out of every event what could say who the visitor is (architecture doc, "Analytics":
  * PostHog events never carry people's names, phone numbers or addresses): query strings (search
- * words, campaign links, sign-in links), fragments, the path of the referring page and page
- * titles. Campaign values reach PostHog only through the scrubbed first touch.
+ * words, campaign links, sign-in links) and fragments of every address, the path of every
+ * referring page, campaign values and click ids, and page titles. Campaign values reach PostHog
+ * only through the scrubbed first touch (`first_touch_*`).
  */
 export function scrubCapture<C extends CaptureLike>(capture: C): C {
   scrubProperties(capture.properties);
@@ -29,13 +39,22 @@ export function scrubCapture<C extends CaptureLike>(capture: C): C {
 }
 
 function scrubProperties(properties: Record<string, unknown>): void {
-  for (const key of PAGE_ADDRESSES) {
-    if (key in properties) properties[key] = pageAddress(properties[key]);
+  for (const key of Object.keys(properties)) {
+    const name = baseName(key);
+    if (DROPPED.has(name) || CAMPAIGN.test(name)) {
+      Reflect.deleteProperty(properties, key);
+    } else if (name.endsWith('url')) {
+      properties[key] = pageAddress(properties[key]);
+    } else if (name.endsWith('referrer')) {
+      properties[key] = referrerOrigin(properties[key]);
+    }
   }
-  for (const key of REFERRERS) {
-    if (key in properties) properties[key] = referrerOrigin(properties[key]);
-  }
-  for (const key of DROPPED) Reflect.deleteProperty(properties, key);
+}
+
+/** A property's name without PostHog's `$initial_` or `$session_entry_` prefix. */
+function baseName(key: string): string {
+  const prefix = COPY_PREFIXES.find((candidate) => key.startsWith(candidate));
+  return prefix === undefined ? key : key.slice(prefix.length);
 }
 
 /** An address without its query string and fragment; anything that is not an address stays. */

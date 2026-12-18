@@ -103,7 +103,13 @@ export function statementLineBody(line: StatementLine): z.infer<typeof Statement
   };
 }
 
-export function adjustmentBody(adjustment: Adjustment): z.infer<typeof AdjustmentResponse> {
+/** Who reads: staff see which admin recorded a step; a store's team does not. */
+export type Audience = 'seller' | 'staff';
+
+export function adjustmentBody(
+  adjustment: Adjustment,
+  audience: Audience,
+): z.infer<typeof AdjustmentResponse> {
   return {
     id: adjustment.id,
     sellerId: adjustment.sellerId,
@@ -121,19 +127,26 @@ export function adjustmentBody(adjustment: Adjustment): z.infer<typeof Adjustmen
             commissionPercent: adjustment.claim.commissionPercent.toJSON(),
           },
     carriedFromStatementId: adjustment.carriedFromStatementId,
-    recordedBy: adjustment.recordedBy,
+    ...(audience === 'staff' ? { recordedBy: adjustment.recordedBy } : {}),
     recordedAt: adjustment.recordedAt.toISOString(),
     statementId: adjustment.statementId,
   };
 }
 
-export function adjustmentPageBody(page: AdjustmentPage): z.infer<typeof AdjustmentPageResponse> {
-  return { items: page.items.map(adjustmentBody), nextCursor: page.nextCursor };
+export function adjustmentPageBody(
+  page: AdjustmentPage,
+  audience: Audience,
+): z.infer<typeof AdjustmentPageResponse> {
+  return {
+    items: page.items.map((adjustment) => adjustmentBody(adjustment, audience)),
+    nextCursor: page.nextCursor,
+  };
 }
 
 function paymentBody(
   payment: SettlementPayment,
   reversedBy: string | null,
+  audience: Audience,
 ): z.infer<typeof SettlementPaymentResponse> {
   return {
     id: payment.id,
@@ -146,12 +159,15 @@ function paymentBody(
     reversesPaymentId: payment.reversesPaymentId,
     reversedBy,
     reason: payment.reason,
-    recordedBy: payment.recordedBy,
+    ...(audience === 'staff' ? { recordedBy: payment.recordedBy } : {}),
     createdAt: payment.createdAt.toISOString(),
   };
 }
 
-export function statementDetailBody(view: StatementView): z.infer<typeof StatementDetailResponse> {
+export function statementDetailBody(
+  view: StatementView,
+  audience: Audience,
+): z.infer<typeof StatementDetailResponse> {
   const reversals = new Map(
     view.payments.flatMap((payment) =>
       payment.reversesPaymentId === null ? [] : [[payment.reversesPaymentId, payment.id] as const],
@@ -160,9 +176,9 @@ export function statementDetailBody(view: StatementView): z.infer<typeof Stateme
   return {
     ...statementBody(view.statement),
     lines: view.lines.map(statementLineBody),
-    adjustments: view.adjustments.map(adjustmentBody),
+    adjustments: view.adjustments.map((adjustment) => adjustmentBody(adjustment, audience)),
     payments: view.payments.map((payment) =>
-      paymentBody(payment, reversals.get(payment.id) ?? null),
+      paymentBody(payment, reversals.get(payment.id) ?? null, audience),
     ),
   };
 }

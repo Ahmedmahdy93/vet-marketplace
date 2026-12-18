@@ -1,13 +1,13 @@
 -- name: Top products, last 30 days
--- description: The 20 products with the most GMV (EGP) in the last 30 Cairo days, every store together; a merged duplicate counts under the product it went into. Page views are of the product's page in the same days.
+-- description: The 20 products with the most GMV (EGP) in the last 30 Cairo days, every store together; a merged duplicate counts under the product that stays, and an order with both counts once. Page views are of the product's page in the same days.
 -- display: table
 -- size: 12x8
 WITH sold AS (
   SELECT label.survivor_id AS product_id,
-    sum(sales.orders) AS orders,
+    count(DISTINCT sales.order_id) AS orders,
     sum(sales.quantity) AS packs,
-    sum(sales.gmv) AS gmv
-  FROM analytics.product_sales_daily sales
+    sum(sales.line_total) AS gmv
+  FROM analytics.sales_lines sales
   JOIN analytics.product_labels label ON label.product_id = sales.product_id
   WHERE sales.day > (now() AT TIME ZONE 'Africa/Cairo')::date - 30
   GROUP BY label.survivor_id

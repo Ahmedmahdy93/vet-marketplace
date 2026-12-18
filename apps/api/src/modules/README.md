@@ -542,8 +542,9 @@ so an accepted quote holds real stock.
 - `closeOtherQuotes` (default true) cancels the request's other waiting quotes on acceptance;
   false keeps them, so a buyer can take different items from different stores.
 - The `quotes` switch gates asking, answering with prices and accepting; declining, withdrawing,
-  rejecting, closing and reading stay open. While `buyer_verification` is on, an unverified
-  organization can neither ask nor accept (403 `quotes.buyer_not_verified`).
+  rejecting, closing and reading stay open. While `buyer_verification` is on, a clinic, pet shop
+  or farm that is not verified can neither ask nor accept (403 `quotes.buyer_not_verified`); a
+  consumer is never verified, so it never waits (`BuyerVerification.awaitsVerification`).
 - Reads (`QuoteReads`): buyers see every store's quote with `nextActions` and, while it may be
   accepted, `paymentMethods` (the store's methods now, from Payments' `OrderPayments.methodsFor`,
   asked once per read for the stores concerned); a store sees only its own quote, the items and the buyer's note (never the address or the other stores) with its
@@ -604,17 +605,24 @@ events, never from their tables (architecture doc, "Analytics").
 - The inbox (`infrastructure/on-any-event.ts`, `@Subscribes({ consumer: 'analytics', events: '*' })`)
   stores every event but the transient ones in `analytics.domain_events` by its id, in the
   consumer's transaction, and does nothing more: a projection that fails never holds the queue up,
-  and checkout never waits for Analytics. `search.SearchPerformed` is counted instead (below).
+  and checkout never waits for Analytics. `search.SearchPerformed` is counted instead (below). The
+  words people type (reasons, notes, descriptions, messages: `FREE_TEXT_KEYS` in `domain/archive.ts`)
+  never reach the archive: no projection reads them and they may hold a name or a phone number.
 - The projector (`application/projector.ts`, the worker job `analytics.project` every minute, one
   run at a time) projects the stored events oldest first, each in its own transaction under a row
   lock (`FOR UPDATE SKIP LOCKED`), and sets `projected_at`. A failure rolls the projection back and
   is counted on the row: `attempts`, `last_error` (the error's name and message, never a value from
   the payload) and `next_attempt_at` (5 s, doubling, at most 30 min). After 10 tries the event waits
-  and Sentry hears of it once. A step of an order, claim or statement Analytics has not seen start
-  throws `ProjectionNotReadyError` and simply waits its turn. Ops read the backlog, the failures and
-  the latest nightly checks at `GET /v1/admin/analytics/status`; admins give the failed events a
-  fresh set of tries with `POST /v1/admin/analytics/replays` (202 `{ replayed }`), which also starts
-  the projector at once.
+  and Sentry hears of it once. A step of an order, claim or statement Analytics has not seen start,
+  and a statement billing order lines it has not projected yet, throws `ProjectionNotReadyError`
+  and simply waits its turn. Ops read the backlog, the failures and the latest nightly checks at
+  `GET /v1/admin/analytics/status`; admins give the failed events a fresh set of tries with
+  `POST /v1/admin/analytics/replays` (202 `{ replayed }`), which also starts the projector at once.
+- Analytics needs every event from the first order on: it starts with the platform, and nothing
+  backfills it. If it ever starts late, or loses events, the steps of orders, claims and statements
+  that began before then wait and fail for good after their tries; first load the missing starting
+  events (`orders.OrderPlaced`, `claims.ClaimOpened`, `commission.SettlementIssued`) into
+  `analytics.domain_events` from their modules, then replay.
 - What an event changes is `projectionOf` (`domain/event-facts.ts`), applied by
   `application/projections.ts`. `orders.OrderPlaced` inserts the order's facts and its lines
   (`order_facts`, `order_line_facts`) with the money as the order froze it, never recalculated;
@@ -631,7 +639,8 @@ events, never from their tables (architecture doc, "Analytics").
   placed (the lines without delivery fees, whatever became of the order), net sales and commission
   on the day closed. `commission_monthly`: closed commission plus the statements' adjustments
   (carried credit only moves money between statements, so it is left out). Then `settlements`,
-  `product_sales_daily`, `region_sales_daily`, `order_outcomes_daily` (acceptance time, rejections,
+  `product_sales_daily`, `sales_lines` (one row per order line, so a count across products or
+  categories counts each order once), `region_sales_daily`, `order_outcomes_daily` (acceptance time, rejections,
   cancellations by side, failed deliveries), `claims_daily`, and `buyer_months`, `buyer_retention`
   and `reorder_rate_monthly`, counted per organization. Metabase and the store reports read only
   these.
@@ -678,8 +687,10 @@ Two counters keep nothing about a person, so they run before consent (architectu
   sign-up, Google, Apple and SMS sign-in once the visitor accepted analytics; Identity re-scrubs it
   (`parseFirstTouch`) into `identity.UserRegistered.firstTouch`. Analytics keeps it in
   `user_first_touch` (all four values null is a direct visit; no row, nothing was sent), copies the
-  owner's to `organization_first_touch` on `organizations.OrganizationCreated`, deletes the
-  person's on `identity.UserErased`, and `revenue_by_channel_monthly` sums the GMV of placed orders
+  owner's to `organization_first_touch` on `organizations.OrganizationCreated` (an organization
+  projected before its owner's registration waits in `organization_first_touch_waits`, which the
+  registration settles), deletes the person's on `identity.UserErased` and takes it out of the
+  archived registration, and `revenue_by_channel_monthly` sums the GMV of placed orders
   by the organization's source, medium and campaign (`(direct)`, `referral` with the referring
   domain, `(unknown)` without a first touch).
 - PostHog server events (`domain/sink.ts`, `application/sink-relay.ts`): the projections of
@@ -687,6 +698,10 @@ Two counters keep nothing about a person, so they run before consent (architectu
   `quotes.QuoteAccepted` queue a row in `analytics.sink_events` keyed by the domain event's id
   (`user_registered`, `checkout_completed`, `quote_accepted`: ids, codes and counts, never an
   amount), and `identity.UserErased` skips the person's pending rows and queues a `delete_person`.
+  `user_registrations` notes when a person's registration and erasure were projected, whichever
+  came first: a capture of a person already erased is kept as skipped (`erased`), the relay skips
+  one erased while it waited, and a registration projected after the erasure keeps nothing, so
+  PostHog never makes the person again.
   The worker job `analytics.sink` (every minute) sends them oldest first outside any transaction:
   a person whose consent records do not grant analytics (`Consents.isGranted`, asked each time) is
   skipped, a request PostHog refuses (400, 413, 422) fails for good and Sentry hears of it, and any

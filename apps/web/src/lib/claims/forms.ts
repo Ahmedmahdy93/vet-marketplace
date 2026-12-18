@@ -230,35 +230,38 @@ export function openClaimFieldNames(photos: readonly string[]): Record<string, s
 }
 
 /**
+ * Whether a claim has ended for the API. An answer whose dispute time passed reads `closed` at
+ * once, but the claim is recorded closed (`closedAt`) only when the closing job comes by, within
+ * 15 minutes; until then the API still counts it in progress.
+ */
+const isOver = (claim: Pick<Claim, 'status' | 'closedAt'>): boolean =>
+  claim.status === 'withdrawn' || (claim.status === 'closed' && claim.closedAt !== null);
+
+/**
  * The packs of a line that a new claim may still name: those bought, less those of claims still
  * in progress or closed with something given (a withdrawn claim and a refusal that stood free them).
  * The API decides; the form only suggests the most.
  */
 export function claimablePacks(
   bought: number,
-  claims: readonly Pick<Claim, 'orderLineId' | 'quantity' | 'status' | 'resolution'>[],
+  claims: readonly Pick<Claim, 'orderLineId' | 'quantity' | 'status' | 'resolution' | 'closedAt'>[],
   orderLineId: string,
 ): number {
   const taken = claims
     .filter((claim) => claim.orderLineId === orderLineId)
     .filter(
       (claim) =>
-        claim.status !== 'withdrawn' &&
-        !(claim.status === 'closed' && claim.resolution === 'rejected'),
+        claim.status !== 'withdrawn' && !(isOver(claim) && claim.resolution === 'rejected'),
     )
     .reduce((sum, claim) => sum + claim.quantity, 0);
   return Math.max(bought - taken, 0);
 }
 
-/** A claim still in progress: the API takes one per line at a time. */
-const IN_PROGRESS: readonly string[] = ['open', 'resolved', 'disputed'];
-
-/** Whether a line has a claim still in progress, so a new one waits until it ends. */
+/** Whether a line has a claim still in progress (the API takes one at a time), so a new one waits. */
 export const claimInProgress = (
-  claims: readonly Pick<Claim, 'orderLineId' | 'status'>[],
+  claims: readonly Pick<Claim, 'orderLineId' | 'status' | 'closedAt'>[],
   orderLineId: string,
-): boolean =>
-  claims.some((claim) => claim.orderLineId === orderLineId && IN_PROGRESS.includes(claim.status));
+): boolean => claims.some((claim) => claim.orderLineId === orderLineId && !isOver(claim));
 
 // Disputing, answering
 

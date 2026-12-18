@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { serializeFirstTouch } from '@vet/analytics-events';
+import { CONSENT_POLICY_VERSION, serializeFirstTouch } from '@vet/analytics-events';
 import type { Job } from 'bullmq';
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
@@ -526,7 +526,7 @@ describe('analytics: product views, search counts, first touch and PostHog serve
     const granted = await request(server())
       .post('/v1/me/consents')
       .set(bearer(lina))
-      .send({ purpose: 'analytics', granted: true, policyVersion: '2026-12' });
+      .send({ purpose: 'analytics', granted: true, policyVersion: CONSENT_POLICY_VERSION });
     expect(granted.status, JSON.stringify(granted.body)).toBeLessThan(300);
     const checkout = event(
       'checkout.CheckoutCompleted',
@@ -632,7 +632,7 @@ describe('analytics: product views, search counts, first touch and PostHog serve
     const consent = await request(server())
       .post('/v1/me/consents')
       .set(bearer(karim))
-      .send({ purpose: 'analytics', granted: true, policyVersion: '2026-12' });
+      .send({ purpose: 'analytics', granted: true, policyVersion: CONSENT_POLICY_VERSION });
     expect(consent.status).toBeLessThan(300);
     await handToAnalytics(
       event('quotes.QuoteAccepted', { ...second.payload, quoteId: uuidv7() }, karim.user.id),
@@ -647,6 +647,90 @@ describe('analytics: product views, search counts, first touch and PostHog serve
     sink.failure = undefined;
     const after = await request(server()).get('/v1/admin/analytics/status').set(bearer(ops));
     expect((after.body as StatusBody).serverEvents).toMatchObject({ pending: 0, failed: 1 });
+  });
+
+  it('gives an organization its owner’s first touch whichever comes first, and keeps nothing of an erased person', async () => {
+    const userEvent = (type: string, userId: string, payload: Record<string, unknown>) => ({
+      ...event(type, payload, null),
+      aggregateType: 'user',
+      aggregateId: userId,
+    });
+    const registration = (userId: string, source: string) =>
+      userEvent('identity.UserRegistered', userId, {
+        userId,
+        method: 'password',
+        platform: 'web',
+        preferredLanguage: 'ar',
+        firstTouch: { source, medium: 'social', campaign: null, referrerDomain: null },
+      });
+    const archivedTouch = async (userId: string) => {
+      const [row] = await master<{ has: boolean }>(
+        "select payload ? 'firstTouch' as has from analytics.domain_events where event_type = 'identity.UserRegistered' and aggregate_id = $1",
+        [userId],
+      );
+      return row?.has;
+    };
+
+    // The organization reaches Analytics before its owner's registration: it waits for it.
+    const owner = uuidv7();
+    const organizationId = uuidv7();
+    await handToAnalytics({
+      ...event('organizations.OrganizationCreated', { organizationId, ownerUserId: owner }, owner),
+      aggregateId: organizationId,
+    });
+    await app.get(Projector).runDue();
+    expect(
+      await master('select owner_user_id from analytics.organization_first_touch_waits'),
+    ).toEqual([{ owner_user_id: owner }]);
+    await handToAnalytics(registration(owner, 'instagram'));
+    await app.get(Projector).runDue();
+    expect(
+      await master(
+        'select source, medium from analytics.organization_first_touch where organization_id = $1',
+        [organizationId],
+      ),
+    ).toEqual([{ source: 'instagram', medium: 'social' }]);
+    expect(await master('select 1 from analytics.organization_first_touch_waits')).toEqual([]);
+
+    // Erased before the registration is projected: no first touch is kept, nothing is sent.
+    const gone = uuidv7();
+    await handToAnalytics(userEvent('identity.UserErased', gone, { userId: gone }));
+    await app.get(Projector).runDue();
+    const late = registration(gone, 'tiktok');
+    await handToAnalytics(late);
+    await app.get(Projector).runDue();
+    expect(
+      await master('select 1 from analytics.user_first_touch where user_id = $1', [gone]),
+    ).toEqual([]);
+    expect(await archivedTouch(gone)).toBe(false);
+    expect((await sinkRows()).find((row) => row.event_id === late.id)).toMatchObject({
+      kind: 'capture',
+      status: 'skipped',
+      skip_reason: 'erased',
+    });
+
+    // Erased after: the archived registration loses its first touch too, so a replay cannot
+    // bring it back.
+    const nadia = await signUp('nadia@browsing-test.eg', {
+      firstTouch: serializeFirstTouch({
+        source: 'Google',
+        medium: 'cpc',
+        campaign: 'winter',
+        referrerDomain: null,
+      }),
+    });
+    await catchUp();
+    expect(await archivedTouch(nadia.user.id)).toBe(true);
+    const erased = await request(server())
+      .post('/v1/me/erasure')
+      .set(bearer(nadia))
+      .send({ password });
+    expect(erased.status).toBe(204);
+    await catchUp();
+    expect(await archivedTouch(nadia.user.id)).toBe(false);
+    expect(
+      await master('select 1 from analytics.user_first_touch where user_id = $1', [nadia.user.id]),
+    ).toEqual([]);
   });
 
   it('deletes old processed events, flush records and finished server events', async () => {

@@ -1,3 +1,4 @@
+import { CONSENT_POLICY_VERSION } from '@vet/analytics-events';
 import type { Principal } from '../../../shared/auth/principal.js';
 import type { Platform } from '../../../shared/context/work-context.js';
 import type { UnitOfWork } from '../../../shared/database/unit-of-work.js';
@@ -60,10 +61,13 @@ export class Consents {
     return this.consents.current({ kind: 'user', id: userId });
   }
 
-  /** Whether the user's latest record for the purpose grants it. No record means no. */
+  /**
+   * Whether the user's latest record for the purpose grants it under the current privacy notice
+   * (`CONSENT_POLICY_VERSION`). No record, or a grant under an older notice, means no.
+   */
   async isGranted(userId: string, purpose: ConsentPurpose): Promise<boolean> {
-    const current = byPurpose(await this.currentForUser(userId));
-    return current.get(purpose)?.granted ?? false;
+    const current = byPurpose(await this.currentForUser(userId)).get(purpose);
+    return current?.granted === true && current.policyVersion === CONSENT_POLICY_VERSION;
   }
 
   /**

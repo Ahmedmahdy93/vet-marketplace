@@ -59,7 +59,7 @@ export class SellerStatementsController {
     @CurrentUser() principal: Principal,
   ): Promise<z.infer<typeof StatementDetailResponse>> {
     await this.scope.enter(principal, sellerId);
-    return statementDetailBody(await this.reads.find(statementId, sellerId));
+    return statementDetailBody(await this.reads.find(statementId, sellerId), 'seller');
   }
 
   @Get('statement-adjustments')
@@ -75,6 +75,6 @@ export class SellerStatementsController {
     @CurrentUser() principal: Principal,
   ): Promise<z.infer<typeof AdjustmentPageResponse>> {
     await this.scope.enter(principal, sellerId);
-    return adjustmentPageBody(await this.adjustments.list({ ...query, sellerId }));
+    return adjustmentPageBody(await this.adjustments.list({ ...query, sellerId }), 'seller');
   }
 }

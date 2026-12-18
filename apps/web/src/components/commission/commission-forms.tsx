@@ -327,7 +327,17 @@ export function SettlementPaymentForm({
  * A correction for a store's next statement: a negative amount credits the store, a positive one
  * charges it, with the reason the store reads on the statement.
  */
-export function CorrectionForm({ action }: { action: Action<CorrectionValues> }) {
+/**
+ * A correction for a store's next statement. `idempotencyKey` is new on every render of the page,
+ * so a second click (or a retry after a lost answer) records the correction once.
+ */
+export function CorrectionForm({
+  action,
+  idempotencyKey,
+}: {
+  action: Action<CorrectionValues>;
+  idempotencyKey: string;
+}) {
   const t = useTranslations('admin.statements.correction');
   const [state, formAction] = useActionState(action, IDLE);
   const fields = fieldsOf(state);
@@ -342,6 +352,7 @@ export function CorrectionForm({ action }: { action: Action<CorrectionValues> })
     >
       <h3 className="text-title">{t('title')}</h3>
       <p className="max-w-prose text-body-sm text-muted-foreground">{t('intro')}</p>
+      <input type="hidden" name="idempotencyKey" value={idempotencyKey} />
       <TextField
         name="amount"
         label={t('amount')}

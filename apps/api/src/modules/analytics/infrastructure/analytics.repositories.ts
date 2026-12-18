@@ -379,7 +379,17 @@ export class KyselyFactsRepository implements FactsRepository {
     return row !== undefined;
   }
 
-  async insertStatement(statement: IssuedStatement, sequenceNumber: number): Promise<void> {
+  async insertStatement(statement: IssuedStatement, sequenceNumber: number): Promise<boolean> {
+    const lineIds = [...new Set(statement.orderLineIds ?? [])];
+    if (lineIds.length > 0) {
+      const known = await this.db.query
+        .selectFrom('orderLineFacts')
+        .select((eb) => eb.fn.countAll<string>().as('count'))
+        .where('orderLineId', 'in', lineIds)
+        .executeTakeFirstOrThrow();
+      // An order it bills is not projected yet: link nothing until every line is there.
+      if (Number(known.count) < lineIds.length) return false;
+    }
     await this.db.query
       .insertInto('statementFacts')
       .values({
@@ -416,7 +426,6 @@ export class KyselyFactsRepository implements FactsRepository {
         .onConflict((oc) => oc.column('adjustmentId').doNothing())
         .execute();
     }
-    const lineIds = statement.orderLineIds ?? [];
     if (lineIds.length > 0) {
       await this.db.query
         .updateTable('orderLineFacts')
@@ -425,6 +434,7 @@ export class KyselyFactsRepository implements FactsRepository {
         .where('statementId', 'is', null)
         .execute();
     }
+    return true;
   }
 
   async applyStatementChange(change: StatementChange, sequenceNumber: number): Promise<boolean> {
@@ -630,23 +640,24 @@ export class KyselyReportsRepository implements ReportsRepository {
     period: ReportPeriod,
     limit: number,
   ): Promise<readonly ProductSales[]> {
-    // A merged duplicate's sales count under the product it went into.
-    const productId = sql<string>`coalesce(p.merged_into_id, s.product_id)`;
+    // A merged duplicate's sales count under the product that stays, at the end of the chain;
+    // counted by line, an order with both of them counts once.
+    const productId = sql<string>`coalesce(label.survivor_id, line.product_id)`;
     const rows = await this.db.read((query) =>
       query
-        .selectFrom('productSalesDaily as s')
-        .leftJoin('products as p', 'p.productId', 's.productId')
+        .selectFrom('salesLines as line')
+        .leftJoin('productLabels as label', 'label.productId', 'line.productId')
         .select([
           productId.as('productId'),
-          sql<number>`sum(s.orders)::integer`.as('orders'),
-          sql<number>`sum(s.quantity)::integer`.as('quantity'),
-          sql<string>`sum(s.gmv)`.as('gmv'),
+          sql<number>`count(DISTINCT line.order_id)::integer`.as('orders'),
+          sql<number>`sum(line.quantity)::integer`.as('quantity'),
+          sql<string>`sum(line.line_total)`.as('gmv'),
         ])
-        .where('s.sellerId', '=', sellerId)
-        .where('s.day', '>=', dateOf(period.from))
-        .where('s.day', '<=', dateOf(period.to))
+        .where('line.sellerId', '=', sellerId)
+        .where('line.day', '>=', dateOf(period.from))
+        .where('line.day', '<=', dateOf(period.to))
         .groupBy(productId)
-        .orderBy(sql`sum(s.gmv)`, 'desc')
+        .orderBy(sql`sum(line.line_total)`, 'desc')
         .orderBy(productId)
         .limit(limit)
         .execute(),
@@ -665,12 +676,12 @@ export class KyselyReportsRepository implements ReportsRepository {
   ): Promise<ReadonlyMap<string, number>> {
     const views = new Map<string, number>();
     if (productIds.length === 0) return views;
-    // A merged duplicate's views count under the product it went into, as its sales do.
-    const productId = sql<string>`coalesce(p.merged_into_id, v.product_id)`;
+    // A merged duplicate's views count under the product that stays, as its sales do.
+    const productId = sql<string>`coalesce(label.survivor_id, v.product_id)`;
     const rows = await this.db.read((query) =>
       query
         .selectFrom('productViewsDaily as v')
-        .leftJoin('products as p', 'p.productId', 'v.productId')
+        .leftJoin('productLabels as label', 'label.productId', 'v.productId')
         .select([productId.as('productId'), sql<string>`sum(v.views)`.as('views')])
         .where('v.day', '>=', dateOf(period.from))
         .where('v.day', '<=', dateOf(period.to))

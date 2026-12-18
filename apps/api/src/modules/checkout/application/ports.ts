@@ -117,7 +117,8 @@ export interface AddressBook {
 
 /** Organizations' buyer verification, bound to `BuyerVerification`. */
 export interface VerificationCheck {
-  isVerified(organizationId: string): Promise<boolean>;
+  /** While the switch is on: a business not verified yet; a consumer never waits. */
+  awaitsVerification(organizationId: string): Promise<boolean>;
 }
 
 /** Organizations' staff blocks, bound to `OrganizationStanding`. */

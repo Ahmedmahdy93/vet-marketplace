@@ -13,11 +13,18 @@ const uow: UnitOfWork = { run: (work) => work() };
 
 class MemoryRows implements Pick<
   SinkRepository,
-  'due' | 'markSent' | 'markSkipped' | 'markFailed' | 'recordFailure' | 'status'
+  'due' | 'markSent' | 'markSkipped' | 'markFailed' | 'recordFailure' | 'status' | 'isErased'
 > {
   readonly outcomes = new Map<string, string>();
   readonly attempts = new Map<string, number>();
-  constructor(private readonly rows: PendingSinkEvent[]) {}
+  constructor(
+    private readonly rows: PendingSinkEvent[],
+    private readonly erased: readonly string[] = [],
+  ) {}
+
+  isErased(userId: string): Promise<boolean> {
+    return Promise.resolve(this.erased.includes(userId));
+  }
 
   due(limit: number): Promise<readonly PendingSinkEvent[]> {
     return Promise.resolve(
@@ -121,6 +128,19 @@ describe('SinkRelay', () => {
       ]),
     );
     expect(sink.delivered.map((delivery) => delivery.eventId)).toEqual(['e1', 'e3']);
+  });
+
+  it('skips a capture of a person erased while it waited, and still deletes them', async () => {
+    const rows = new MemoryRows([capture('e1', 'mona'), deletion('e2', 'mona')], ['mona']);
+    const sink = new FakeSink(true);
+    const run = await relay(rows, sink, ['mona']).runDue();
+    expect(run).toEqual({ sent: 1, skipped: 1, failed: 0, interrupted: false });
+    expect(rows.outcomes).toEqual(
+      new Map([
+        ['e1', 'skipped:erased'],
+        ['e2', 'sent'],
+      ]),
+    );
   });
 
   it('skips every row while no sink is configured', async () => {

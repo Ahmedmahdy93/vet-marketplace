@@ -88,7 +88,7 @@ export class AdminStatementsController {
   ): Promise<z.infer<typeof StatementDetailResponse>> {
     const view = await this.reads.find(statementId);
     this.scope.asStaff(view.statement.sellerId);
-    return statementDetailBody(view);
+    return statementDetailBody(view, 'staff');
   }
 
   @Post(':statementId/payments')
@@ -133,7 +133,10 @@ export class AdminStatementsController {
           },
           principal.userId,
         );
-        return { status: 201, body: statementDetailBody(await this.reads.find(statementId)) };
+        return {
+          status: 201,
+          body: statementDetailBody(await this.reads.find(statementId), 'staff'),
+        };
       },
     );
     return idempotentReply(res, result);
@@ -157,7 +160,7 @@ export class AdminStatementsController {
     const current = await this.reads.find(statementId);
     this.scope.asStaff(current.statement.sellerId);
     await this.payments.reverse(statementId, paymentId, body, principal.userId);
-    return statementDetailBody(await this.reads.find(statementId));
+    return statementDetailBody(await this.reads.find(statementId), 'staff');
   }
 
   @Post('runs')

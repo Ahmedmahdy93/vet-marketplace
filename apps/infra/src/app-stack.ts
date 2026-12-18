@@ -594,8 +594,9 @@ export class AppStack extends Stack {
    * The staff gate in front of Metabase: a Cognito user pool (Lite plan) whose only way in is
    * Google, and a function (`src/staff-gate.ts`) that Cognito runs before it makes a user of a
    * Google account and before every sign-in gets its tokens. It admits a checked address that is
-   * the owner's, another listed staff address or, once set, of the staff's Workspace domain; the
-   * addresses travel as SHA-256 hashes. Anyone else gets the load balancer's 401. The pool keeps
+   * the owner's or another listed staff address or, once a Workspace domain is set, an account that
+   * Workspace manages for it (Google's `hd` claim, mapped to `custom:hd`); the addresses travel as
+   * SHA-256 hashes. Anyone else gets the load balancer's 401. The pool keeps
    * no passwords and sends no mail, and nobody signs up to it: a user is a Google account the gate
    * let through once. Google's client secret is a Secrets Manager dynamic reference, which
    * CloudFormation resolves at deploy time, so the template never holds it.
@@ -636,6 +637,9 @@ export class AppStack extends Stack {
       selfSignUpEnabled: false,
       accountRecovery: cognito.AccountRecovery.NONE,
       lambdaTriggers: { preSignUp: gate, preTokenGeneration: gate },
+      // Google's hd claim: the Workspace domain that manages the account, absent for a personal
+      // one. Mutable, since Cognito writes mapped attributes again at every sign-in.
+      customAttributes: { hd: new cognito.StringAttribute({ mutable: true, maxLen: 253 }) },
       // It holds nothing to keep: the next sign-in makes a staff member's user again.
       removalPolicy: RemovalPolicy.DESTROY,
     });
@@ -647,6 +651,7 @@ export class AppStack extends Stack {
       attributeMapping: {
         email: cognito.ProviderAttribute.GOOGLE_EMAIL,
         emailVerified: cognito.ProviderAttribute.GOOGLE_EMAIL_VERIFIED,
+        custom: { 'custom:hd': cognito.ProviderAttribute.other('hd') },
       },
     });
     // A prefix on Cognito's own domain (no certificate, no DNS record), unique to this host name.

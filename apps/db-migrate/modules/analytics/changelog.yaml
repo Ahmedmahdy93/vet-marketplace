@@ -13,3 +13,6 @@ databaseChangeLog:
   - include:
       file: changes/202612162330_metabase.sql
       relativeToChangelogFile: true
+  - include:
+      file: changes/202612181300_review_fixes.sql
+      relativeToChangelogFile: true

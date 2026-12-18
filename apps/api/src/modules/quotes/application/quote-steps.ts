@@ -1,5 +1,7 @@
 import { DomainError } from '@vet/contracts';
 import {
+  type CancelCause,
+  isDue,
   isOpen,
   type Quote,
   quoteFacts,
@@ -63,6 +65,52 @@ export class QuoteSteps {
     if (!from.includes(quote.status)) {
       throw new DomainError('quotes.quote_not_open', { status: quote.status });
     }
+  }
+
+  /**
+   * 409 when the quote's time ran out: it reads expired, so no one may answer, decline, withdraw
+   * or reject it any more (`quotes.answer_window_closed` before the store answered,
+   * `quotes.quote_expired` after).
+   */
+  expectNotDue(quote: Quote, request: QuoteRequest, now: Date): void {
+    if (!isDue(quote, request, now)) return;
+    throw new DomainError(
+      quote.status === 'requested' ? 'quotes.answer_window_closed' : 'quotes.quote_expired',
+    );
+  }
+
+  /** Expires an open quote whose time ran out, as the system (`closed_by` null). */
+  async expire(request: QuoteRequest, quote: Quote, now: Date): Promise<Quote> {
+    return this.move(
+      request,
+      quote,
+      { status: 'expired', closedAt: now, closedBy: null },
+      'QuoteExpired',
+      { answered: quote.status === 'submitted' },
+      now,
+    );
+  }
+
+  /**
+   * Cancels an open quote for the buyer (`cause`), or expires it when its time already ran out:
+   * a quote that reads expired is never cancelled, so its store hears nothing more.
+   */
+  async cancel(
+    request: QuoteRequest,
+    quote: Quote,
+    cause: CancelCause,
+    userId: string,
+    now: Date,
+  ): Promise<Quote> {
+    if (isDue(quote, request, now)) return this.expire(request, quote, now);
+    return this.move(
+      request,
+      quote,
+      { status: 'cancelled', closedAt: now, closedBy: userId, cancelledBecause: cause },
+      'QuoteCancelled',
+      { cancelledBecause: cause },
+      now,
+    );
   }
 
   /**

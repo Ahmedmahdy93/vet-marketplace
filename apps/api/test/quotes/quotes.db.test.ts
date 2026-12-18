@@ -1390,4 +1390,102 @@ describe('quotes: requests to stores, answers, acceptance into an order, expiry'
       }),
     ]);
   });
+
+  it('refuses steps on a quote whose time ran out, and expires it when the buyer closes the request', async () => {
+    const late = await asked(clinicOwner, {
+      items: [{ productId: amoxi.id, quantity: 4 }],
+      sellerIds: [nile.id, delta.id],
+    });
+    const fromDelta = quoteOf(late, delta.id);
+    await submitted(delta.id, fromDelta.id, deltaOwner, {
+      validUntil: inDays(2),
+      lines: [{ itemId: itemOf(late, amoxi.id).id, offerId: deltaAmoxi.id, unitPrice: '120' }],
+    });
+    // Nile never answered and the buyer never took Delta's prices: both quotes' time runs out.
+    await master(
+      "update quotes.quote_requests set created_at = now() - interval '8 days', answer_by = now() - interval '1 day' where id = $1",
+      [late.id],
+    );
+    await master(
+      "update quotes.quotes set valid_until = now() - interval '1 minute' where id = $1",
+      [fromDelta.id],
+    );
+    const stale = await readRequest(late.id);
+    const nileNow = quoteOf(stale, nile.id);
+    const deltaNow = quoteOf(stale, delta.id);
+    expect([nileNow.status, deltaNow.status]).toEqual(['expired', 'expired']);
+
+    const declined = await step(nile.id, nileNow.id, 'decline', nileOwner, {
+      version: nileNow.version,
+    });
+    expect(declined.status).toBe(409);
+    expect((declined.body as ProblemBody).code).toBe('quotes.answer_window_closed');
+    const withdrawn = await step(delta.id, deltaNow.id, 'withdraw', deltaOwner, {
+      version: deltaNow.version,
+    });
+    expect(withdrawn.status).toBe(409);
+    expect((withdrawn.body as ProblemBody).code).toBe('quotes.quote_expired');
+    const rejected = await request(server())
+      .post(`/v1/organizations/${clinic.id}/quotes/${deltaNow.id}/reject`)
+      .set(bearer(clinicOwner))
+      .send({ version: deltaNow.version });
+    expect(rejected.status).toBe(409);
+    expect((rejected.body as ProblemBody).code).toBe('quotes.quote_expired');
+
+    const cancelled = await request(server())
+      .post(`/v1/organizations/${clinic.id}/quote-requests/${late.id}/cancel`)
+      .set(bearer(clinicOwner))
+      .send({ version: stale.version });
+    expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
+    const closed = cancelled.body as RequestBody;
+    expect(closed.status).toBe('closed');
+    expect(quoteOf(closed, nile.id).status).toBe('expired');
+    expect(quoteOf(closed, delta.id).status).toBe('expired');
+    expect((await quoteEvents(nileNow.id)).map((event) => event.event_type)).toEqual([
+      'quotes.QuoteRequested',
+      'quotes.QuoteExpired',
+    ]);
+    expect((await quoteEvents(deltaNow.id)).at(-1)).toMatchObject({
+      event_type: 'quotes.QuoteExpired',
+      payload: { answered: true },
+    });
+  });
+
+  it('prices an item on the offer that moved when its product was merged after the request', async () => {
+    const [found] = await master<{ category_id: string }>(
+      'select category_id from catalog.products where id = $1',
+      [amoxi.id],
+    );
+    if (found === undefined) throw new Error('no category');
+    const survivor = await publishedProduct(found.category_id, 'Ivermectin');
+    const duplicate = await publishedProduct(found.category_id, 'Ivermectine');
+    const moving = await offer(nile.id, nileOwner, {
+      productId: duplicate.id,
+      unitPrice: '80',
+      onHand: 40,
+    });
+    const asking = await asked(clinicOwner, {
+      items: [{ productId: duplicate.id, quantity: 6 }],
+      sellerIds: [nile.id],
+    });
+    const merged = await request(server())
+      .post(`/v1/admin/catalog/products/${survivor.id}/merge`)
+      .set(bearer(admin))
+      .send({
+        duplicateId: duplicate.id,
+        version: survivor.version,
+        duplicateVersion: duplicate.version,
+      });
+    expect(merged.status, JSON.stringify(merged.body)).toBe(200);
+    await deliver('offers', ['catalog.outbox_events'], ['catalog.ProductMerged']);
+
+    const fromNile = quoteOf(asking, nile.id);
+    const view = await sellerQuote(nile.id, fromNile.id, nileOwner);
+    expect(view.items.map((item) => item.offer?.offerId ?? null)).toEqual([moving.id]);
+    const answered = await submitted(nile.id, fromNile.id, nileOwner, {
+      validUntil: inDays(3),
+      lines: [{ itemId: itemOf(asking, duplicate.id).id, offerId: moving.id, unitPrice: '75' }],
+    });
+    expect(answered.status).toBe('submitted');
+  });
 });

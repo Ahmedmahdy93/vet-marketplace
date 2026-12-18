@@ -426,6 +426,7 @@ export function reasonBody(version: number, reason: string): { version: number; 
 /** How long a store's prices may hold, counted in Cairo days from today. */
 export const MAX_VALID_DAYS = 30;
 export const DEFAULT_VALID_DAYS = 7;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** A Cairo calendar day `days` after another, yyyy-mm-dd. */
 const addDays = (day: string, days: number): string => {
@@ -434,14 +435,17 @@ const addDays = (day: string, days: number): string => {
 };
 
 /**
- * The days a store may pick for "prices hold until": from today to the 29th day after it, whose
- * end still falls within the API's 30 days from now; a week from today by default.
+ * The days a store may pick for "prices hold until": from today to the last day whose end still
+ * falls within the API's 30 days from now, the 29th day after today (the 28th in the first hour of
+ * a day when the clocks go back in October in between, which adds an hour); a week by default.
  */
 export function validityDays(now: Date): { min: string; max: string; suggested: string } {
   const today = cairoDay(now);
+  const furthest = addDays(today, MAX_VALID_DAYS - 1);
+  const tooFar = Date.parse(validUntilOf(furthest)) - now.getTime() > MAX_VALID_DAYS * DAY_MS;
   return {
     min: today,
-    max: addDays(today, MAX_VALID_DAYS - 1),
+    max: tooFar ? addDays(furthest, -1) : furthest,
     suggested: addDays(today, DEFAULT_VALID_DAYS),
   };
 }

@@ -6,8 +6,12 @@ import { createHash } from 'node:crypto';
  * function before it makes a user of a Google account (`PreSignUp_ExternalProvider`) and before
  * every sign-in gets its tokens (`TokenGeneration_*`). A Google account passes when Google has
  * checked its address (`email_verified`) and the address is on the list, or, once the staff have
- * a Google Workspace domain, ends with `@` and that domain. Anyone else is refused, so the load
- * balancer never forwards them to Metabase and Cognito keeps no user for a stranger.
+ * a Google Workspace domain, when the account is one that Workspace manages: its address ends with
+ * `@` and that domain and Google names the domain in the account's `hd` claim, which Cognito copies
+ * into `custom:hd` at every sign-in. An address alone is not enough there: anyone may make a
+ * personal Google account on an address at the domain (a former employee's stays checked), and
+ * only the domain's own accounts carry `hd`. Anyone else is refused, so the load balancer never
+ * forwards them to Metabase and Cognito keeps no user for a stranger.
  *
  * The list reaches AWS only as SHA-256 hashes of the lowercased addresses (`STAFF_EMAIL_SHA256`),
  * so no address appears in the template, the function's settings or its logs. A hash is no
@@ -27,7 +31,9 @@ function admits(attributes) {
   const email = String(attributes.email || '').trim().toLowerCase();
   if (!email.includes('@')) return false;
   if (LISTED.has(createHash('sha256').update(email).digest('hex'))) return true;
-  return DOMAIN !== '' && email.endsWith('@' + DOMAIN);
+  // The domain admits only the accounts its Workspace manages (Google's hd), never an address.
+  const hostedDomain = String(attributes['custom:hd'] || '').trim().toLowerCase();
+  return DOMAIN !== '' && hostedDomain === DOMAIN && email.endsWith('@' + DOMAIN);
 }
 
 exports.handler = async (event) => {

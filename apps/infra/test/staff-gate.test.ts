@@ -23,9 +23,15 @@ function gate(environment: Record<string, string>): Handler {
   return handler;
 }
 
-const signIn = (email: unknown, emailVerified: unknown = 'true') => ({
+const signIn = (email: unknown, emailVerified: unknown = 'true', hostedDomain?: string) => ({
   triggerSource: 'TokenGeneration_HostedAuth',
-  request: { userAttributes: { email, email_verified: emailVerified } },
+  request: {
+    userAttributes: {
+      email,
+      email_verified: emailVerified,
+      ...(hostedDomain !== undefined && { 'custom:hd': hostedDomain }),
+    },
+  },
   response: {},
 });
 
@@ -61,13 +67,19 @@ describe('the staff gate', () => {
     await expect(listed(signIn('someone@staff.example.com'))).rejects.toThrow(REFUSAL);
   });
 
-  it('admits a checked address of the staff domain once one is set, and nothing that only looks like it', async () => {
+  it("admits the staff domain's Workspace accounts once one is set, and nothing that only looks like them", async () => {
     const workspace = gate({
       STAFF_EMAIL_SHA256: staffEmailHash('owner@example.com'),
       STAFF_DOMAIN: 'staff.example.com',
     });
-    await expect(workspace(signIn('new.hire@staff.example.com'))).resolves.toBeDefined();
-    await expect(workspace(signIn('New.Hire@STAFF.example.com'))).resolves.toBeDefined();
+    const hd = 'staff.example.com';
+    await expect(
+      workspace(signIn('new.hire@staff.example.com', 'true', hd)),
+    ).resolves.toBeDefined();
+    await expect(
+      workspace(signIn('New.Hire@STAFF.example.com', 'true', 'Staff.Example.com')),
+    ).resolves.toBeDefined();
+    // A listed address needs no Workspace.
     await expect(workspace(signIn('owner@example.com'))).resolves.toBeDefined();
     for (const email of [
       'new.hire@staff.example.com.attacker.test',
@@ -75,9 +87,26 @@ describe('the staff gate', () => {
       'new.hire@sub.staff.example.com',
       'staff.example.com',
     ]) {
-      await expect(workspace(signIn(email))).rejects.toThrow(REFUSAL);
+      await expect(workspace(signIn(email, 'true', hd))).rejects.toThrow(REFUSAL);
     }
-    await expect(workspace(signIn('new.hire@staff.example.com', 'false'))).rejects.toThrow(REFUSAL);
+    await expect(workspace(signIn('new.hire@staff.example.com', 'false', hd))).rejects.toThrow(
+      REFUSAL,
+    );
+  });
+
+  it("refuses a personal Google account on the staff domain's address, or one another Workspace manages", async () => {
+    const workspace = gate({
+      STAFF_EMAIL_SHA256: staffEmailHash('owner@example.com'),
+      STAFF_DOMAIN: 'staff.example.com',
+    });
+    // Google checks an address it does not host (a former employee's personal account keeps it).
+    await expect(workspace(signIn('former@staff.example.com'))).rejects.toThrow(REFUSAL);
+    await expect(workspace(signIn('former@staff.example.com', 'true', ''))).rejects.toThrow(
+      REFUSAL,
+    );
+    await expect(
+      workspace(signIn('someone@staff.example.com', 'true', 'other.example.com')),
+    ).rejects.toThrow(REFUSAL);
   });
 
   it('refuses everyone when nothing is listed', async () => {
